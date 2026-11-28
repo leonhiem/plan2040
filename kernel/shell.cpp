@@ -209,9 +209,26 @@ static void print_help(void)
            "  hexdump [-s off] [-n len] <path>     raw bytes, e.g. /dev/fram, /dev/mem\n");
 }
 
+// The prompt names the board: "alpha% ", from /dev/sysname (Plan 9's
+// profile does the same: prompt=($sysname^'% ')), so two terminals side
+// by side say which board each one types at. Read at every prompt, so
+// `echo gamma > /fram/sysname` shows at the next one, no reboot (a small
+// FRAM read, ~1-2 ms). A build without /dev/sysname (the babywarmer)
+// keeps the plain "% ". Reading a file, not calling sysname_get(), keeps
+// the shell free of a link to the device: a missing file is the answer.
 static void print_prompt(void)
 {
-    printf(capturing ? "> " : "%% ");
+    if (capturing) { printf("> "); return; }
+    char name[24];
+    int n = -1;
+    int fd = fs_open("/dev/sysname");
+    if (fd >= 0) {
+        n = fs_read(fd, name, sizeof(name) - 1);
+        fs_close(fd);
+    }
+    while (n > 0 && (name[n - 1] == '\n' || name[n - 1] == ' ')) n--;
+    if (n > 0) { name[n] = '\0'; printf("%s%% ", name); }
+    else printf("%% ");
 }
 
 // Splits a line into tokens (cpu_rp2040, rewritten 2026-11-16 for quotes):
