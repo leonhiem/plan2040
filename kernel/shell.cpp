@@ -216,9 +216,10 @@ static void print_help(void)
 // FRAM read, ~1-2 ms). A build without /dev/sysname (the babywarmer)
 // keeps the plain "% ". Reading a file, not calling sysname_get(), keeps
 // the shell free of a link to the device: a missing file is the answer.
-static void print_prompt(void)
+// A script's lines are echoed with the same "alpha% " (run_step), so a
+// boot log says which board too.
+static void print_name_prompt(void)
 {
-    if (capturing) { printf("> "); return; }
     char name[24];
     int n = -1;
     int fd = fs_open("/dev/sysname");
@@ -229,6 +230,12 @@ static void print_prompt(void)
     while (n > 0 && (name[n - 1] == '\n' || name[n - 1] == ' ')) n--;
     if (n > 0) { name[n] = '\0'; printf("%s%% ", name); }
     else printf("%% ");
+}
+
+static void print_prompt(void)
+{
+    if (capturing) printf("> ");
+    else print_name_prompt();
 }
 
 // Splits a line into tokens (cpu_rp2040, rewritten 2026-11-16 for quotes):
@@ -532,7 +539,8 @@ static void run_step(void)
     if (nl) { *nl = '\0'; run_pos = (int)(nl - run_buf) + 1; }
     else     { run_pos += strlen(ln); } // last line (shouldn't lack a trailing '\n', but safe)
 
-    printf("%% %s\n", ln);
+    print_name_prompt();
+    printf("%s\n", ln);
     dispatch(ln);
 }
 
