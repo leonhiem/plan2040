@@ -21,6 +21,7 @@ set(PLAN2040_DEVS
     buttons      # /dev/buttons + /dev/buttons/<name>
     rtc          # /dev/rtc, /dev/rtc/vl (PCF8563, local bus)
     uptime
+    version      # /dev/version: the firmware version (cmake/version.cmake)
     cputemp
     reboot       # /dev/reboot: now | bootsel
     fram         # mounts /fram, and /dev/fram (raw)

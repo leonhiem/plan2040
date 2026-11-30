@@ -571,6 +571,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/rtc` | read/write | The RTC: `YYYY-MM-DD HH:MM:SS`. Write the same format to set it. |
 | `/dev/rtc/vl` | read | `on` if the RTC time can't be trusted (backup ran flat), else `off`. |
 | `/dev/uptime` | read | Seconds since boot. |
+| `/dev/version` | read | The firmware version, e.g. `LH20261130-c574748`: LH, the date of the last commit and its short hash, `+` when built with uncommitted changes (`cmake/version.cmake`, at every build). The boot banner shows it too: `plan2040 on babywarmer_v1, LH20261130-c574748`. |
 | `/dev/cputemp` | read | RP2040 die temperature, °C (rough, a few degrees). Each read averages 16 ADC samples. |
 | `/dev/reboot` | write | `now` reboots, `bootsel` reboots into the USB bootloader. |
 | `/dev/sysname` | read | This board's name: the first word of `/fram/sysname` (`echo alpha > /fram/sysname`), else `rp-` and the last 4 hex digits of the flash's unique ID (the USB serial number). Other boards will find it as `/n/<name>` over 9P. |
@@ -1536,6 +1537,19 @@ test at once); the seg7 device's 1 s lamp test follows and clears it.
 |---|---|
 | Power-on | ok (Leon): the whole front panel lit at once, then the normal display |
 | Power-on with minicom attached | pending: the boot messages as before |
+
+**2026-11-30, the firmware version in the banner** (Leon: "hard to know
+what runs the babywarmer"; the old warmer had a hand-written
+`LH20260427`): `cmake/version.cmake` writes `plan2040_version.h` at every
+build, LH + the date of the last commit + its short hash, `+` for
+uncommitted changes. The banner reads `plan2040 on babywarmer_v1,
+LH20261130-<hash>`; `cat /dev/version` gives it any time (both configs).
+On the PC the banner stays as it was (no version there).
+
+| Test | Result |
+|---|---|
+| Boot banner | pending: `plan2040 on babywarmer_v1, LH20261130-<hash>`, the hash of the commit it was built from |
+| `cat /dev/version` | pending: the same version |
 
 **2026-11-26, the logged warm-up and the sensor off the baby**
 (`build-babywarmer_v1/plan2040.uf2`, logged by Claude over the USB

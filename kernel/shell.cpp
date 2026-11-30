@@ -117,6 +117,12 @@
  * `help` -- lists the builtins and the grammar. Builtins don't show up
  * in `ls` (only devices and programs do), so this is where to find them.
  */
+#if __has_include("plan2040_version.h")
+#include "plan2040_version.h"   // PLAN2040_VERSION, written at every build
+#endif
+#ifndef PLAN2040_VERSION
+#define PLAN2040_VERSION ""
+#endif
 #include "kernel/fs.h"
 #include "kernel/errstr.h"
 #include "kernel/jobs.h"
@@ -551,7 +557,10 @@ void task_shell(void)
     static bool banner_shown = false;
 
     if (!banner_shown) {
-        printf("\nplan2040 on %s\n", PLAN2040_BOARD);
+        // The firmware version (cmake/version.cmake), when the build has one
+        // (the PC tests don't: their banner stays as it was).
+        if (PLAN2040_VERSION[0]) printf("\nplan2040 on %s, %s\n", PLAN2040_BOARD, PLAN2040_VERSION);
+        else                     printf("\nplan2040 on %s\n", PLAN2040_BOARD);
         printf("  ls            list /dev and bin/\n");
         printf("  help          builtins, grammar, often needed (reboot, bootsel, ...)\n");
         banner_shown = true;

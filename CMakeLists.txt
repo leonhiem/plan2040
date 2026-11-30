@@ -78,6 +78,17 @@ add_library(plan2040_kernel
 target_compile_definitions(plan2040_kernel PRIVATE PLAN2040_BOARD="${PLAN2040_BOARD}")
 target_link_libraries(plan2040_kernel pico_stdlib hardware_watchdog)
 
+# The firmware version (cmake/version.cmake): "LH<date of the last commit>-
+# <hash>", "+" when built with uncommitted changes. Regenerated at every
+# build, so it's never stale; the banner and /dev/version show it.
+add_custom_target(plan2040_version
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_CURRENT_SOURCE_DIR}
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/plan2040_version.h
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/plan2040_version.h)
+add_dependencies(plan2040_kernel plan2040_version)
+target_include_directories(plan2040_kernel PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+
 # bringup: the board's standalone test (no plan2040 kernel). One for
 # every board, boards/bringup.cpp, testing what board.h describes; a
 # board can bring its own as boards/<board>/bringup.cpp.
@@ -182,6 +193,8 @@ configure_file(${CMAKE_CURRENT_BINARY_DIR}/conf.cpp.new ${CMAKE_CURRENT_BINARY_D
 
 # plan2040: the OS, as the config describes it.
 add_executable(plan2040 ${os_src} ${CMAKE_CURRENT_BINARY_DIR}/conf.cpp)
+add_dependencies(plan2040 plan2040_version)
+target_include_directories(plan2040 PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(plan2040 plan2040_kernel board_drivers pico_stdlib
     hardware_watchdog ${PLAN2040_LIBS})
 # UART stdio off: its default pins are GPIO0/1, and GPIO1 is the LED.
