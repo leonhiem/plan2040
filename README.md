@@ -1536,7 +1536,7 @@ test at once); the seg7 device's 1 s lamp test follows and clears it.
 | Test | Result |
 |---|---|
 | Power-on | ok (Leon): the whole front panel lit at once, then the normal display |
-| Power-on with minicom attached | pending: the boot messages as before |
+| Power-on with minicom attached | ok (2026-11-30, after flashing): `ntc: ...`, the banner, the boot script and `resume: restored ...` all on the terminal |
 
 **2026-11-30, the firmware version in the banner** (Leon: "hard to know
 what runs the babywarmer"; the old warmer had a hand-written
@@ -1548,8 +1548,8 @@ On the PC the banner stays as it was (no version there).
 
 | Test | Result |
 |---|---|
-| Boot banner | pending: `plan2040 on babywarmer_v1, LH20261130-<hash>`, the hash of the commit it was built from |
-| `cat /dev/version` | pending: the same version |
+| Boot banner | ok: `plan2040 on babywarmer_v1, LH20261130-c45e2bf` |
+| `cat /dev/version` | ok: `LH20261130-c45e2bf` |
 
 **2026-11-26, the logged warm-up and the sensor off the baby**
 (`build-babywarmer_v1/plan2040.uf2`, logged by Claude over the USB
