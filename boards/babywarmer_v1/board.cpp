@@ -3,6 +3,13 @@
  * cpu_rp2040 board as its CPU) to a safe state: every output off first,
  * the heater above all (SSR off, safety relay released), then both I2C
  * buses and the push buttons.
+ *
+ * board_init() also lights the whole front panel at once (all digits and
+ * LEDs, the TFT backlight), so power-on is visible immediately: the
+ * kernel then waits up to 3 s for a USB terminal before the devices
+ * start, and the display stayed dark meanwhile (users took it for ONOFF
+ * not pressed, 2026-11-30). The seg7 device's own 1 s lamp test follows
+ * and clears it; the TFT driver takes over the backlight.
  */
 #include "board.h"
 #include "hardware/gpio.h"
@@ -53,9 +60,27 @@ void board_i2c_init(void)
     bus_init(HEADER_I2C, HEADER_I2C_SDA, HEADER_I2C_SCL, HEADER_I2C_HZ);
 }
 
+// All digits, dots and LEDs on: the same 56 bits as apps/babywarmer/seg7's
+// lamp test (init_seg7), shifted out MSB first, then latched. bringup
+// doesn't call this (board_pins_init() only): it keeps every output off.
+static void lamp_test_now(void)
+{
+    static const uint8_t bytes[7] = { 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF };   // large, LEDs, small
+    for (int b = 0; b < 7; b++)
+        for (int i = 7; i >= 0; i--) {
+            gpio_put(PIN_SEG_SER, (bytes[b] >> i) & 1);
+            gpio_put(PIN_SEG_SCK, 1);
+            gpio_put(PIN_SEG_SCK, 0);
+        }
+    gpio_put(PIN_SEG_LATCH, 1);
+    gpio_put(PIN_SEG_LATCH, 0);
+    gpio_put(PIN_TFT_LED, 1);
+}
+
 void board_init(void)
 {
     board_pins_init();
+    lamp_test_now();
     board_i2c_init();
     buttons_init();
 }

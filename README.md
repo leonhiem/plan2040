@@ -1521,6 +1521,22 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
 
+**2026-11-30, users' feedback; the front panel lit at power-on**
+(`build-babywarmer_v1/plan2040.uf2`): users find the warmer behaves well
+and the temperature response good. But at power-on the 7-segment display
+and the TFT stayed dark for 2-3 s, as if ONOFF hadn't been pressed: the
+kernel waits up to 3 s for a USB terminal before the devices start (so
+boot messages reach it), and the lamp test only came after. Now
+`boards/babywarmer_v1` lights every digit, dot and LED and the TFT
+backlight in `board_init()`, before that wait (the old warmer's lamp
+test at once); the seg7 device's 1 s lamp test follows and clears it.
+`bringup` is unchanged (it keeps every output off).
+
+| Test | Result |
+|---|---|
+| Power-on | ok (Leon): the whole front panel lit at once, then the normal display |
+| Power-on with minicom attached | pending: the boot messages as before |
+
 **2026-11-26, the logged warm-up and the sensor off the baby**
 (`build-babywarmer_v1/plan2040.uf2`, logged by Claude over the USB
 serial port: `plan2040-logs/warmup-2026-11-26.log`,
