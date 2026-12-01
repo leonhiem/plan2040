@@ -1,6 +1,7 @@
 // alarmtest: the alarm job's two sounds (prog/alarm.cpp, 2026-11-26): a
 // condition "on" sounds the buzzer continuously; a condition after -w at
-// "warn" (the skin 1 C off the setpoint, safe mode) beeps 0.3 s every 5 s;
+// "warn" (the skin 1 C off the setpoint) beeps 0.3 s every 5 s; one after
+// -1 (safe mode) beeps once, 0.5 s, as it becomes "warn";
 // one before -w at "warn", or one not listed (the room sensor), stays
 // quiet. MUTE silences both for a minute, never the LED. The real job, dev/alarm.cpp, a fake clock and
 // GPIO; the job run every 150 ms, as the job system does.
@@ -27,13 +28,13 @@ static void put(const char *p, const char *v) { int fd = fs_open(p); fs_write(fd
 static void run(const char *what, int ms)
 {
     static char a0[] = "/dev/alarm/heater", a1[] = "/dev/alarm/check", a2[] = "-w",
-                a3[] = "/dev/alarm/sensor", a4[] = "/dev/alarm/temphigh", a5[] = "/dev/alarm/templow";
-    char *argv[] = { a0, a1, a2, a3, a4, a5 };
+                a3[] = "/dev/alarm/temphigh", a4[] = "/dev/alarm/templow", a5[] = "-1", a6[] = "/dev/alarm/sensor";
+    char *argv[] = { a0, a1, a2, a3, a4, a5, a6 };
     const program_t *p = prog_find("alarm");
     char out[32], strip[200];
     int n = 0;
     for (int t = 0; t < ms; t += 150) {
-        p->run("", 0, 6, argv, out, sizeof(out));
+        p->run("", 0, 7, argv, out, sizeof(out));
         if (n < (int)sizeof(strip) - 1) strip[n++] = fake_gpio[PIN_ALARM] ? '#' : '.';
         fake_now += 150000;
     }
@@ -45,7 +46,7 @@ int main()
 {
     dev_alarm_register();
     prog_alarm_register();
-    printf("alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/sensor /dev/alarm/temphigh /dev/alarm/templow\n");
+    printf("alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh /dev/alarm/templow -1 /dev/alarm/sensor\n");
     printf("(one character per 150 ms: # buzzer sounding, . quiet)\n\n");
     run("all off", 3000);
     put("/dev/alarm/templow", "warn: skin 1.1 C below the setpoint");
@@ -67,7 +68,12 @@ int main()
     run("room warn (not listed): quiet", 6000);
     put("/dev/alarm/room", "off");
     put("/dev/alarm/sensor", "warn: skin fell to 34.6 C in 3 s (sensor off the baby?)");
-    run("sensor warn (safe, after -w): beeps", 6000);
+    run("sensor warn (safe, after -1): one beep", 9000);
+    run("... and quiet after it, the LED lit", 6000);
+    put("/dev/alarm/sensor", "off");
+    run("cleared", 1500);
+    put("/dev/alarm/sensor", "warn: skin fell to 34.6 C in 3 s (sensor off the baby?)");
+    run("safe again: one beep again", 3000);
     put("/dev/alarm/sensor", "on: no temperature sensors");
     run("sensor on (none): continuous", 3000);
     put("/dev/alarm/sensor", "off");

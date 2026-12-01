@@ -154,7 +154,6 @@ static void to_manual(void)
 }
 static void high(void)
 {
-    echo("on", "/dev/setpoint/high");
     echo("38.5", "/dev/setpoint");
     echo("on", "/dev/heaterauto");
     run(2);
@@ -186,9 +185,9 @@ int main()
     power_off(3);
     boot("3 min later: auto 36.5 again; to manual, 40 %", to_manual);
     power_off(9);
-    boot("9 min later: manual 40 %; then 38.5 C on purpose, auto", high);
+    boot("9 min later: manual 40 %; then 38.5 C asked (37.0 is the maximum), auto", high);
     power_off(1);
-    boot("1 min later: auto, the setpoint back to 37.5", nothing);
+    boot("1 min later: auto, 37.0", nothing);
     power_off(25);
     boot("25 min later: the defaults (maybe another baby)", first);
     power_off(2);

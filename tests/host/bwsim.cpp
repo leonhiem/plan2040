@@ -32,8 +32,8 @@
 //  50:00  START (APGAR), `run tftmon`; 52:00 back to the warmer screen
 //  55:00  the heater element breaks; 57:00 works again
 //  60:00  the SSR sticks on -> relay held off; 62:00 replaced; 63:00 released
-//  66:00  UP 20 times, 1 s apart -> the setpoint stops at 37.5 (gap d:
-//         30-37.5 C; above only by holding UP 3 s, tests/host/sptest);
+//  66:00  UP 20 times, 1 s apart -> the setpoint stops at 37.0 (30-37.0 C,
+//         tests/host/sptest);
 //         the skin within 3 C: no re-boost, the PID climbs
 //  75:00  the room NTC opens: /dev/alarm/room "warn" (CHK, no buzzer),
 //         the PID runs on the last room seen (24 C after 10 min); 88:00 back
@@ -54,8 +54,8 @@
 // to 36.0 without overshoot (the integral only moves within 1 C of the
 // setpoint, /dev/pid/band: before it, the skin overshot to 37.3 and to 38.6
 // after the raise at 66:00). 57:45 LOW after the broken element, 63:10
-// after the relay was held off for the stuck SSR; 93:36 LOW while the PID
-// climbs after manual mode, 107:21 after none. Recovering from safe
+// after the relay was held off for the stuck SSR; 93:43 LOW while the PID
+// climbs after manual mode, 107:53 after none. Recovering from safe
 // (16:01, 35:01) is a new warm-up: no LOW right after it. (The model needs
 // 3.72 %/C, fitted while the room NTC sat in the warm pole; the board's
 // FF_K is 3.5 since it moved: the feed-forward runs ~6 % short here.)
@@ -260,7 +260,7 @@ int main()
         if (sec == 60 * 60)  { SAY("--- 60:00 the SSR sticks on (conducts while switched off)\n"); ssr_stuck = true; }
         if (sec == 62 * 60)  { SAY("--- 62:00 the SSR is replaced\n"); ssr_stuck = false; }
         if (sec == 63 * 60)  { SAY("--- 63:00 type `echo off > /dev/alarm/heater` (release the latch)\n"); type("echo off > /dev/alarm/heater\n"); }
-        if (sec == 66 * 60)  SAY("--- 66:00 press UP 20 times, 1 s apart (the setpoint stops at 37.5: above only on purpose)\n");
+        if (sec == 66 * 60)  SAY("--- 66:00 press UP 20 times, 1 s apart (the setpoint stops at 37.0, the maximum)\n");
         if (sec >= 66 * 60 && sec < 66 * 60 + 20) button[BUTTON_UP] = true;
         if (sec == 75 * 60)  { SAY("--- 75:00 the room NTC opens (the skin sensor still works)\n"); room_dead = true; }
         if (sec == 88 * 60)  { SAY("--- 88:00 the room NTC works again\n"); room_dead = false; }

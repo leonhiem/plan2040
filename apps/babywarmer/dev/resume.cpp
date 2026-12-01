@@ -20,8 +20,8 @@
  * be sure of (no file, an unreadable one, the RTC without a valid time,
  * the clock gone back) means the defaults, with the reason in /dev/resume.
  *
- * A setpoint above 37.5 C comes back as 37.5 (/dev/setpoint clamps it:
- * higher must be on purpose again). Auto mode restarts with a warm-up,
+ * The setpoint comes back within /dev/setpoint's range (it clamps it, if
+ * the range changed meanwhile). Auto mode restarts with a warm-up,
  * watched by the guard as any switch to auto. While the guard says
  * "none" it has switched to manual itself, not the nurse: the mode and
  * the manual % saved before stay, the time is still saved.

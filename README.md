@@ -320,8 +320,7 @@ The control, as devices that hold values and programs that run as jobs
 
 | Device | | |
 |---|---|---|
-| `/dev/setpoint` | read/write | Skin setpoint, 30.0-37.5 °C in 0.1 °C steps, default 35.0. Above 37.5 (up to 39.0) only on purpose: hold UP for 3 s at 37.5 (the small display then blinks), or `echo on > /dev/setpoint/high`. |
-| `/dev/setpoint/high` | read/write | `on` while above 37.5 °C is allowed; back at 37.5 or below it is `off` again. |
+| `/dev/setpoint` | read/write | Skin setpoint, 30.0-37.0 °C in 0.1 °C steps, default 35.0 (at most 37.0 since 2026-12-01, users; the 3 s hold of UP up to 39.0 is gone). |
 | `/dev/setpoint/raised` | read | How many times the setpoint was raised by 2 °C or more (counted 5 s after the last press): `warmer` boosts again if the skin is more than 3 °C below it, and the guard watches that as a warm-up. |
 | `/dev/heaterauto` | read/write | `on` = auto (the PID), `off` = manual (`/dev/percent`). Starts `off`. Every switch to manual sets `/dev/percent` to 10 (the field warmer's customer request). |
 | `/dev/percent` | read/write | Manual heater power, 0-80 (the field warmer's maximum), default 10. |
@@ -330,7 +329,7 @@ The control, as devices that hold values and programs that run as jobs
 | `/dev/pid/integral`, `ff` | read | What `warmer` uses now: the integral and the feed-forward, 3.5 % per °C of (setpoint − room) (`feedforward.h`; 48 % at 37.3 °C in a 23.4 °C room; the room sensor down: the last room for 10 minutes, then 24 °C). |
 | `/dev/state` | read/write | The phase: `idle boost coast pid safe` (written by `warmer`). |
 | `/dev/autopower` | read/write | The power auto mode asks for (from `select`; in safe, what the guard heats with). |
-| `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `sensor`, `temphigh`, `templow` also beep every 5 s, `alarm -w`) or `on: <why>` (the continuous buzzer too). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below). `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
+| `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh`, `templow` also beep every 5 s, `alarm -w`; `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below). `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
 | `/dev/guard` | read | The guard's verdict on the skin reading, with the reason: `ok`, `safe: <why>`, `none: <why>` (see "The guard" below). |
 | `/dev/heater/limit` | read | The guard's say over the heater: `cap 100.0` (the jobs' power, at most that) or `set 39.0` (the guard's own power, whatever the jobs ask). |
 
@@ -372,7 +371,7 @@ user's intent (setpoint, auto/manual), never what a job computed.
 | `/dev/guard` | When (auto mode) | The heater |
 |---|---|---|
 | `ok` | the skin reading is used | the PID's power, as the jobs ask, at most 100 % |
-| `safe: <why>` | the sensor fell off the baby (the skin fell > 0.08 °C/s for 3 s, or stays > 3 °C below the setpoint for 20 s); it was off from the start (< 0.3 °C rise in 5 min of warm-up, or after a setpoint raise with the skin more than 3 °C below); the skin reading fails; or the control jobs are gone (nothing wrote `/dev/heater` for 10 s) | **the guard's own power**: 90 % of the feed-forward for the setpoint and the last room seen, at most 55 %, whatever the jobs ask; a beep every 5 s |
+| `safe: <why>` | the sensor fell off the baby (the skin fell > 0.08 °C/s for 3 s, or stays > 3 °C below the setpoint for 20 s); it was off from the start (< 0.3 °C rise in 5 min of warm-up, or after a setpoint raise with the skin more than 3 °C below); the skin reading fails; or the control jobs are gone (nothing wrote `/dev/heater` for 10 s) | **the guard's own power**: 90 % of the feed-forward for the setpoint and the last room seen, at most 55 %, whatever the jobs ask; one beep as it starts |
 | `none: <why>` | no temperature at all (skin and room unreadable) | the guard switches to **manual** at that same power (else 10 %); UP/DOWN adjust it; the continuous buzzer |
 
 Back to `ok` by itself: 2 minutes after the skin is within 3 °C of the
@@ -1521,6 +1520,20 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-01, more users' feedback** (`build-babywarmer_v1/plan2040.uf2`):
+the setpoint at most 37.0 °C (the hold of UP up to 39.0 and
+`/dev/setpoint/high` gone); in safe one beep as it starts instead of a beep
+every 5 s ("annoying"; the blinking skin display says it): `alarm`'s new
+`-1` list (`/dev/alarm/sensor`), the alarm LED lit throughout. Both
+sensors gone (none) stays continuous. On the PC: `sptest`, `alarmtest`
+(one beep, quiet after, one again on the next safe), `resumetest` (38.5
+asked: 37.0), `bwsim`.
+
+| Test | Result |
+|---|---|
+| UP held in auto | pending: stops at 37.0, also when held on |
+| The sensor out (safe) | pending: one beep, then quiet; CHK, the big digits blinking, the alarm LED lit |
 
 **2026-11-30, users' feedback; the front panel lit at power-on**
 (`build-babywarmer_v1/plan2040.uf2`): users find the warmer behaves well

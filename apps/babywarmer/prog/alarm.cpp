@@ -1,14 +1,18 @@
 /**
- * apps/babywarmer/prog/alarm.cpp — alarm <condition> ... [-w <condition> ...]
+ * apps/babywarmer/prog/alarm.cpp — alarm <condition> ... [-w <condition> ...] [-1 <condition> ...]
  *
- *   alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/sensor /dev/alarm/temphigh /dev/alarm/templow &
+ *   alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh /dev/alarm/templow -1 /dev/alarm/sensor &
  *
- * Two sounds for two priorities (as IEC 60601-1-8's high and low):
+ * The sounds:
  *   - any condition reading "on" sounds the buzzer continuously;
- *   - a condition after -w reading "warn" (the skin 1 C off the setpoint,
- *     safe mode) beeps: BEEP_MS every BEEP_EVERY_MS. Conditions before -w,
- *     or not listed (/dev/alarm/room: CHK only), are quiet at "warn".
- * The alarm LED is lit for both (/dev/alarm on, or muted between beeps).
+ *   - a condition after -w reading "warn" (the skin 1 C off the setpoint)
+ *     beeps: BEEP_MS every BEEP_EVERY_MS;
+ *   - a condition after -1 reading "warn" (safe mode) beeps once, ONCE_MS,
+ *     when it becomes "warn", then stays quiet (users, 2026-12-01: the
+ *     beeps every 5 s in safe annoyed; the blinking skin display says it);
+ *   - conditions before -w, or not listed (/dev/alarm/room: CHK only),
+ *     are quiet at "warn".
+ * The alarm LED is lit for all of them (/dev/alarm on, or muted between beeps).
  * MUTE silences the buzzer for MUTE_MS (1 minute), never the LED
  * (/dev/alarm muted). A press arms the mute even before an alarm; it ends
  * when its minute is up or the alarm clears, so it never carries over to
@@ -25,6 +29,7 @@
 #define MUTE_MS       60000 // matches babywarmer's own MUTE_INTERVAL_TIME (1 min)
 #define BEEP_MS       300   // a warning's beep ...
 #define BEEP_EVERY_MS 5000  // ... this often
+#define ONCE_MS       500   // a -1 condition's single beep
 
 static bool muted = false;
 static bool have_muted_time = false;
@@ -59,13 +64,24 @@ static int alarmctl_run(const char *in, int inlen, int argc, char **argv, char *
     (void)inlen;
     if (argc < 1) return -1;
 
-    bool on = false, warn = false, beep_list = false;
+    bool on = false, warn = false, once = false, lit = false;
+    char list = 0;                                   // 0 quiet, 'w' beeps, '1' beeps once
     for (int i = 0; i < argc; i++) {
-        if (strcmp(argv[i], "-w") == 0) { beep_list = true; continue; }
+        if (strcmp(argv[i], "-w") == 0) { list = 'w'; continue; }
+        if (strcmp(argv[i], "-1") == 0) { list = '1'; continue; }
         int lv = level_of(argv[i]);
         if (lv == 2) on = true;
-        else if (lv == 1 && beep_list) warn = true;
+        else if (lv == 1 && list == 'w') warn = true;
+        else if (lv == 1 && list == '1') once = true;
     }
+
+    // -1: one beep as a condition becomes "warn"; again only after it cleared.
+    static bool once_before;
+    static absolute_time_t once_start;
+    if (once && !once_before) once_start = get_absolute_time();
+    once_before = once;
+    bool once_beep = once && absolute_time_diff_us(once_start, get_absolute_time()) < (int64_t)ONCE_MS * 1000;
+    lit = on || warn || once;
 
     // MUTE: read and clear the flag; it arms even before an alarm.
     if (button[BUTTON_MUTE]) {
@@ -75,7 +91,7 @@ static int alarmctl_run(const char *in, int inlen, int argc, char **argv, char *
         have_muted_time = true;
     }
 
-    if (!on && !warn) {
+    if (!lit) {
         muted = false;
         beeping = false;
         write_alarm("off");
@@ -93,10 +109,15 @@ static int alarmctl_run(const char *in, int inlen, int argc, char **argv, char *
         return snprintf(out, outlen, muted ? "muted\n" : "on\n");
     }
 
-    // A warning: a beep now and every BEEP_EVERY_MS, the LED lit throughout.
-    if (!beeping) { beeping = true; beep_start = get_absolute_time(); }
-    int64_t ms = absolute_time_diff_us(beep_start, get_absolute_time()) / 1000;
-    bool beep = !muted && ms % BEEP_EVERY_MS < BEEP_MS;
+    // A warning: a beep now and every BEEP_EVERY_MS (-w), or once (-1); the
+    // LED lit throughout.
+    bool beep = false;
+    if (warn) {
+        if (!beeping) { beeping = true; beep_start = get_absolute_time(); }
+        int64_t ms = absolute_time_diff_us(beep_start, get_absolute_time()) / 1000;
+        beep = ms % BEEP_EVERY_MS < BEEP_MS;
+    } else beeping = false;
+    beep = !muted && (beep || once_beep);
     write_alarm(beep ? "on" : "muted");
     return snprintf(out, outlen, muted ? "muted\n" : "warn\n");
 }
