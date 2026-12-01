@@ -1,56 +1,152 @@
 /**
- * 9p/link.cpp — 9P frames over /dev/eia0, both directions (see p9.h)
+ * 9p/link.cpp — 9P frames over the links, both directions (see p9.h)
  *
- * link_poll() takes what the UART received, puts it through the framer,
- * and hands each whole, checked message to the server (a request) or the
- * client (a reply). It runs from the "9p" task every millisecond, and
- * from inside the client while it waits for a reply: so a board waiting
- * for an answer still answers the other board, and two boards reading
- * each other at the same moment can't get stuck waiting for each other
- * (decided 2026-11-24, "wait, but keep serving").
+ * Two links (2026-12-02): /dev/eia0, the UART to another board, and
+ * /dev/usb9p, the second serial port in the USB cable, to the PC (only
+ * where the config builds it in: PLAN2040_USBDEV, drivers/usbdev). Each
+ * has its own framer and buffer: the PC's is bigger, as Linux's 9P
+ * client wants a server that takes at least 4096-byte messages.
+ *
+ * link_poll() takes what each started link received, puts it through
+ * that link's framer, and hands each whole, checked message to the
+ * server (a request, answered on the same link) or the client (a reply).
+ * It runs from the "9p" task every millisecond, and from inside the
+ * client while it waits for a reply: so a board waiting for an answer
+ * still answers the other board, and two boards reading each other at
+ * the same moment can't get stuck waiting for each other (decided
+ * 2026-11-24, "wait, but keep serving"). It also keeps USB serviced
+ * while a client waits (usbdev_9p_read() runs TinyUSB's task).
  */
 #include "9p/p9.h"
 #include "drivers/eia.h"
 #include "kernel/task.h"
 #include "kernel/errstr.h"
+#if PLAN2040_USBDEV
+#include "drivers/usbdev/usbdev.h"
+#endif
+#include <cstring>
 
-static Framer rx;
-static bool started;
+static uint8_t rx_eia[FRAME_BUF];
+#if PLAN2040_USBDEV
+static uint8_t rx_usb[FRAME_BUF_FOR(P9_MSIZE_PC)];
+#endif
+
+typedef struct {
+    const char *name;
+    Framer rx;
+    bool started;
+} Link;
+
+static Link links[NLINK] = { { "/dev/eia0", {}, false }, { "/dev/usb9p", {}, false } };
 static bool polling;   // link_poll() is running: don't enter it twice
 
+// What we send is at most P9_MSIZE on every link (see p9.h).
 static uint8_t txframe[FRAME_MAX(P9_MSIZE)];
 
-void link_start(void)
+int link_find(const char *dev)
 {
-    if (started) return;
-    frame_init(&rx);
-    eia_claim("9P");
-    started = true;
+    for (int i = 0; i < NLINK; i++)
+        if (!strcmp(dev, links[i].name)) return i;
+    return -1;
 }
 
-bool link_started(void) { return started; }
-
-const Framer *link_framer(void) { return &rx; }
-
-bool link_send(const uint8_t *msg, unsigned n)
+const char *link_name(int link)
 {
+    return (link >= 0 && link < NLINK) ? links[link].name : "?";
+}
+
+unsigned link_msize(int link)
+{
+    return link == LINK_USB ? P9_MSIZE_PC : P9_MSIZE;
+}
+
+bool link_start(int link)
+{
+    if (link < 0 || link >= NLINK) { werrstr("no such link"); return false; }
+    Link *l = &links[link];
+    if (l->started) return true;
+    if (link == LINK_EIA) {
+        frame_init(&l->rx, rx_eia, sizeof(rx_eia));
+        eia_claim("9P");
+    } else {
+#if PLAN2040_USBDEV
+        frame_init(&l->rx, rx_usb, sizeof(rx_usb));
+#else
+        werrstr("/dev/usb9p: not in this firmware (configs: PLAN2040_USBDEV)");
+        return false;
+#endif
+    }
+    l->started = true;
+    return true;
+}
+
+bool link_started(int link)
+{
+    return link >= 0 && link < NLINK && links[link].started;
+}
+
+bool link_any_started(void)
+{
+    for (int i = 0; i < NLINK; i++)
+        if (links[i].started) return true;
+    return false;
+}
+
+const Framer *link_framer(int link)
+{
+    return &links[link].rx;
+}
+
+static int link_write(int link, const char *buf, int len)
+{
+    if (link == LINK_EIA) return eia_write(buf, len);
+#if PLAN2040_USBDEV
+    int sent;
+    int r = usbdev_9p_write(buf, len, &sent);
+    if (r == -1) { werrstr("the PC's 9P port isn't open (p9pc not running?); %d of %d sent", sent, len); return -1; }
+    if (r == -2) { werrstr("the PC stopped reading the 9P port; %d of %d sent", sent, len); return -1; }
+    return r;
+#else
+    (void)buf; (void)len;
+    return -1;
+#endif
+}
+
+static int link_read(int link, char *buf, int len)
+{
+    if (link == LINK_EIA) return eia_read(buf, len);
+#if PLAN2040_USBDEV
+    return usbdev_9p_read(buf, len);
+#else
+    (void)buf; (void)len;
+    return 0;
+#endif
+}
+
+bool link_send(int link, const uint8_t *msg, unsigned n)
+{
+    if (!link_started(link)) { werrstr("%s isn't used for 9P", link_name(link)); return false; }
     unsigned f = frame_encode(msg, n, txframe, sizeof(txframe));
     if (f == 0) { werrstr("message too long for a frame (%u bytes)", n); return false; }
-    return eia_write((const char *)txframe, (int)f) == (int)f;
+    return link_write(link, (const char *)txframe, (int)f) == (int)f;
 }
 
 void link_poll(void)
 {
-    if (!started || polling) return;
+    if (polling) return;
     polling = true;
     static char b[64];
-    int n;
-    while ((n = eia_read(b, sizeof(b))) > 0) {
-        for (int i = 0; i < n; i++) {
-            unsigned m = frame_rx(&rx, (uint8_t)b[i]);
-            if (m < 7) continue;            // nothing yet, or too short for 9P
-            if ((rx.buf[4] & 1) == 0) srv_request(rx.buf, m);
-            else                      mnt_reply(rx.buf, m);
+    for (int l = 0; l < NLINK; l++) {
+        if (!links[l].started) continue;
+        Framer *rx = &links[l].rx;
+        int n;
+        while ((n = link_read(l, b, sizeof(b))) > 0) {
+            for (int i = 0; i < n; i++) {
+                unsigned m = frame_rx(rx, (uint8_t)b[i]);
+                if (m < 7) continue;            // nothing yet, or too short for 9P
+                if ((rx->buf[4] & 1) == 0) srv_request(l, rx->buf, m);
+                else if (l == LINK_EIA)    mnt_reply(rx->buf, m);   // import: the UART only, for now
+            }
         }
     }
     polling = false;

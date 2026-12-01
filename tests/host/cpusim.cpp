@@ -16,7 +16,7 @@ static const char *input; static size_t inpos;
 int getchar_timeout_us(uint32_t){ if(!input||!input[inpos]) return -1; return (unsigned char)input[inpos++]; }
 // The link, faked: cpu waits "while serving"; here that only lets time pass.
 static int polls;
-bool link_started(void){ return true; }
+bool link_any_started(void){ return true; }
 void link_poll(void){ polls++; fake_now += 1000; }
 int sysname_get(char *b, int n){ return snprintf(b, n, "beta"); }
 void prog_cat_register(); void prog_echo_register(); void prog_ls_register(); void prog_mkfs_register();

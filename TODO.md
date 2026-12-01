@@ -1665,6 +1665,46 @@ two links at once (UART to beta, USB to the PC): the 9P server needs a
 table of open files per link; `link_poll()` must run `tud_task()` while
 it waits.
 
+### 7e. The board's files on the PC: `p9pc` — built 2026-12-02 (branch `pc9p`)
+
+Step 4 of the order (plan2040_ideas `IDEAS.md` 8.1).
+
+**Decided (Leon, 2026-12-02):**
+- Two links at once (UART to another board, USB to the PC), each with
+  its own 9P session (fids, msize, serve line): needed for step 5 too.
+- Linux's minimum (its 9P client refuses a server under msize 4096,
+  `net/9p/client.c`): handled on the board: the USB link takes 4120-byte
+  messages, every link still sends at most iounit (1 KB) of data.
+- `tools/p9pc`: plain Python 3, no extra packages; a cable, not a 9P
+  program (Linux's kernel client does the 9P).
+
+**Built:** `9p/link.cpp` (two links, a framer each; replies on the link
+the request came in on), `9p/srv.cpp` (a session per link; directory
+reads capped at 1 KB), `9p/frame` (the buffer is the caller's),
+`serve [-r | off] [/dev/eia0 | /dev/usb9p]`, `/dev/9p` per link,
+`/dev/usb9p` refused while 9P uses it, `tools/p9pc`. PC checks: srvtest
+(the second session, msize 4120, 1 KB reads); p9pc's framing against the
+board's (207 messages, 0 differences); the whole chain on the PC (the
+real server on a pty, p9pc, a 9P client): 13 checks pass. Cost: +1.4 KB
+flash, +4.8 KB RAM (the PC link's receive buffer, the second session).
+
+**Board-tested 2026-12-02** (alpha straight into the PC, Linux 5.15):
+mount, `ls`, `cat`, `echo >` to a device and a file, `cp` in and out,
+`rm`, `/proc` (clone, run, status, out, kill), the board going away.
+What Linux needed beyond what boards ask each other (builds 2 and 3):
+- a wstat of length 0 and a new time before `>` on an existing file:
+  length 0 empties a `/fram` file (a device or `/proc` file as is);
+  times taken and ignored;
+- Plan 9's exact `file does not exist` (Linux maps only known texts;
+  anything else is "Unknown error 526"; `p9pc` prints the board's words);
+- `/fram` reported `rwxrwxr-x` when served read-write (Linux checks the
+  bits before it asks to create or remove).
+
+**Open:**
+- Other things Linux may ask (permissions, times kept): as they show up.
+- Step 5: beta on its own cable; step 6: the PC as a 9P server
+  (`/n/pc`, `cpu pc`).
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin

@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""
+p9pc: a board's files on the Linux PC, over the second serial port in the
+USB cable (plan2040_ideas IDEAS.md 8.1, step 4, 2026-12-02).
+
+    on the board:  serve /dev/usb9p
+    on the PC:     tools/p9pc /dev/alpha-9p /tmp/alpha.sock &
+                   sudo mount -t 9p -o trans=unix,version=9p2000,dfltuid=1000,dfltgid=100 \\
+                        /tmp/alpha.sock /mnt/alpha
+                   ls /mnt/alpha/dev
+                   cat /mnt/alpha/dev/sysname
+                   sudo umount /mnt/alpha
+
+A cable, not a 9P program: Linux's own 9P client (in the kernel, v9fs)
+talks to the board's 9P server (9p/srv.cpp). p9pc only carries the
+messages between Linux's socket and the board's port:
+  - from Linux: the byte stream cut into messages by their size field,
+    each framed as the boards frame 9P on a serial line (9p/frame.cpp):
+    0x00 | COBS(message | CRC-16/CCITT-FALSE, low byte first) | 0x00;
+  - from the board: frames taken apart, the CRC checked, the message
+    handed to Linux. A frame with a bad CRC is dropped and counted.
+Plan 9's u9fs had the same place: 9P on one side, Unix on the other.
+
+The board's error texts are printed here too (but not "file does not
+exist": Linux asks whether names exist all the time, and "no" is a
+normal answer there). Linux knows only its own
+list of 9P error texts and shows anything else as "Unknown error 526"
+(also in dmesg: "server reported unknown error ...").
+
+When the board goes away (unplugged, reset) p9pc closes Linux's
+connection, so the mount answers with errors at once instead of hanging,
+waits for the board to come back, and takes the next mount. Messages in
+words, on stderr.
+
+Plain Python 3, no extra packages (the port is set up with termios).
+"""
+import errno
+import os
+import select
+import socket
+import struct
+import sys
+import termios
+import time
+
+MSIZE_PC = 4096 + 24   # what the board takes in from the PC (9p/p9.h P9_MSIZE_PC)
+
+
+def say(msg):
+    sys.stderr.write("p9pc: %s\n" % msg)
+    sys.stderr.flush()
+
+
+def crc16(data):
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def frame(msg):
+    """0x00 | COBS(msg | CRC low, CRC high) | 0x00, as 9p/frame.cpp."""
+    c = crc16(msg)
+    data = msg + bytes([c & 0xFF, c >> 8])
+    out = bytearray([0, 0])          # the frame starts; the first code byte
+    code_at, code = 1, 1
+    for b in data:
+        if b == 0:
+            out[code_at] = code
+            code_at = len(out)
+            out.append(0)
+            code = 1
+        else:
+            out.append(b)
+            code += 1
+            if code == 0xFF:
+                out[code_at] = code
+                code_at = len(out)
+                out.append(0)
+                code = 1
+    out[code_at] = code
+    out.append(0)                    # the frame ends
+    return bytes(out)
+
+
+def unframe(body):
+    """The bytes between two 0x00s back to the message, or None (bad)."""
+    out = bytearray()
+    i, n = 0, len(body)
+    while i < n:
+        code = body[i]
+        i += 1
+        if code == 0 or i + code - 1 > n:
+            return None
+        out += body[i:i + code - 1]
+        i += code - 1
+        if code < 0xFF and i < n:
+            out.append(0)
+    if len(out) < 2:
+        return None
+    msg, crc = bytes(out[:-2]), out[-2] | (out[-1] << 8)
+    return msg if crc16(msg) == crc else None
+
+
+def open_port(path):
+    """The port raw, as a plain byte pipe: no echo, no line editing, no
+    CR/LF changes, no hangup on the modem lines."""
+    fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    a = termios.tcgetattr(fd)
+    a[0] = 0                                             # iflag
+    a[1] = 0                                             # oflag
+    a[2] = (a[2] & ~(termios.CSIZE | termios.PARENB | termios.HUPCL)) | \
+        termios.CS8 | termios.CREAD | termios.CLOCAL     # cflag
+    a[3] = 0                                             # lflag
+    a[6][termios.VMIN] = 1
+    a[6][termios.VTIME] = 0
+    termios.tcsetattr(fd, termios.TCSANOW, a)
+    termios.tcflush(fd, termios.TCIOFLUSH)               # old bytes out
+    return fd
+
+
+def write_all(fd, data):
+    while data:
+        try:
+            n = os.write(fd, data)
+            data = data[n:]
+        except BlockingIOError:
+            select.select([], [fd], [], 1.0)
+
+
+class BoardGone(Exception):
+    pass
+
+
+def serve_one(conn, port, stats):
+    """Carry messages until Linux hangs up (unmount) or the board goes."""
+    from_linux = bytearray()
+    from_board = bytearray()
+    while True:
+        r, _, _ = select.select([conn, port], [], [], 1.0)
+        if conn in r:
+            data = conn.recv(65536)
+            if not data:
+                return                                   # unmounted
+            from_linux += data
+            while len(from_linux) >= 4:
+                size = struct.unpack_from("<I", from_linux)[0]
+                if size < 7 or size > MSIZE_PC:
+                    say("Linux sent a %d-byte message; the board takes 7 to %d: closing the mount" % (size, MSIZE_PC))
+                    return
+                if len(from_linux) < size:
+                    break
+                msg = bytes(from_linux[:size])
+                del from_linux[:size]
+                try:
+                    write_all(port, frame(msg))
+                except OSError as e:
+                    raise BoardGone(e)
+                stats["to_board"] += 1
+        if port in r:
+            try:
+                data = os.read(port, 65536)
+            except BlockingIOError:
+                data = None
+            except OSError as e:
+                raise BoardGone(e)
+            if data == b"":
+                raise BoardGone("end of file")
+            if data:
+                for b in data:
+                    if b != 0:
+                        from_board.append(b)
+                        if len(from_board) > 2 * MSIZE_PC:
+                            from_board.clear()           # garbage: wait for the next 0x00
+                        continue
+                    if not from_board:
+                        continue                         # a frame starts
+                    msg = unframe(bytes(from_board))
+                    from_board.clear()
+                    if msg is None:
+                        stats["bad"] += 1
+                        continue
+                    conn.sendall(msg)
+                    stats["to_linux"] += 1
+                    if len(msg) >= 9 and msg[4] == 107:      # Rerror: say the board's words
+                        n = msg[7] | (msg[8] << 8)
+                        why = msg[9:9 + n].decode("utf-8", "replace")
+                        # Not an error to show: Linux asks whether a name exists
+                        # all the time (cp before it creates, a desktop's .Trash).
+                        if why != "file does not exist":
+                            say("the board says: %s" % why)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.stderr.write("usage: p9pc <board's 9P port, e.g. /dev/alpha-9p> <socket, e.g. /tmp/alpha.sock>\n")
+        sys.exit(2)
+    port_path, sock_path = sys.argv[1], sys.argv[2]
+
+    try:
+        os.unlink(sock_path)
+    except FileNotFoundError:
+        pass
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(sock_path)
+    listener.listen(1)
+
+    stats = {"to_board": 0, "to_linux": 0, "bad": 0}
+    waiting_said = False
+    try:
+        while True:
+            try:
+                port = open_port(port_path)
+            except OSError as e:
+                if not waiting_said:
+                    say("%s: %s; waiting for the board (plugged in? udev rule?)" % (port_path, e.strerror))
+                    waiting_said = True
+                time.sleep(1)
+                continue
+            waiting_said = False
+            say("%s open; mount %s now (on the board: serve /dev/usb9p)" % (port_path, sock_path))
+            try:
+                while True:
+                    conn, _ = listener.accept()
+                    say("mounted")
+                    try:
+                        serve_one(conn, port, stats)
+                        say("unmounted (%d messages to the board, %d back, %d bad frames)" %
+                            (stats["to_board"], stats["to_linux"], stats["bad"]))
+                    finally:
+                        conn.close()
+            except BoardGone as e:
+                say("%s: the board went away (%s); the mount gives errors now: "
+                    "unmount it, and mount again when the board is back" % (port_path, e))
+                try:
+                    os.close(port)
+                except OSError:
+                    pass
+                time.sleep(1)
+    except KeyboardInterrupt:
+        say("stopped")
+    finally:
+        listener.close()
+        try:
+            os.unlink(sock_path)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    main()

@@ -18,7 +18,7 @@
  *
  * Writing a file on /fram: opened with OTRUNC (`>`), the first write
  * replaces the file and later ones add to it; without OTRUNC (`>>`) every
- * write adds. A 1 KB file arrives in one Twrite (msize 1048), so /fram's
+ * write adds. A 1 KB file arrives in one Twrite (S->msize 1048), so /fram's
  * "old or new, never half" holds across the link.
  *
  * Errors in words: an Rerror carries the local errstr, without its own
@@ -61,9 +61,19 @@ typedef struct {
     uint32_t diroff;           //   and the offset the next read must ask for
 } Sfid;
 
-static Sfid fids[SRV_NFID];
-static int serving = SRV_OFF;
-static uint32_t msize = P9_MSIZE;
+// One session per link (2026-12-02): the other board over the UART, the
+// PC over USB, served at the same time, each with its own fids, its own
+// msize and its own serve line. srv_request() picks the link's session;
+// its reply goes back on the same link.
+typedef struct {
+    Sfid     fids[SRV_NFID];
+    int      serving;
+    uint32_t msize;
+} Session;
+
+static Session sess[NLINK];
+static Session *S = &sess[0];      // the session of the request being answered
+static int cur;                     // and its link
 
 static uint8_t rbuf[P9_MSIZE];      // the reply
 // The request and the reply being made, static: an Fcall is ~400 bytes,
@@ -72,13 +82,22 @@ static uint8_t rbuf[P9_MSIZE];      // the reply
 static Fcall t_in, r;
 static char    data[SRV_IOUNIT];    // a value read for a Tread
 
-void srv_serve(int how) { serving = how; if (how != SRV_OFF) link_start(); }
-int  srv_serving(void)  { return serving; }
+bool srv_serve(int link, int how)
+{
+    if (link < 0 || link >= NLINK) return false;
+    if (how != SRV_OFF && !link_start(link)) return false;
+    sess[link].serving = how;
+    if (!sess[link].msize) sess[link].msize = P9_MSIZE;   // until a Tversion says
+    return true;
+}
 
-int srv_fids(void)
+int srv_serving(int link) { return (link >= 0 && link < NLINK) ? sess[link].serving : SRV_OFF; }
+
+int srv_fids(int link)
 {
     int n = 0;
-    for (int i = 0; i < SRV_NFID; i++) n += fids[i].used;
+    if (link < 0 || link >= NLINK) return 0;
+    for (int i = 0; i < SRV_NFID; i++) n += sess[link].fids[i].used;
     return n;
 }
 
@@ -227,7 +246,12 @@ static void dirof(const char *path, const char *name, Dir *d)
     sysname_get(owner, sizeof(owner));
     memset(d, 0, sizeof(*d));
     d->qid = qidof(path, dir);
-    d->mode = dir ? (DMDIR | 0555) : (serving == SRV_RO ? 0444 : 0664);
+    // A storage mount (/fram) served read-write is a directory files can
+    // be made in and removed from: Linux checks these bits itself before
+    // it asks (2026-12-02, step 4: `rm` said "Permission denied").
+    int f, n;
+    bool writable = dir && S->serving != SRV_RO && is_mount(path) && fs_df(path, &f, &n) == 0;
+    d->mode = dir ? (DMDIR | (writable ? 0775 : 0555)) : (S->serving == SRV_RO ? 0444 : 0664);
     d->length = dir ? 0 : file_size(path);
     d->name = name;
     d->uid = d->gid = d->muid = owner;
@@ -238,7 +262,7 @@ static void dirof(const char *path, const char *name, Dir *d)
 static void reply(Fcall *f)
 {
     unsigned n = convS2M(f, rbuf, sizeof(rbuf));
-    if (n) link_send(rbuf, n);
+    if (n) link_send(cur, rbuf, n);
 }
 
 static void rerror(uint16_t tag, const char *why)
@@ -265,18 +289,18 @@ static void rerror_errstr(uint16_t tag, const char *what)
 static Sfid *findfid(uint32_t fid)
 {
     for (int i = 0; i < SRV_NFID; i++)
-        if (fids[i].used && fids[i].fid == fid) return &fids[i];
+        if (S->fids[i].used && S->fids[i].fid == fid) return &S->fids[i];
     return 0;
 }
 
 static Sfid *newfid(uint32_t fid)
 {
     for (int i = 0; i < SRV_NFID; i++)
-        if (!fids[i].used) {
-            memset(&fids[i], 0, sizeof(fids[i]));
-            fids[i].used = true;
-            fids[i].fid = fid;
-            return &fids[i];
+        if (!S->fids[i].used) {
+            memset(&S->fids[i], 0, sizeof(S->fids[i]));
+            S->fids[i].used = true;
+            S->fids[i].fid = fid;
+            return &S->fids[i];
         }
     return 0;
 }
@@ -285,12 +309,16 @@ static Sfid *newfid(uint32_t fid)
 
 static void s_version(Fcall *t)
 {
-    memset(fids, 0, sizeof(fids));                    // a new session
+    memset(S->fids, 0, sizeof(S->fids));                    // a new session
     memset(&r, 0, sizeof(r));
     r.type = Rversion;
     r.tag = t->tag;
-    msize = t->msize < P9_MSIZE ? t->msize : P9_MSIZE;
-    r.msize = msize;
+    // The client's msize, at most what this link takes in: P9_MSIZE from
+    // another board, more from the PC (Linux wants at least 4096; we
+    // still send at most iounit, 1 KB, of data: see link.cpp).
+    uint32_t most = link_msize(cur);
+    S->msize = t->msize < most ? t->msize : most;
+    r.msize = S->msize;
     r.version = strncmp(t->version, "9P2000", 6) == 0 ? P9_VERSION : "unknown";
     reply(&r);
 }
@@ -349,9 +377,11 @@ static void s_walk(Fcall *t)
         r.wqid[r.nwqid++] = qidof(path, dir);
     }
     if (r.nwqid == 0 && t->nwname > 0) {
-        char msg[ERRMAX];
-        snprintf(msg, sizeof(msg), "'%s': %s", t->wname[0], why);
-        rerror(t->tag, msg);
+        // Plan 9's own wording, exactly: Linux's 9P client turns it into
+        // "no such file" (ENOENT) only then, which `cp` needs to create a
+        // new file (2026-12-02, step 4); with the name in front it was
+        // "Unknown error 526". Clients put the path in front themselves.
+        rerror(t->tag, why);
         return;
     }
     if (r.nwqid == t->nwname) {               // all the way: the fid exists
@@ -371,7 +401,7 @@ static void s_open(Fcall *t)
     int rw = t->mode & 3;
     bool writing = (rw == OWRITE || rw == ORDWR || (t->mode & OTRUNC));
     if (writing && f->isdir) { rerror(t->tag, "is a directory"); return; }
-    if (writing && serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
+    if (writing && S->serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
     f->open = true;
     f->mode = t->mode;
     f->wrote = false;
@@ -393,7 +423,8 @@ static void s_read(Fcall *t)
     if (f->isdir) {                     // the entries as Dirs, back to back
         if (t->offset == 0) { f->diridx = 0; f->diroff = 0; }
         else if (t->offset != f->diroff) { rerror(t->tag, "directory read at a bad offset"); return; }
-        uint32_t max = t->count < msize - IOHDRSZ ? t->count : msize - IOHDRSZ;
+        uint32_t max = t->count < S->msize - IOHDRSZ ? t->count : S->msize - IOHDRSZ;
+        if (max > sizeof(data)) max = sizeof(data);   // a big msize (the PC): still 1 KB
         uint32_t used = 0;
         char name[FS_NAME_MAX], path[SRV_PATH];
         while (child(f->path, f->diridx, name, sizeof(name))) {
@@ -427,7 +458,7 @@ static void s_read(Fcall *t)
     // value read at offset 0 that came back shorter than asked is the whole
     // value: a read past it is the end, without reading the device again
     // (a read-and-clear device such as /dev/buttons would lose a press).
-    uint32_t max = t->count < msize - IOHDRSZ ? t->count : msize - IOHDRSZ;
+    uint32_t max = t->count < S->msize - IOHDRSZ ? t->count : S->msize - IOHDRSZ;
     if (max > sizeof(data)) max = sizeof(data);
     int n = 0;
     bool past_end = t->offset > 0xFFFFFFFFull ||
@@ -453,7 +484,7 @@ static void s_write(Fcall *t)
     Sfid *f = findfid(t->fid);
     if (!f) { rerror(t->tag, "unknown fid"); return; }
     if (!f->open || (f->mode & 3) == OREAD) { rerror(t->tag, "not open for writing"); return; }
-    if (serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
+    if (S->serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
     int mode = FS_RDWR;                                   // devices ignore it
     if (!is_device(f->path))
         mode = ((f->mode & OTRUNC) && !f->wrote) ? FS_CREATE : FS_APPEND;
@@ -477,7 +508,7 @@ static void s_create(Fcall *t)
     Sfid *f = findfid(t->fid);
     if (!f) { rerror(t->tag, "unknown fid"); return; }
     if (f->open) { rerror(t->tag, "already open"); return; }
-    if (serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
+    if (S->serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
     if (!is_mount(f->path)) { rerror(t->tag, "files can only be made on a mount (/fram)"); return; }
     if (t->perm & DMDIR) { rerror(t->tag, "no directories on a mount yet"); return; }
     const char *nm = t->name;
@@ -529,7 +560,7 @@ static void s_remove(Fcall *t)
     Sfid *f = findfid(t->fid);
     if (!f) { rerror(t->tag, "unknown fid"); return; }
     f->used = false;
-    if (serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
+    if (S->serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
     if (mount_entry(f->path, 0) != 1) {
         rerror(t->tag, is_device(f->path) ? "a device can't be removed" : "only files on a mount (/fram) can be removed");
         return;
@@ -545,15 +576,46 @@ static void s_remove(Fcall *t)
 // must say "don't touch" (~0, or "" for strings), as Plan 9's nulldir;
 // times and the mode are ignored, a new length is refused. 9P renames
 // within a directory, so the new name has no '/'.
+// A file on a mount that stores files (/fram: it has free space to
+// report), not /proc's job files.
+static bool storage_file(const char *path)
+{
+    if (mount_entry(path, 0) != 1) return false;
+    for (int i = 0; i < fs_mount_count(); i++) {
+        const char *m = fs_mount_name(i);
+        int f, t;
+        if (starts_dir(path, m)) return fs_df(m, &f, &t) == 0;
+    }
+    return false;
+}
+
 static void s_wstat(Fcall *t)
 {
     Sfid *f = findfid(t->fid);
     if (!f) { rerror(t->tag, "unknown fid"); return; }
-    if (serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
+    if (S->serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
     Dir d;
     char strs[96];
     if (convM2D(t->stat, t->nstat, &d, strs, sizeof(strs)) == 0) { rerror(t->tag, "not a valid stat"); return; }
-    if (d.length != ~0ull) { rerror(t->tag, "changing a file's length: not supported"); return; }
+    // What Linux sends (2026-12-02, step 4): `echo x > file` on an
+    // existing file is first a wstat of length 0 with a new mtime. Times:
+    // none kept yet, so a new one is taken and ignored. Length 0 empties
+    // a file on a storage mount (/fram); a device or a /proc file has no
+    // length to change, so it's taken as is (the write that follows
+    // replaces its value). Anything else is refused in words.
+    if (d.mode != ~0u) { rerror(t->tag, "changing permissions: not supported"); return; }
+    if ((d.uid && d.uid[0]) || (d.gid && d.gid[0])) { rerror(t->tag, "changing the owner: not supported"); return; }
+    if (d.length != ~0ull) {
+        if (d.length != 0) { rerror(t->tag, "changing a file's length: only to 0 (empty it)"); return; }
+        if (f->isdir) { rerror(t->tag, "is a directory"); return; }
+        if (storage_file(f->path)) {
+            int fd = fs_open(f->path, FS_CREATE);
+            if (fd < 0) { rerror_errstr(t->tag, "can't empty it"); return; }
+            int n = fs_write(fd, "", 0);
+            fs_close(fd);
+            if (n < 0) { rerror_errstr(t->tag, "can't empty it"); return; }
+        }
+    }
     if (!d.name[0]) {                                      // nothing to rename
         memset(&r, 0, sizeof(r));
         r.type = Rwstat;
@@ -592,11 +654,14 @@ static void s_clunk(Fcall *t)
     reply(&r);
 }
 
-void srv_request(uint8_t *msg, unsigned n)
+void srv_request(int link, uint8_t *msg, unsigned n)
 {
+    if (link < 0 || link >= NLINK) return;
+    cur = link;
+    S = &sess[link];
     Fcall *t = &t_in;
     if (convM2S(msg, n, t) != n) return;   // not a valid message: no tag to answer
-    if (serving == SRV_OFF) {
+    if (S->serving == SRV_OFF) {
         char name[16], why[ERRMAX];
         sysname_get(name, sizeof(name));
         snprintf(why, sizeof(why), "%s doesn't serve (no serve line)", name);

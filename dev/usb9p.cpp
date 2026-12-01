@@ -10,8 +10,9 @@
  *                                         (waiting: arrived, not read yet)
  *
  * A byte pipe, as /dev/eia0: a read gives what has arrived and never
- * waits; a write sends. No 9P on it yet: that's step 4 (serve and import
- * over it, the PC's p9pc). Nothing is lost when nobody reads here: the
+ * waits; a write sends. `serve /dev/usb9p` takes it for 9P with the PC
+ * (tools/p9pc there, step 4); then plain reads and writes are refused, as
+ * they'd steal 9P's bytes. Nothing is lost when nobody reads here: the
  * PC simply can't send more until the board reads (USB's own flow
  * control, 256 bytes buffered).
  *
@@ -23,15 +24,26 @@
 #include "kernel/task.h"
 #include "kernel/errstr.h"
 #include "drivers/usbdev/usbdev.h"
+#include "9p/p9.h"
 #include <cstdio>
+
+// Taken by 9P (serve /dev/usb9p): a plain read would steal its bytes.
+static bool taken(void)
+{
+    if (!link_started(LINK_USB)) return false;
+    werrstr("used for 9P (serve /dev/usb9p); see /dev/9p");
+    return true;
+}
 
 static int usb9p_read(char *buf, int len)
 {
+    if (taken()) return -1;
     return usbdev_9p_read(buf, len);
 }
 
 static int usb9p_write(const char *buf, int len)
 {
+    if (taken()) return -1;
     int sent;
     int r = usbdev_9p_write(buf, len, &sent);
     if (r == -1) {

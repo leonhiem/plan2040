@@ -89,15 +89,17 @@ static int cobs_decode(uint8_t *b, unsigned n)
     return (int)o;
 }
 
-void frame_init(Framer *f)
+void frame_init(Framer *f, uint8_t *buf, unsigned cap)
 {
     memset(f, 0, sizeof(*f));
+    f->buf = buf;
+    f->cap = cap;
 }
 
 unsigned frame_rx(Framer *f, uint8_t c)
 {
     if (c != 0) {
-        if (f->n < FRAME_BUF) f->buf[f->n++] = c;
+        if (f->n < f->cap) f->buf[f->n++] = c;
         else f->overflow = true;
         return 0;
     }

@@ -10,10 +10,10 @@ Rerror tag 2 ename 'fid in use'
 Rwalk tag 10 nwqid 2 (be3699c9bd6bd65 0 80) (a725c2824923e949 0 00)
 Rwalk tag 10 nwqid 1 (be3699c9bd6bd65 0 80)
 Rerror tag 14 ename 'unknown fid'
-Rerror tag 10 ename ''nope': file does not exist'
+Rerror tag 10 ename 'file does not exist'
 Rwalk tag 10 nwqid 3 (be3699c9bd6bd65 0 80) (a725c2824923e949 0 00) (2ec882a5af156bc0 0 00)
 Rwalk tag 10 nwqid 2 (586f0e0b50cb4150 0 80) (ca5e5b63b298ccfd 0 00)
-Rerror tag 10 ename ''n': not served (hops through a board: not yet)'
+Rerror tag 10 ename 'not served (hops through a board: not yet)'
 Rwalk tag 10 nwqid 1 (be3699c9bd6bd65 0 80)
 Rwalk tag 10 nwqid 1 (a725c2824923e949 0 00)
 Rerror tag 10 ename 'fid in use'
@@ -75,7 +75,7 @@ Rread tag 12 count 0
 Rwstat tag 41
 Rerror tag 41 ename 'a device can't be renamed'
 Rerror tag 41 ename 'a new name, without '/' (9P renames within a directory)'
-Rerror tag 41 ename 'changing a file's length: not supported'
+Rerror tag 41 ename 'changing a file's length: only to 0 (empty it)'
 -- a mount with directories (/proc): walk, list, clone once
 Rwalk tag 10 nwqid 3 (1e32bd9ca67de49b 0 80) (26b759b4155d5651 0 80) (f745a303b4831f03 0 00)
 Rwrite tag 13 count 18
@@ -94,5 +94,23 @@ Rstat tag 20 nstat 62
 Rflush tag 21
 fids in use: 1
 Rversion tag 65535 msize 512 version '9P2000'
+-- wstat as Linux sends it (2026-12-02): length 0 and a new time
+Rwstat tag 60
+  /fram/t is now 0 bytes
+Rwstat tag 61
+Rerror tag 62 ename 'changing a file's length: only to 0 (empty it)'
+Rerror tag 63 ename 'changing permissions: not supported'
+Rwstat tag 64 'on
+'
+  /fram: mode 775
+  /dev: mode 555
+-- a second link, the PC over USB (2026-12-02): its own session
+Rerror tag 65535 ename 'beta doesn't serve (no serve line)'
+Rversion tag 65535 msize 4120 version '9P2000'
+Rattach tag 2 qid (cbf29ce484222325 0 80)
+Rread tag 50 count 393
+Rread tag 50 count 1024
+fids: eia 0, usb 1
+Rversion tag 65535 msize 1048 version '9P2000'
 all ok
 exit 0

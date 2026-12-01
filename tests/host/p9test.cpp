@@ -185,7 +185,7 @@ static void framing(void)
     const uint8_t m1[] = { 0x11, 0x22, 0x00, 0x33 };
     unsigned n = frame_encode(m1, sizeof m1, frame, sizeof frame);
     hex("frame of 11 22 00 33", frame, n);
-    Framer fr; frame_init(&fr);
+    static uint8_t frb[FRAME_BUF]; Framer fr; frame_init(&fr, frb, sizeof frb);
     CHECK(feed(&fr, frame, n, got, &gotn) == 1 && gotn == 4 && !memcmp(got, m1, 4));
 
     // Many lengths and contents: all zeros, no zeros, runs around COBS's
@@ -216,7 +216,7 @@ static void framing(void)
     n = frame_encode(c, 5, frame, sizeof frame); memcpy(stream + s, frame, n); s += n;
     n = frame_encode(d, 6, frame, sizeof frame); frame[3] ^= 0x10; memcpy(stream + s, frame, n); s += n; // garbled
     n = frame_encode(a, 5, frame, sizeof frame); memcpy(stream + s, frame + 1, n - 1); s += n - 1; // shares the 0x00
-    frame_init(&fr);
+    frame_init(&fr, frb, sizeof frb);
     int got_msgs = 0; char seen[64] = "";
     for (unsigned i = 0; i < s; i++) {
         unsigned m = frame_rx(&fr, stream[i]);
@@ -228,7 +228,7 @@ static void framing(void)
     CHECK(!strcmp(seen, "first third first "));
 
     // Too long: more bytes than any message, then a good frame.
-    frame_init(&fr);
+    frame_init(&fr, frb, sizeof frb);
     for (int i = 0; i < FRAME_BUF + 100; i++) frame_rx(&fr, 0x41);
     n = frame_encode(c, 5, frame, sizeof frame);
     CHECK(feed(&fr, frame, n, got, &gotn) == 1 && gotn == 5 && fr.too_long == 1);

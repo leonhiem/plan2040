@@ -17,8 +17,10 @@ static int fails = 0;
 // The link, faked: whatever the server sends lands here.
 static uint8_t sent[P9_MSIZE + 64];
 static unsigned nsent;
-bool link_send(const uint8_t *msg, unsigned n) { memcpy(sent, msg, n); nsent = n; return true; }
-void link_start(void) {}
+static int sent_link = -1;   // which link the reply went to
+bool link_send(int link, const uint8_t *msg, unsigned n) { memcpy(sent, msg, n); nsent = n; sent_link = link; return true; }
+bool link_start(int) { return true; }
+unsigned link_msize(int link) { return link == LINK_USB ? P9_MSIZE_PC : P9_MSIZE; }
 int sysname_get(char *buf, int len) { return snprintf(buf, len, "beta"); }
 
 // Fake devices.
@@ -82,12 +84,13 @@ static const mount_t m_box = { "/box", box_read, box_write, box_remove, box_list
 // Send one request, return the reply in words (and keep it in r).
 static Fcall r;
 static char words[600];
+static int on = LINK_EIA;   // the link requests arrive on
 static const char *ask(Fcall *t)
 {
     static uint8_t m[P9_MSIZE + 64];
     unsigned n = convS2M(t, m, sizeof m);
     nsent = 0;
-    srv_request(m, n);
+    srv_request(on, m, n);
     if (!nsent || convM2S(sent, nsent, &r) != nsent) return "(no reply)";
     fcallfmt(words, sizeof words, &r);
     return words;
@@ -122,7 +125,7 @@ int main()
     t = q(Tversion, NOTAG); t.msize = 8192; t.version = "9P2000";
     printf("%s\n", ask(&t)); CHECK(r.type == Rerror && !strcmp(r.ename, "beta doesn't serve (no serve line)"));
 
-    srv_serve(SRV_RW);
+    srv_serve(LINK_EIA, SRV_RW);
     printf("-- version, attach\n");
     printf("%s\n", ask(&t)); CHECK(r.type == Rversion && r.msize == P9_MSIZE && !strcmp(r.version, "9P2000"));
     t = q(Tauth, 1); t.afid = 9; t.uname = "alpha"; t.aname = "";
@@ -135,7 +138,7 @@ int main()
     printf("%s\n", walk(0, 1, "dev", "rtc")); CHECK(r.type == Rwalk && r.nwqid == 2 && r.wqid[0].type == QTDIR && r.wqid[1].type == QTFILE);
     printf("%s\n", walk(0, 2, "dev", "nope")); CHECK(r.type == Rwalk && r.nwqid == 1);   // stops: no fid 2
     printf("%s\n", clunk(2)); CHECK(r.type == Rerror && !strcmp(r.ename, "unknown fid"));
-    printf("%s\n", walk(0, 2, "nope")); CHECK(r.type == Rerror && !strcmp(r.ename, "'nope': file does not exist"));
+    printf("%s\n", walk(0, 2, "nope")); CHECK(r.type == Rerror && !strcmp(r.ename, "file does not exist"));   // Plan 9's words exactly: Linux knows them
     printf("%s\n", walk(0, 2, "dev", "rtc", "vl")); CHECK(r.type == Rwalk && r.nwqid == 3);
     printf("%s\n", walk(0, 3, "fram", "boot")); CHECK(r.type == Rwalk && r.nwqid == 2 && r.wqid[1].type == QTFILE);
     printf("%s\n", walk(0, 4, "n")); CHECK(r.type == Rerror);
@@ -243,7 +246,7 @@ int main()
         printf("%s\n", ask(&t2)); CHECK(r.type == Rerror && !strcmp(r.ename, "a device can't be removed"));
         walk(0, 21, "fram"); t2 = q(Tremove, 33); t2.fid = 21;
         printf("%s\n", ask(&t2)); CHECK(r.type == Rerror);
-        CHECK(srv_fids() == 1);
+        CHECK(srv_fids(LINK_EIA) == 1);
     }
 
     printf("-- reading at an offset, rename\n");
@@ -281,10 +284,10 @@ int main()
         clunk(24);
         walk(0, 24, "fram", "new"); d.name = "a/b"; nst = convD2M(&d, st, sizeof st); ws.fid = 24; ws.nstat = nst;
         printf("%s\n", ask(&ws)); CHECK(r.type == Rerror);
-        d.name = ""; d.length = 0; nst = convD2M(&d, st, sizeof st); ws.nstat = nst;
-        printf("%s\n", ask(&ws)); CHECK(r.type == Rerror);     // a new length: refused
+        d.name = ""; d.length = 3; nst = convD2M(&d, st, sizeof st); ws.nstat = nst;
+        printf("%s\n", ask(&ws)); CHECK(r.type == Rerror);     // a new length (not 0): refused
         clunk(24);
-        CHECK(srv_fids() == 1);
+        CHECK(srv_fids(LINK_EIA) == 1);
     }
 
 
@@ -329,7 +332,7 @@ int main()
         fs_unmount("/box");
     }
 
-    srv_serve(SRV_RO);
+    srv_serve(LINK_EIA, SRV_RO);
     walk(0, 9, "dev", "lamp");
     printf("%s\n", open_(9, OWRITE)); CHECK(r.type == Rerror && !strcmp(r.ename, "read-only (serve -r)"));
     printf("%s\n", open_(9, OREAD)); CHECK(r.type == Ropen);
@@ -339,9 +342,77 @@ int main()
     clunk(10);
     printf("%s\n", (t = q(Tstat, 20), t.fid = 0, ask(&t))); CHECK(r.type == Rstat);
     printf("%s\n", (t = q(Tflush, 21), t.oldtag = 20, ask(&t))); CHECK(r.type == Rflush);
-    printf("fids in use: %d\n", srv_fids()); CHECK(srv_fids() == 1);   // only the root
+    printf("fids in use: %d\n", srv_fids(LINK_EIA)); CHECK(srv_fids(LINK_EIA) == 1);   // only the root
     t = q(Tversion, NOTAG); t.msize = 512; t.version = "9P2000";
-    printf("%s\n", ask(&t)); CHECK(r.msize == 512 && srv_fids() == 0);   // a new session forgets fids
+    printf("%s\n", ask(&t)); CHECK(r.msize == 512 && srv_fids(LINK_EIA) == 0);   // a new session forgets fids
+
+    printf("-- wstat as Linux sends it (2026-12-02): length 0 and a new time\n");
+    {
+        srv_serve(LINK_EIA, SRV_RW);
+        Fcall at = q(Tattach, 59); at.fid = 70; at.afid = NOFID; at.uname = "leon"; at.aname = "";
+        ask(&at); CHECK(r.type == Rattach);
+        fd = fs_open("/fram/t", FS_CREATE); fs_write(fd, "hello\n", 6); fs_close(fd);
+        static uint8_t st[128];
+        Dir d; Fcall ws;
+        walk(70, 40, "fram", "t");
+        memset(&d, 0xFF, sizeof d); d.name = d.uid = d.gid = d.muid = ""; d.length = 0; d.mtime = 1764600000;
+        ws = q(Twstat, 60); ws.fid = 40; ws.stat = st; ws.nstat = convD2M(&d, st, sizeof st);
+        printf("%s\n", ask(&ws)); CHECK(r.type == Rwstat);
+        char v[16]; fd = fs_open("/fram/t"); int n = fs_read(fd, v, sizeof v); fs_close(fd);
+        printf("  /fram/t is now %d bytes\n", n); CHECK(n == 0);
+        memset(&d, 0xFF, sizeof d); d.name = d.uid = d.gid = d.muid = ""; d.mtime = 1764600000;
+        ws.tag = 61; ws.nstat = convD2M(&d, st, sizeof st);
+        printf("%s\n", ask(&ws)); CHECK(r.type == Rwstat);          // a time alone: taken, ignored
+        d.length = 5; ws.tag = 62; ws.nstat = convD2M(&d, st, sizeof st);
+        printf("%s\n", ask(&ws)); CHECK(r.type == Rerror);
+        memset(&d, 0xFF, sizeof d); d.name = d.uid = d.gid = d.muid = ""; d.mode = 0600;
+        ws.tag = 63; ws.nstat = convD2M(&d, st, sizeof st);
+        printf("%s\n", ask(&ws)); CHECK(r.type == Rerror);
+        clunk(40);
+        walk(70, 41, "dev", "lamp");
+        char before[8]; strcpy(before, lamp);
+        memset(&d, 0xFF, sizeof d); d.name = d.uid = d.gid = d.muid = ""; d.length = 0; d.mtime = 1764600000;
+        ws = q(Twstat, 64); ws.fid = 41; ws.stat = st; ws.nstat = convD2M(&d, st, sizeof st);
+        printf("%s '%s'\n", ask(&ws), lamp); CHECK(r.type == Rwstat && !strcmp(lamp, before));   // a device: as is
+        clunk(41);
+        // Directory bits as Linux checks them: /fram writable, /dev not.
+        const char *dn[] = { "fram", "dev" };
+        for (int k = 0; k < 2; k++) {
+            walk(70, 42, dn[k]);
+            Fcall ts = q(Tstat, 65); ts.fid = 42; ask(&ts);
+            char strs2[128]; Dir dd; convM2D(r.stat, r.nstat, &dd, strs2, sizeof strs2);
+            printf("  /%s: mode %lo\n", dn[k], (unsigned long)(dd.mode & 0777));
+            CHECK((dd.mode & 0777) == (k == 0 ? 0775u : 0555u));
+            clunk(42);
+        }
+        clunk(70);
+        fs_remove("/fram/t");
+    }
+
+    printf("-- a second link, the PC over USB (2026-12-02): its own session\n");
+    {
+        on = LINK_USB;
+        t = q(Tversion, NOTAG); t.msize = 8192; t.version = "9P2000";
+        printf("%s\n", ask(&t)); CHECK(r.type == Rerror && sent_link == LINK_USB);   // no serve line for USB yet
+        srv_serve(LINK_USB, SRV_RW);
+        printf("%s\n", ask(&t)); CHECK(r.type == Rversion && r.msize == P9_MSIZE_PC && sent_link == LINK_USB);   // Linux wants >= 4096
+        t = q(Tattach, 2); t.fid = 0; t.afid = NOFID; t.uname = "leon"; t.aname = "";
+        printf("%s\n", ask(&t)); CHECK(r.type == Rattach);       // fid 0 again: another session
+        walk(0, 1, "dev"); open_(1, OREAD);
+        Fcall rd = q(Tread, 50); rd.fid = 1; rd.offset = 0; rd.count = 4096;
+        printf("%s\n", ask(&rd)); CHECK(r.type == Rread && r.count > 0 && r.count <= 1024);   // still at most 1 KB
+        clunk(1);
+        walk(0, 2, "dev", "range"); open_(2, OREAD);
+        rd.fid = 2; rd.count = 4096;
+        printf("%s\n", ask(&rd)); CHECK(r.type == Rread && r.count == 1024);
+        clunk(2);
+        printf("fids: eia %d, usb %d\n", srv_fids(LINK_EIA), srv_fids(LINK_USB));
+        CHECK(srv_fids(LINK_USB) == 1);
+        on = LINK_EIA;
+        t = q(Tversion, NOTAG); t.msize = 8192; t.version = "9P2000";
+        printf("%s\n", ask(&t)); CHECK(r.msize == P9_MSIZE && sent_link == LINK_EIA);   // another board: 1048
+        CHECK(srv_fids(LINK_USB) == 1);                          // the PC's session untouched
+    }
 
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;

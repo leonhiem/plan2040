@@ -23,22 +23,36 @@
 #include <stdint.h>
 #include "9p/frame.h"
 
-// The link (9p/link.cpp).
+// The links (9p/link.cpp), 2026-12-02: /dev/eia0 (the UART, another
+// board) and /dev/usb9p (the second serial port in the USB cable, the PC;
+// only where the config builds it in, PLAN2040_USBDEV). Each has its own
+// framer; a request is answered on the link it came in on.
+#define LINK_EIA 0
+#define LINK_USB 1
+#define NLINK    2
+// What a link takes in: P9_MSIZE from another board; from the PC 4 KB
+// more, as Linux's 9P client won't use a server under 4096 (we still send
+// at most iounit, 1 KB, of data per message).
+#define P9_MSIZE_PC (4096 + IOHDRSZ)
 void link_init(void);                           // registers the "9p" task
-void link_start(void);                          // take /dev/eia0 for 9P
-bool link_started(void);
-void link_poll(void);                           // frames in -> server / client
-bool link_send(const uint8_t *msg, unsigned n); // false, reason in errstr
-const Framer *link_framer(void);                // counters for /dev/9p
+int  link_find(const char *dev);                // "/dev/usb9p" -> LINK_USB, or -1
+const char *link_name(int link);                // LINK_EIA -> "/dev/eia0"
+bool link_start(int link);                      // take it for 9P; false: not built in (errstr)
+bool link_started(int link);
+bool link_any_started(void);
+unsigned link_msize(int link);                  // the largest message it takes in
+void link_poll(void);                           // frames in -> server / client, every link
+bool link_send(int link, const uint8_t *msg, unsigned n); // false, reason in errstr
+const Framer *link_framer(int link);            // counters for /dev/9p
 
-// The server (9p/srv.cpp).
+// The server (9p/srv.cpp): a session per link.
 #define SRV_OFF 0
 #define SRV_RW  1
 #define SRV_RO  2
-void srv_serve(int how);
-int  srv_serving(void);
-int  srv_fids(void);                             // in use
-void srv_request(uint8_t *msg, unsigned n);      // a T-message arrived
+bool srv_serve(int link, int how);               // false: the link can't (errstr)
+int  srv_serving(int link);
+int  srv_fids(int link);                         // in use
+void srv_request(int link, uint8_t *msg, unsigned n);   // a T-message arrived
 
 // The client (9p/mnt.cpp).
 int  mnt_import(const char *mountpoint, char *msg, int msglen); // 0, or -1 (msg says why)

@@ -108,7 +108,7 @@ static bool send(char *dest, int destlen)
     p->destlen = destlen;
     unsigned n = convS2M(&t, cbuf, sizeof(cbuf));
     if (!n) { werrstr("can't make a 9P message (type %d)", t.type); return false; }
-    return link_send(cbuf, n);
+    return link_send(LINK_EIA, cbuf, n);
 }
 
 static void went_down(void)
@@ -171,7 +171,7 @@ void mnt_reply(uint8_t *msg, unsigned n)
             t.uname = me;
             t.aname = "";
             unsigned m = convS2M(&t, cbuf, sizeof(cbuf));
-            ping = (m && link_send(cbuf, m)) ? 2 : 0;
+            ping = (m && link_send(LINK_EIA, cbuf, m)) ? 2 : 0;
         } else if (ping == 2 && rin.type == Rattach) {
             ping = 0;
             up = true;
@@ -621,7 +621,7 @@ int mnt_import(const char *mountpoint, char *msg, int msglen)
         given = mountpoint + 3;
         snprintf(remote, sizeof(remote), "%s", given);
     }
-    link_start();
+    link_start(LINK_EIA);
     bool ok = attach();
     char name[16];
     if (given) {
@@ -671,7 +671,7 @@ void mnt_tick(void)
     t.msize = P9_MSIZE;
     t.version = P9_VERSION;
     unsigned m = convS2M(&t, cbuf, sizeof(cbuf));
-    ping = (m && link_send(cbuf, m)) ? 1 : 0;
+    ping = (m && link_send(LINK_EIA, cbuf, m)) ? 1 : 0;
 }
 
 int mnt_unmount(const char *mountpoint, char *msg, int msglen)

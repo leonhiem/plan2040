@@ -37,21 +37,26 @@ uint16_t crc16(const uint8_t *p, unsigned n);
 // (max bytes) is too small.
 unsigned frame_encode(const uint8_t *msg, unsigned n, uint8_t *out, unsigned max);
 
-// Taking frames apart, one received byte at a time.
-#define FRAME_BUF (P9_MSIZE + 2 + (P9_MSIZE + 2) / 254 + 2)
+// Taking frames apart, one received byte at a time. The buffer is the
+// caller's (2026-12-02): a link from the PC takes bigger messages than
+// one between boards (9p/link.cpp). FRAME_BUF_FOR(n): room for an n-byte
+// message; FRAME_BUF: for P9_MSIZE.
+#define FRAME_BUF_FOR(n) ((n) + 2 + ((n) + 2) / 254 + 2)
+#define FRAME_BUF FRAME_BUF_FOR(P9_MSIZE)
 
 typedef struct {
-    uint8_t  buf[FRAME_BUF];  // the frame so far; the message after a frame_rx() > 0
+    uint8_t *buf;             // the frame so far; the message after a frame_rx() > 0
+    unsigned cap;             // buf's size
     unsigned n;
     bool     overflow;        // this frame is too long: dropped at its end
     // Counters, for a status file later:
     uint32_t frames;          // good messages
     uint32_t bad_crc;         // a frame arrived, its CRC was wrong
     uint32_t bad_cobs;        // not valid COBS (a garbled byte), or shorter than a CRC
-    uint32_t too_long;        // longer than FRAME_BUF
+    uint32_t too_long;        // longer than the buffer
 } Framer;
 
-void frame_init(Framer *f);
+void frame_init(Framer *f, uint8_t *buf, unsigned cap);
 
 // Feed one byte. Returns the length of a complete, checked message now
 // in f->buf (valid until the next call), or 0. (An empty message can't be

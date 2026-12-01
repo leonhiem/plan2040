@@ -576,8 +576,8 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/sysname` | read | This board's name: the first word of `/fram/sysname` (`echo alpha > /fram/sysname`), else `rp-` and the last 4 hex digits of the flash's unique ID (the USB serial number). Other boards will find it as `/n/<name>` over 9P. |
 | `/dev/eia0` | read/write | UART0, the link to another board (TX GPIO28, RX 29, CTS 18, RTS 19, crossed; 1 Mbaud, RTS/CTS on). Write: sends the bytes. Read: what has arrived since the last read, never waits (`cat /dev/eia0 > /dev/cons &` shows it as it comes). Plan 9's name for a serial port. |
 | `/dev/eia0ctl` | read/write | Read: `b1000000 m1 cts on rx … tx … overrun … framing … break … dropped …`. Write `b<speed>` (both boards the same) or `m1`/`m0` (flow control on/off). |
-| `/dev/9p` | read | 9P between boards: whether this board serves (`serve`), what it imported (`/n/beta up`, or down for how long), the link's frame counters. |
-| `/dev/usb9p` | read/write | The second serial port in the USB cable (cpu_rp2040, since 2026-12-02), for 9P with the PC: on Linux `/dev/<board>-9p` (the udev rule, interface 02). A byte pipe as `/dev/eia0`: read gives what has arrived, never waits; write sends, or says in words that no program on the PC has the port open. No 9P on it yet (step 4). |
+| `/dev/9p` | read | 9P between boards and with the PC: for each link (`/dev/eia0`, `/dev/usb9p`) whether it's served (`serve`), the open files and the frame counters; what this board imported (`/n/beta up`, or down for how long). |
+| `/dev/usb9p` | read/write | The second serial port in the USB cable (cpu_rp2040, since 2026-12-02), for 9P with the PC: on Linux `/dev/<board>-9p` (the udev rule, interface 02). A byte pipe as `/dev/eia0`: read gives what has arrived, never waits; write sends, or says in words that no program on the PC has the port open. `serve /dev/usb9p` takes it for 9P (see [The board's files on the PC](#the-boards-files-on-the-pc-p9pc)). |
 | `/dev/usb9pctl` | read | `open yes waiting … rx … tx …`: whether a program on the PC has the 9P port open, the bytes arrived but not read yet, and the byte counters. |
 | `/proc/...` | read/write | The job slots as files (Plan 9's `/proc`): `clone`, and per job `N/ctl`, `cmd`, `status`, `out`. See [/proc](#proc-the-jobs-as-files). |
 | `/fram/<name>` | read/write | Files on the FRAM, see [Files on the FRAM](#files-on-the-fram-fram). |
@@ -617,7 +617,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `mv` | `mv <from> <to>` | Rename within `/fram`: only the name in the directory entry is rewritten (one write, no data copied). Replaces an existing `<to>`. Not for devices or between mounts (use `cp`, then `rm`). |
 | `df` | `df` | Total, used and free space on every mount. |
 | `mkfs` | `mkfs /fram` | Format: every file on it is gone. Never happens on its own. |
-| `serve` | `serve`, `serve -r`, `serve off` | Answer 9P from the other board over `/dev/eia0`: all of this board's devices and `/fram` files, or read-only. Nothing is served until a `serve` line says so. Plan 9's `exportfs`. |
+| `serve` | `serve [-r \| off] [/dev/eia0 \| /dev/usb9p]` | Answer 9P over a link: `/dev/eia0` (the other board; the default) or `/dev/usb9p` (the PC, `tools/p9pc`): all of this board's devices and `/fram` files, or read-only. Each link on its own: both can be served at once. Nothing is served until a `serve` line says so. Plan 9's `exportfs`. |
 | `import` | `import /dev/eia0 [/n/<name>]` | The other board's files here, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
 | `cpu` | `cpu <board> <command line>`, `cpu <board> jobs`, `cpu <board> kill <n>` | Run a command line on another board (imported as `/n/<board>`), over its `/proc`; the output is `cpu`'s, so it pipes. A quoted `&` starts a background job there. See [cpu](#cpu-running-work-on-another-board). Plan 9's `cpu`. |
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
@@ -674,6 +674,49 @@ alpha
   the shell is inside a pipeline, waiting for the link.
 - `jobs` shows `/proc` jobs that aren't background jobs too:
   `[7] cat /dev/sysname (done, /proc)`.
+
+### The board's files on the PC (`p9pc`)
+
+Since 2026-12-02 (cpu_rp2040, step 4): Linux mounts a board's files over
+the second serial port in its USB cable. Linux has a 9P client in its
+kernel (v9fs); `tools/p9pc` only carries the messages between Linux's
+socket and the board's port, framed as the boards frame 9P (COBS + CRC).
+
+```
+alpha% serve /dev/usb9p
+alpha: serving over /dev/usb9p
+
+$ tools/p9pc /dev/alpha-9p /tmp/alpha.sock &
+$ sudo mkdir -p /mnt/alpha
+$ sudo mount -t 9p -o trans=unix,version=9p2000,dfltuid=1000,dfltgid=100 /tmp/alpha.sock /mnt/alpha
+$ ls /mnt/alpha/dev
+$ cat /mnt/alpha/dev/sysname
+alpha
+$ cp notes.txt /mnt/alpha/fram/
+$ sudo umount /mnt/alpha
+```
+
+- **Needs** the udev rule for `/dev/<board>-9p` (`99-plan2040.rules` in
+  plan2040_ideas) and the board **straight into the PC**, no USB hub
+  (TODO.md 7d). Plain Python 3, no extra packages.
+- **`dfltuid`/`dfltgid`** make the files yours (`id -u`, `id -g`): plain
+  9P2000 has no Unix user numbers.
+- **Linux wants a server that takes 4096-byte messages**; the board takes
+  4120 on this link (the UART between boards stays 1048) but still sends
+  at most 1 KB of data per message (`iounit`), which Linux respects.
+- **Both links at once**: `serve` on `/dev/eia0` (beta) and on
+  `/dev/usb9p` (the PC) are independent, each with its own open files
+  (`cat /dev/9p`).
+- **When the board goes away** (unplugged, reset), `p9pc` closes the
+  connection: the mount gives errors at once instead of hanging.
+  Unmount, and mount again when the board is back; `p9pc` waits for it.
+- **Errors**: Linux knows only its own list of error texts and shows
+  any other as "Unknown error 526"; `p9pc` prints the board's words
+  (except "file does not exist": Linux asks that all the time).
+- **What Linux sends that boards don't**: `>` on an existing file is a
+  wstat of length 0 and a new time first: length 0 empties a `/fram`
+  file (a device or a `/proc` file: taken as is), times are taken and
+  ignored (none kept yet). Other lengths, permissions, owners: refused.
 
 ### cpu: running work on another board
 
@@ -2363,6 +2406,22 @@ build 4; alpha alone, plugged straight into the PC):
 | the same with nothing open on the PC | ok: `no program on the PC has the 9P port open (/dev/<board>-9p); 0 of 3 sent` |
 | `echo bootsel > /dev/reboot` | ok |
 | the detour | behind a USB hub, writes got lost and USB went silent while the board ran on; `dmesg`: `disabled by hub (EMI?)`. Not TinyUSB: straight into the PC everything works. See TODO.md 7d |
+
+**2026-12-02, alpha's files on the Linux PC: `p9pc`** (branch `pc9p`,
+builds 1-3; alpha alone, straight into the PC; Slackware 15, Linux
+5.15.193):
+
+| Test | Result |
+|---|---|
+| alpha: `serve /dev/usb9p`, `cat /dev/9p` | ok: both links listed, each its own session |
+| PC: `tools/p9pc /dev/alpha-9p /tmp/alpha.sock`; `sudo mount -t 9p -o trans=unix,version=9p2000,dfltuid=1000,dfltgid=100 /tmp/alpha.sock /mnt/alpha` | ok: `mounted` |
+| `ls /mnt/alpha`, `ls /mnt/alpha/dev`, `cat /mnt/alpha/dev/sysname`, `cat /mnt/alpha/fram/boot` (as root and as leon) | ok: `dev/ fram/ proc/`, every device, `alpha`, the boot script |
+| `echo on > /mnt/alpha/dev/lamp` (build 1) | **failed**: `Unknown error 526`. `>` on an existing file is first a wstat (length 0, a new time), which the server refused; Linux shows an error text it doesn't know as 526. Build 2: length 0 empties a `/fram` file, is taken as is for a device or a `/proc` file; times are taken and ignored; `p9pc` prints the board's words |
+| the same (build 2) | ok: the lamp on and off; `echo hello > /mnt/alpha/fram/t`, `cat`, `ls -l` |
+| `cp /tmp/boot.copy /mnt/alpha/fram/b2`, `rm` (build 2) | **failed**: `cp`: `Unknown error 526` (the board said `'b2': file does not exist`: Linux knows only the exact words); `rm`: `Permission denied` (`/fram` was reported `r-xr-xr-x`). Build 3: Plan 9's exact `file does not exist`; `/fram` `rwxrwxr-x` when served read-write |
+| the same (build 3) | ok: `ls -ld` `drwxrwxr-x`; `cp` in, `cat`; `rm` of two files |
+| `cat /mnt/alpha/proc/clone`, `echo run cat /dev/sysname > .../proc/2/ctl`, `status`, `out`, `kill` | ok: `2`, `done`, `alpha`: the PC ran a job on alpha with plain shell commands |
+| flashing alpha with the mount up | ok: `p9pc`: `the board went away (Input/output error)`, then the port again, and the next mount |
 
 ## `bringup` — board test
 

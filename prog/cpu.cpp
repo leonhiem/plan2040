@@ -61,7 +61,7 @@ static void serve_for(uint32_t ms)
 {
     absolute_time_t end = make_timeout_time_ms(ms);
     while (!time_reached(end))
-        if (link_started()) link_poll();
+        if (link_any_started()) link_poll();
 }
 
 // A short file, whole, without its last newline. -1: errstr says why.
