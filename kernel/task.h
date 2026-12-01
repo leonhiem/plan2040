@@ -32,3 +32,9 @@ void task_run(void);
  * state transition it knows would otherwise trigger a false positive.
  * Returns false if no task with that name is registered. */
 bool task_postpone(const char *name, uint32_t period_ms);
+
+/* Make a named task due now: it runs at the scheduler's next pass, not
+ * in the middle of whatever called this. (2026-12-02, for /proc: a
+ * job started over 9P by `cpu` runs within a pass instead of waiting
+ * up to its period.) False if no task with that name is registered. */
+bool task_wake(const char *name);

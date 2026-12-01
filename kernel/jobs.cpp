@@ -320,6 +320,17 @@ int job_reserve(void)
     return -1;
 }
 
+// The slot's task is due at the scheduler's next pass (its name is
+// "job<index>", jobs_init()): a job started through ctl runs within a
+// pass, not up to JOB_POLL_MS later, so `cpu` on another board waits
+// milliseconds. Still never on the spot (see jobs.h).
+static void wake(int i)
+{
+    char name[8];
+    snprintf(name, sizeof(name), "job%d", i);
+    task_wake(name);
+}
+
 int job_ctl(int id, const char *msg, int len)
 {
     if (job_missing(id)) return -1;
@@ -349,6 +360,7 @@ int job_ctl(int id, const char *msg, int len)
         if (background) {
             j->state = J_BG;
             j->failing = false;
+            wake(id - 1);
             return len;
         }
         if (once_slot >= 0 && once_slot != id - 1) {
@@ -359,6 +371,7 @@ int job_ctl(int id, const char *msg, int len)
         once_slot = id - 1;
         once_len = 0;
         j->state = J_ONCE;
+        wake(id - 1);
         return len;
     }
     werrstr("'%s': not a ctl message (run <command line>, kill)", line);

@@ -1,0 +1,103 @@
+fram: no filesystem, run: mkfs /fram
+
+plan2040 on cpu_rp2040
+  ls            list /dev and bin/
+  help          builtins, grammar, often needed (reboot, bootsel, ...)
+running built-in 'boot' automatically...
+% date
+date: not found (try 'ls')
+% toggle /dev/buttons/lamp /dev/lamp &
+[1]
+% mkfs /fram
+/fram: formatted, 7104 bytes free
+% kill %1
+% 
+--- run once on alpha: the output is cpu's, so it pipes ---
+cpu alpha cat /dev/sysname
+alpha
+%   [alpha's slots:]
+cpu alpha 'cat /dev/rtc | grep 2026'
+2026-12-02 10:00:00
+% cpu alpha cat /dev/sysname | wc -c
+1 1 6
+% cpu alpha 'echo "a  b"'
+a  b
+%   [alpha's slots:]
+
+--- bigger than one 9P read (3000 bytes in 1 KB pieces) ---
+cpu alpha big | wc
+50 50 3000
+%   [alpha's slots:]
+
+--- a failure there, in words; the slot is freed ---
+cpu alpha cat /dev/nope
+cpu: alpha: cat: /dev/nope: no such device or file
+%   [alpha's slots:]
+cpu alpha sleep 5
+cpu: alpha: sleep: a shell builtin, not a program
+%   [alpha's slots:]
+
+--- busy: retried, and given up after 1 s ---
+cpu alpha cat /dev/sysname
+alpha
+%   (waited 62 polls)
+  [alpha's slots:]
+cpu alpha cat /dev/sysname
+cpu: alpha: busy: one run at a time (job 9), try again
+%   [alpha's slots:]
+
+--- never done: cpu says so after 5 s, the job is left for /proc to free ---
+cpu alpha hang
+cpu: alpha: job 1 not done after 5 s; see /n/alpha/proc/1/status
+%   [alpha's slots: 1=starting]
+cpu alpha kill 1
+%   [alpha's slots:]
+
+--- a background job there, jobs, kill ---
+cpu alpha 'toggle /dev/buttons/lamp /dev/lamp &'
+alpha: job 1
+% cpu alpha jobs
+[1] toggle /dev/buttons/lamp /dev/lamp &
+%   [alpha's slots: 1=running]
+cpu alpha kill %1
+% cpu alpha jobs
+no jobs on alpha
+% cpu alpha kill 3
+cpu: alpha: no job 3
+%   [alpha's slots:]
+
+--- this board (beta): & jobs kill work, a run-once job can't ---
+cpu beta 'toggle /dev/buttons/lamp /dev/lamp &'
+beta: job 1
+% cpu beta jobs
+[1] toggle /dev/buttons/lamp /dev/lamp &
+% jobs
+[1] toggle /dev/buttons/lamp /dev/lamp &
+% cat /dev/lamp
+on
+% cpu beta kill 1
+% jobs
+no background jobs
+% cpu beta cat /dev/lamp
+cpu: beta is this board: type it without cpu (cpu would wait for itself)
+% cpu beta jobs
+no jobs on beta
+% 
+--- mistakes, in words ---
+cpu
+usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>
+% cpu alpha
+usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>
+% cpu gamma cat /dev/sysname
+cpu: /n/gamma: not imported (import /dev/eia0 /n/gamma)
+% cpu alpha kill
+cpu: usage: cpu <board> kill <n>
+% cpu alpha kill x
+cpu: 'x': not a job number
+% cpu alpha kill 4
+cpu: alpha: no job 4
+% cpu beta kill 9
+cpu: beta: no job 9
+% 
+alpha saw 5080 reads, 75 writes
+exit 0

@@ -617,6 +617,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `mkfs` | `mkfs /fram` | Format: every file on it is gone. Never happens on its own. |
 | `serve` | `serve`, `serve -r`, `serve off` | Answer 9P from the other board over `/dev/eia0`: all of this board's devices and `/fram` files, or read-only. Nothing is served until a `serve` line says so. Plan 9's `exportfs`. |
 | `import` | `import /dev/eia0 [/n/<name>]` | The other board's files here, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
+| `cpu` | `cpu <board> <command line>`, `cpu <board> jobs`, `cpu <board> kill <n>` | Run a command line on another board (imported as `/n/<board>`), over its `/proc`; the output is `cpu`'s, so it pipes. A quoted `&` starts a background job there. See [cpu](#cpu-running-work-on-another-board). Plan 9's `cpu`. |
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
 | `hexdump` | `hexdump [-s off] [-n len] [path]` | Hex + ASCII, `hexdump -C` layout, of a path or piped input. Repeated lines become `*`. See [hexdump](#hexdump). |
 | `remember` | `remember <device> <file>` | Keep a file equal to a device: write the device's value to the file when they differ. Run with `&`. See [Settings that survive a power cycle](#settings-that-survive-a-power-cycle). |
@@ -671,6 +672,53 @@ alpha
   the shell is inside a pipeline, waiting for the link.
 - `jobs` shows `/proc` jobs that aren't background jobs too:
   `[7] cat /dev/sysname (done, /proc)`.
+
+### cpu: running work on another board
+
+Since 2026-12-02 (cpu_rp2040): `cpu` is a small program over the other
+board's `/proc`, served over 9P (Plan 9's `cpu`, Bell Labs, without
+the remote shell). On beta, with alpha imported:
+
+```
+beta% cpu alpha cat /dev/sysname
+alpha
+beta% cpu alpha 'cat /dev/rtc | grep 2026'      # the whole pipeline on alpha
+beta% cpu alpha cat /dev/rtc | grep 2026        # grep here, on beta
+beta% cpu alpha 'toggle /dev/buttons/lamp /dev/lamp &'
+alpha: job 3
+beta% cpu alpha jobs
+[3] toggle /dev/buttons/lamp /dev/lamp &
+beta% cpu alpha kill 3
+beta% cpu alpha cat /dev/nope
+cpu: alpha: cat: /dev/nope: no such device or file
+```
+
+- **What it does**: reads `/n/alpha/proc/clone`, writes `run <line>`
+  to that job's `ctl`, waits for its `status`, prints its `out`, writes
+  `kill`. The other board starts the job at its next scheduler pass
+  (`task_wake()`), so a `cpu` takes milliseconds.
+- **The words are parsed again on the other board**, as ssh does: quote
+  what this board's shell would act on (`|`, `>`, `&`), and quote
+  again inside for the other board: `cpu alpha 'echo "a  b"'`.
+- **A background job there needs a quoted `&`**. Without quotes,
+  `cpu alpha cat /dev/x &` is a background job *here*, running `cpu`
+  every 150 ms (consistent, like `cat /n/beta/dev/x &`, but each run is
+  ~5 short 9P exchanges).
+- **Limits, in words**: `busy` (another run holds alpha's output) is
+  retried for 1 s; a job not done after 5 s is left running there
+  (`job 7 not done after 5 s; see /n/alpha/proc/7/status`), `/proc`
+  frees it later; a board that isn't imported says how to import it.
+- **Not a run-once job on its own board**: `cpu beta date` on beta says
+  `beta is this board: type it without cpu`. `cpu` waits inside this
+  shell's pipeline, and the job would only run after it returns. `&`,
+  `jobs` and `kill` work here too.
+- **While `cpu` waits**, this board keeps answering 9P, but its own
+  jobs wait (milliseconds normally, at most the 5 s). Two boards each
+  running `cpu` on the other at the same moment both wait out the 5 s:
+  the cooperative scheduler's limit (plan2040_ideas `IDEAS.md`,
+  section 4).
+- Not yet: `cpu alpha` without a command line, an `alpha%` prompt
+  (part 2).
 
 ### Shell rules in one place
 
@@ -2252,6 +2300,21 @@ beta, beta imports alpha):
 | `df` | ok: `/proc    job slots, not a disk`, `/n/beta  df over 9P: not yet` |
 | from beta: `ls /n/alpha/proc`, `cat /n/alpha/proc/clone`, `echo run cat /dev/sysname > /n/alpha/proc/2/ctl`, `status`, `out`, `kill` | ok: `done`, `alpha`: work run on alpha, started and read by beta over 9P (`cpu` by hand) |
 | from beta: `ls /n/alpha/proc/1` | ok: `ctl cmd status out`: a directory inside a mount, over 9P |
+
+**2026-12-02, `cpu`: running work on another board** (branch `cpu`;
+alpha and beta, each imports the other):
+
+| Test | Result |
+|---|---|
+| on alpha: `cpu beta cat /dev/sysname`, `cpu beta uptime` | ok: `beta`, `up 0d 00:03:33` |
+| on beta: `cpu alpha cat /dev/sysname`, `cpu alpha date` | ok: `alpha`, alpha's date |
+| `cpu alpha 'cat /dev/rtc \| grep 2026'` | ok: the whole pipeline on alpha |
+| `cpu alpha cat /dev/sysname \| wc -c` | ok: `1 1 6`: alpha's output, counted on beta |
+| `cpu alpha cat /dev/nope`, `cpu alpha sleep 5` | ok: `cpu: alpha: cat: /dev/nope: no such device or file`, `cpu: alpha: sleep: a shell builtin, not a program` |
+| `cpu alpha 'toggle /dev/buttons/lamp /dev/lamp &'`, `cpu alpha jobs`, `cpu alpha kill 2` | ok: `alpha: job 2`; `jobs` lists it next to alpha's own job 1; after `kill 2` only job 1 is left |
+| `cpu alpha hexdump -n 64 /dev/fram` | ok: alpha's filesystem header (`pfs1 ...`) |
+| `cpu beta date` on beta | ok: refused, `beta is this board: type it without cpu (cpu would wait for itself)` |
+| `cpu gamma date` | ok: `/n/gamma: not imported (import /dev/eia0 /n/gamma)` |
 
 ## `bringup` — board test
 

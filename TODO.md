@@ -1568,6 +1568,33 @@ Step 1 of the order in the ideas chat (plan2040_ideas, `IDEAS.md` 8.1,
   stream for interactive remote programs; a background job's last line
   in `out`.
 
+### 7c. `cpu`: running work on another board — built 2026-12-02 (branch `cpu`)
+
+Step 2 of the order (plan2040_ideas `IDEAS.md` 8.1): a program over the
+other board's `/proc` (7b), served over 9P.
+
+**Decided (Leon, 2026-12-02):**
+- `cpu <board> <command line>`: the words joined and parsed again on
+  the other board (as ssh); the output is `cpu`'s, so it pipes.
+- A remote background job needs a quoted `&`; `cpu <board> jobs` and
+  `cpu <board> kill <n>` are done by `cpu` over the files.
+- `task_wake()` in `kernel/task.cpp`: a job started through `ctl` runs
+  at the next scheduler pass, not up to 150 ms later.
+- Errors in words: busy retried 1 s, not done after 5 s, not imported.
+
+**Built:** `prog/cpu.cpp`; `task_wake()`; `job_ctl()` wakes the slot.
+Found while building: a run-once `cpu` on its own board can't work
+(cpu waits inside the shell's pipeline, the job would only run after
+it), so it is refused in words; `&`, `jobs`, `kill` work there.
+PC test `cpusim` (beta's real `/proc`, alpha's played by a fake mount).
+Cost: +3.3 KB flash, +0.25 KB RAM.
+
+**Open:**
+- Part 2: `cpu alpha` without a command line: an `alpha%` prompt, every
+  line run there (a shell mode, as `watch`).
+- Two boards running `cpu` on each other at once wait out the 5 s: the
+  scheduler's limit (threads with their own stacks, IDEAS section 4).
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin

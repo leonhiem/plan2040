@@ -54,6 +54,17 @@ void task_run(void)
     }
 }
 
+bool task_wake(const char *name)
+{
+    for (int i = 0; i < task_count; i++) {
+        if (strcmp(tasks[i].name, name) == 0) {
+            tasks[i].next_run = get_absolute_time();
+            return true;
+        }
+    }
+    return false;
+}
+
 bool task_postpone(const char *name, uint32_t period_ms)
 {
     for (int i = 0; i < task_count; i++) {

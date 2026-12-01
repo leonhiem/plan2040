@@ -14,14 +14,14 @@
 P   ?= ../..
 CXX ?= g++
 FS  = $(P)/fs/framfs.cpp $(P)/kernel/errstr.cpp
-K   = $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/kernel/fs.cpp $(P)/kernel/prog.cpp conf_scripts.cpp
+K   = $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/kernel/fs.cpp $(P)/kernel/prog.cpp conf_scripts.cpp faketask.cpp
 SIM = fakefram.cpp $(K) $(P)/dev/fram.cpp $(FS)
 pr  = $(foreach n,$(1),$(P)/prog/$(n).cpp)
 
 # filesystem and hour-counter tests (warnings on: these are clean)
 UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest
 # whole-shell simulations (-w: the fakes are quick and dirty)
-SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim
+SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim
 # babywarmer app tests (the real babywarmer_v1 pin map, fake GPIO/PWM)
 APP  = outtest bwsim adctest eetest drvtest btntest sptest resumetest alarmtest
 ALL  = $(UNIT) $(SIMS) bootsim $(APP)
@@ -84,6 +84,7 @@ rmsim:    rmsim.cpp    $(SIM) $(call pr,cat echo ls hexdump mkfs rm df)
 fscksim:  fscksim.cpp  $(SIM) $(call pr,cat echo ls mkfs fsck df)
 helpsim:  helpsim.cpp  $(K) $(P)/kernel/errstr.cpp
 procsim:  procsim.cpp  $(SIM) $(P)/dev/proc.cpp $(call pr,cat echo ls mkfs toggle df rm)
+cpusim:   cpusim.cpp   $(SIM) $(P)/dev/proc.cpp $(call pr,cat echo ls mkfs toggle grep wc cpu)
 progtest: progtest.cpp $(call pr,wc grep headtail)
 $(SIMS):
 	$(CXX) -w -I fake -I $(P) -DPLAN2040_BOARD='"cpu_rp2040"' -o $@ $^
