@@ -952,6 +952,27 @@ Order, one commit each, tested on the PC and then the board:
     recovered, 37.0 15:30 later, peak 37.4. A sensor only 1-2 C off isn't
     caught (a limit for the IFU, not for software). The slow last degree
     and the small overshoot after a recovery: the PID tuning (Ti 200 s).
+    **Firmware safety net (discussed 2026-12-01, Leon: after the board
+    tests).** There is: the hardware watchdog (~8.4 s, fed only by the
+    main loop: a hang or a CPU fault resets the chip; it starts with all
+    outputs off and the resume carries on); jobs can't crash on their own
+    (an error marks them failing and they retry; a hang stops everything,
+    the watchdog then); the guard, a kernel task, owns the relay, the
+    current check and the alarms, and goes to safe when nothing writes
+    /dev/heater for 10 s. Gaps, to do:
+    1. Count watchdog resets (the RP2040's watchdog scratch registers
+       survive a reset): after 3 within 5 minutes the heater stays off and
+       the buzzer sounds continuously ("firmware fault, use another
+       warmer") instead of restarting silently. (The power-on beep, done
+       2026-12-01, already makes a reboot loop audible: a beep every ~12 s.)
+    2. A "warmer alive" check in the guard: warmer failing while follow
+       keeps writing its last power isn't caught today (the skin drifts at
+       a fixed power; LOW/HIGH and the +3 C relay catch the extremes).
+       The guard should also see warmer update /dev/state every second;
+       10 s without: safe.
+    Also to ask on the hardware side: does the heater have its own thermal
+    cut-out (a thermal fuse or bimetal thermostat), independent of the
+    electronics?
 - **3f** the TFT: `drivers/st7735`, `apps/babywarmer/tft`, `/dev/tft`,
   tftwire, tftmon. **Built 2026-11-23**, board test pending. **Decided
   2026-11-23:** the whole `st7735` repo copy stays together, unmodified,

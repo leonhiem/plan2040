@@ -10,9 +10,15 @@
  * start, and the display stayed dark meanwhile (users took it for ONOFF
  * not pressed, 2026-11-30). The seg7 device's own 1 s lamp test follows
  * and clears it; the TFT driver takes over the backlight.
+ *
+ * And a short beep with the alarm LED lit (Leon, 2026-12-01): a self-test
+ * of the buzzer, and a reboot loop (a fault at every start, the watchdog
+ * resetting it) can't go unnoticed: it beeps every ~12 s. The alarm job
+ * turns the LED off once it runs, unless there is an alarm.
  */
 #include "board.h"
 #include "hardware/gpio.h"
+#include "pico/stdlib.h"
 #include "drivers/buttons.h"
 
 static void out_off(int pin, int off_level)
@@ -60,9 +66,12 @@ void board_i2c_init(void)
     bus_init(HEADER_I2C, HEADER_I2C_SDA, HEADER_I2C_SCL, HEADER_I2C_HZ);
 }
 
+#define POWER_ON_BEEP_MS 150
+
 // All digits, dots and LEDs on: the same 56 bits as apps/babywarmer/seg7's
-// lamp test (init_seg7), shifted out MSB first, then latched. bringup
-// doesn't call this (board_pins_init() only): it keeps every output off.
+// lamp test (init_seg7), shifted out MSB first, then latched; the alarm LED
+// and a short beep. bringup doesn't call this (board_pins_init() only): it
+// keeps every output off.
 static void lamp_test_now(void)
 {
     static const uint8_t bytes[7] = { 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF };   // large, LEDs, small
@@ -75,6 +84,10 @@ static void lamp_test_now(void)
     gpio_put(PIN_SEG_LATCH, 1);
     gpio_put(PIN_SEG_LATCH, 0);
     gpio_put(PIN_TFT_LED, 1);
+    gpio_put(PIN_ALARM_LED, 0);                // lit (inverted)
+    gpio_put(PIN_ALARM, 1);                    // the power-on beep
+    sleep_ms(POWER_ON_BEEP_MS);
+    gpio_put(PIN_ALARM, 0);
 }
 
 void board_init(void)

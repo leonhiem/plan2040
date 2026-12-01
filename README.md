@@ -1553,6 +1553,16 @@ held, 35.0 → 37.0 in about 2.3 s. `sptest` steps through them.
 |---|---|
 | UP/DOWN in auto | pending: 35.0 → 35.2 → 35.4 → 35.5 → 35.6 → 35.8 → 36.0, and back; held, 35.0 → 37.0 in about 2.3 s |
 
+**2026-12-01, a power-on beep** (Leon): with the lamp test at power-on,
+`board_init()` lights the alarm LED and beeps 150 ms: a self-test of the
+buzzer, and a reboot loop (a fault at every start) beeps every ~12 s
+instead of going unnoticed. The firmware safety net (the watchdog, the
+guard) and two gaps to close are in TODO.md.
+
+| Test | Result |
+|---|---|
+| Power-on | pending: a short beep and the alarm LED with the lamp test; the LED off once the boot has run (no alarm) |
+
 **2026-12-01, more users' feedback** (`build-babywarmer_v1/plan2040.uf2`):
 the setpoint at most 37.0 °C (the hold of UP up to 39.0 and
 `/dev/setpoint/high` gone); in safe one beep as it starts instead of a beep
