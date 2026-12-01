@@ -76,6 +76,17 @@ Rwstat tag 41
 Rerror tag 41 ename 'a device can't be renamed'
 Rerror tag 41 ename 'a new name, without '/' (9P renames within a directory)'
 Rerror tag 41 ename 'changing a file's length: not supported'
+-- a mount with directories (/proc): walk, list, clone once
+Rwalk tag 10 nwqid 3 (1e32bd9ca67de49b 0 80) (26b759b4155d5651 0 80) (f745a303b4831f03 0 00)
+Rwrite tag 13 count 18
+Rwalk tag 10 nwqid 1 (1e32bd9ca67de49b 0 80)
+Rwalk tag 10 nwqid 2 (1e32bd9ca67de49b 0 80) (26b759b4155d5651 0 80)
+  ls /box: clone 7/
+  ls /box/7: ctl status
+Rread tag 12 count 2 '7'
+Rread tag 12 count 0
+clones handed out: 1
+Rstat tag 33 nstat 62
 Rerror tag 11 ename 'read-only (serve -r)'
 Ropen tag 11 qid (5f4bbb92dd501b28 0 00) iounit 1024
 Rerror tag 15 ename 'read-only (serve -r)'

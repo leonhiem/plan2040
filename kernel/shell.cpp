@@ -126,6 +126,7 @@
 #include "kernel/fs.h"
 #include "kernel/errstr.h"
 #include "kernel/jobs.h"
+#include "kernel/prog.h"
 
 #ifndef PLAN2040_BOARD          // set by CMakeLists.txt from the config
 #define PLAN2040_BOARD "?"
@@ -255,22 +256,22 @@ static void print_prompt(void)
 //    a"b c"d is the word `ab cd`. "" is an empty word. No backslash escapes.
 //  - # at the start of a word (outside quotes) starts a comment.
 //
-// tokens[] point into a static buffer, valid until the next tokenize();
-// op[i] says whether token i is an operator -- so a quoted "|" is text,
-// never a pipe. Returns the number of tokens, or -1 (and says why) for a
-// missing closing quote or too many tokens.
-static int tokenize(const char *line, char *tokens[MAX_TOKENS], bool op[MAX_TOKENS])
+// tokens[] point into buf (TOK_BUF bytes, the caller's), valid until buf
+// is used again; op[i] says whether token i is an operator -- so a quoted
+// "|" is text, never a pipe. Returns the number of tokens, or -1 (errstr
+// says why) for a missing closing quote or too many tokens.
+#define TOK_BUF (LINE_MAX * 2)
+static int tokenize(const char *line, char *tokens[MAX_TOKENS], bool op[MAX_TOKENS], char *buf)
 {
-    static char buf[LINE_MAX * 2];
     char *out = buf;
-    char *end = buf + sizeof(buf) - 3;
+    char *end = buf + TOK_BUF - 3;
     int n = 0;
     const char *p = line;
 
     for (;;) {
         while (*p == ' ' || *p == '\t') p++;
         if (!*p || *p == '#') break;
-        if (n >= MAX_TOKENS || out >= end) { printf("line too long: too many words\n"); return -1; }
+        if (n >= MAX_TOKENS || out >= end) { werrstr("line too long: too many words"); return -1; }
 
         tokens[n] = out;
         if (strchr("|<>&", *p)) {
@@ -283,7 +284,7 @@ static int tokenize(const char *line, char *tokens[MAX_TOKENS], bool op[MAX_TOKE
                 if (*p == '"' || *p == '\'') {
                     char q = *p++;
                     while (*p && *p != q && out < end) *out++ = *p++;
-                    if (*p != q) { printf("missing closing %c\n", q); return -1; }
+                    if (*p != q) { werrstr("missing closing %c", q); return -1; }
                     p++;
                 } else if (out < end) {
                     *out++ = *p++;
@@ -305,7 +306,7 @@ static bool is_op(const char *t, bool op, const char *which)
 }
 
 // Fills a pipeline from tokens: words go into p->text once, stages and
-// redirects refer to them by offset (see jobs.h).
+// redirects refer to them by offset (see jobs.h). False: errstr says why.
 static bool parse_pipeline(char **tok, bool *op, int ntok, pipeline_t *p, bool *background)
 {
     p->text_len = 0;
@@ -331,22 +332,22 @@ static bool parse_pipeline(char **tok, bool *op, int ntok, pipeline_t *p, bool *
     for (int i = 0; i < ntok; i++) {
         const char *t = tok[i];
         if (is_op(t, op[i], "|")) {
-            if (p->nstages >= JOB_MAX_STAGES) { printf("too many pipeline stages (max %d)\n", JOB_MAX_STAGES); return false; }
+            if (p->nstages >= JOB_MAX_STAGES) { werrstr("too many pipeline stages (max %d)", JOB_MAX_STAGES); return false; }
             stage = &p->stages[p->nstages++];
             stage->argc = 0;
         } else if (is_op(t, op[i], ">") || is_op(t, op[i], ">>") || is_op(t, op[i], "<")) {
             bool in = (t[0] == '<');
-            if (++i >= ntok || op[i]) { printf("%s needs a path\n", t); return false; }
+            if (++i >= ntok || op[i]) { werrstr("%s needs a path", t); return false; }
             int off = keep(tok[i]);
-            if (off < 0) { printf("line too long\n"); return false; }
+            if (off < 0) { werrstr("line too long"); return false; }
             if (in) { p->redirect_in = off; p->has_redirect_in = true; }
             else    { p->redirect_out = off; p->has_redirect_out = true; p->redirect_append = (t[1] == '>'); }
         } else if (is_op(t, op[i], "&")) {
             *background = true;
         } else {
-            if (stage->argc >= JOB_MAX_ARGS) { printf("too many args in one stage (max %d)\n", JOB_MAX_ARGS - 1); return false; }
+            if (stage->argc >= JOB_MAX_ARGS) { werrstr("too many args in one stage (max %d)", JOB_MAX_ARGS - 1); return false; }
             int off = keep(t);
-            if (off < 0) { printf("line too long\n"); return false; }
+            if (off < 0) { werrstr("line too long"); return false; }
             stage->argv[stage->argc++] = off;
         }
     }
@@ -426,10 +427,12 @@ static void capture_line(const char *line)
 
 static void dispatch(char *line)
 {
+    static char tokbuf[TOK_BUF];
     char *tok[MAX_TOKENS];
     bool op[MAX_TOKENS];
-    int ntok = tokenize(line, tok, op);
-    if (ntok <= 0) return; // empty line, or a bad one (tokenize said why)
+    int ntok = tokenize(line, tok, op, tokbuf);
+    if (ntok < 0) { printf("%s\n", errstr()); return; }   // a bad line: why
+    if (ntok == 0) return;                                  // an empty one
     bool word0 = !op[0];   // builtins are words, never operators
 
     if (word0 && strcmp(tok[0], "help") == 0) {
@@ -485,7 +488,7 @@ static void dispatch(char *line)
         int ms = atoi(tok[1]);
         if (ms < 50) ms = 50; // sane floor -- also protects against a typo like "watch heater"
         bool background;
-        if (!parse_pipeline(tok + 2, op + 2, ntok - 2, &watch_pipeline, &background)) return;
+        if (!parse_pipeline(tok + 2, op + 2, ntok - 2, &watch_pipeline, &background)) { printf("%s\n", errstr()); return; }
         if (watch_pipeline.stages[0].argc == 0) return;
         if (background) printf("watch: '&' ignored -- watch already repeats on its own\n");
         watch_interval_ms = (uint32_t)ms;
@@ -502,7 +505,7 @@ static void dispatch(char *line)
 
     static pipeline_t p;   // ~270 bytes: static for the same reason as jobs.cpp's buffers
     bool background;
-    if (!parse_pipeline(tok, op, ntok, &p, &background)) return;
+    if (!parse_pipeline(tok, op, ntok, &p, &background)) { printf("%s\n", errstr()); return; }
     if (p.stages[0].argc == 0) return; // e.g. line was just "&"
 
     // `cat > path` / `cat >> path` typed at the prompt: typing mode (see
@@ -687,31 +690,62 @@ void task_shell(void)
     }
 }
 
-// One line for cron (dev/cron.cpp): the same tokenizing and parsing as a
-// typed line, but pipelines only -- builtins hold or change the shell
-// itself (sleep, run, loop, watch, script, ...), which a timer has no
-// business doing behind the user's back. Output is discarded unless
-// redirected, as with Unix cron; a trailing `&` starts a background job.
-// Called from cron's own task, never from inside a pipeline, so the
-// static pipe buffers in jobs.cpp can't be clobbered by nesting.
-// Returns false if the line was refused (empty, builtin, bad grammar).
-bool shell_run_cron_line(const char *text)
+// A line as typed at the prompt, parsed into a job without running it:
+// for cron (below) and /proc/N/ctl (dev/proc.cpp, kernel/jobs.cpp). Only
+// pipelines of programs: builtins hold or change the shell itself (sleep,
+// run, loop, watch, ...), which neither a timer nor another board has any
+// business doing behind the user's back; `cat > path` needs someone
+// typing. Every program must exist, so a mistake is said at once. False:
+// errstr says why, in words.
+//
+// Its own static buffers, not the shell's: a 9P request (a write to
+// /proc/N/ctl from another board) can arrive while the shell is inside
+// a pipeline, waiting for the link (9p/link.cpp), and must not overwrite
+// what the shell is using. Static, not on the stack: that path is deep.
+bool shell_parse_job(const char *text, pipeline_t *p, bool *background)
 {
     static const char *builtins[] = { "help", "jobs", "kill", "sleep",
                                       "scripts", "run", "loop", "watch" };
-    char line[LINE_MAX];
-    snprintf(line, sizeof(line), "%s", text);
-    char *tok[MAX_TOKENS];
-    bool op[MAX_TOKENS];
-    int ntok = tokenize(line, tok, op);
-    if (ntok <= 0) return false;
+    static char line[LINE_MAX];
+    static char tokbuf[TOK_BUF];
+    static char *tok[MAX_TOKENS];
+    static bool op[MAX_TOKENS];
+    if (strlen(text) >= sizeof(line)) { werrstr("line too long (max %d characters)", LINE_MAX - 1); return false; }
+    strcpy(line, text);
+    int ntok = tokenize(line, tok, op, tokbuf);
+    if (ntok < 0) return false;
+    if (ntok == 0 || (op[0] && strcmp(tok[0], "&") != 0)) { werrstr("empty pipeline"); return false; }
     for (const char *b : builtins)
-        if (!op[0] && strcmp(tok[0], b) == 0) return false;
+        if (!op[0] && strcmp(tok[0], b) == 0) { werrstr("%s: a shell builtin, not a program", b); return false; }
+    if (!parse_pipeline(tok, op, ntok, p, background)) return false;
+    for (int i = 0; i < p->nstages; i++) {
+        if (p->stages[i].argc == 0) { werrstr("empty pipeline stage"); return false; }
+        const char *name = pipeline_arg(p, i, 0);
+        if (!prog_find(name)) { werrstr("%s: not found (try 'ls')", name); return false; }
+    }
+    if (p->nstages == 1 && p->stages[0].argc == 1 && strcmp(pipeline_arg(p, 0, 0), "cat") == 0
+        && !p->has_redirect_in && p->has_redirect_out) {
+        werrstr("cat > %s: typing into a file needs the prompt", pipeline_word(p, p->redirect_out));
+        return false;
+    }
+    return true;
+}
 
+// One line for cron (dev/cron.cpp): parsed as above. Output is discarded
+// unless redirected, as with Unix cron; a trailing `&` starts a
+// background job. Called from cron's own task, never from inside a
+// pipeline, so the static pipe buffers in jobs.cpp can't be clobbered by
+// nesting. False if the line was refused: errstr says why.
+bool shell_run_cron_line(const char *text)
+{
     static pipeline_t p;
     bool background;
-    if (!parse_pipeline(tok, op, ntok, &p, &background) || p.stages[0].argc == 0) return false;
-    if (background) return job_start(&p) > 0;
+    if (!shell_parse_job(text, &p, &background)) return false;
+    if (background) {
+        if (job_start(&p) > 0) return true;
+        werrstr("no free job slots (max %d)", MAX_JOBS);
+        return false;
+    }
     // Output is discarded (cron), but a failure is said: at most once a
     // minute per crontab line.
     if (!pipeline_run_once(&p, false)) printf("cron: %s\n", pipeline_error());

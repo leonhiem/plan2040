@@ -13,7 +13,7 @@ date: not found (try 'ls')
 % ls /fram   # with a comment
 ls: /fram: not a mount, or no filesystem yet (mkfs /fram)
 % df
-/fram    no filesystem (mkfs /fram)
+/fram    not formatted (mkfs /fram)
 % echo hi > /fram/a
 /fram/a: not formatted (mkfs /fram)
 % mkfs /fram

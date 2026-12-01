@@ -26,7 +26,8 @@
  *   cat: /n/beta/dev/rtc: RTC (0x51, local bus) not answering
  *
  * Creating (Tcreate) and removing (Tremove) work for files on a mount
- * (/fram). A directory read returns its entries as Dirs (stat(5)): the
+ * (/fram). A mount can have directories of its own (/proc/7/): its
+ * listing names them with a trailing '/' (kernel/fs.h, listdir). A directory read returns its entries as Dirs (stat(5)): the
  * made-up directories, then a mount's files; Tstat describes one file.
  * Every file belongs to this board's name; devices have length 0, as in
  * Plan 9; no times yet.
@@ -113,19 +114,32 @@ static bool has_below(const char *path)
     return false;
 }
 
-// A file on a mount: "/fram/boot".
-static bool is_mount_file(const char *path)
+// Something inside a mount: "/fram/boot", or "/proc/7" and "/proc/7/ctl"
+// (a mount with directories, kernel/fs.h listdir). It's found in its
+// parent's listing, where a directory's name ends in '/'. 0: not there;
+// 1: a file (its size in *size); 2: a directory.
+static int mount_entry(const char *path, uint32_t *size)
 {
     for (int i = 0; i < fs_mount_count(); i++) {
-        const char *m = fs_mount_name(i);
-        if (!starts_dir(path, m)) continue;
-        const char *name = path + strlen(m) + 1;
+        if (!starts_dir(path, fs_mount_name(i))) continue;
+        char parent[SRV_PATH];
+        snprintf(parent, sizeof(parent), "%s", path);
+        char *slash = strrchr(parent, '/');
+        *slash = '\0';
+        const char *leaf = slash + 1;
         char n[FS_NAME_MAX];
-        int size;
-        for (int k = 0; fs_list(m, k, n, sizeof(n), &size) >= 0; k++)
-            if (!strcmp(n, name)) return true;
+        int sz;
+        for (int k = 0; fs_list(parent, k, n, sizeof(n), &sz) >= 0; k++) {
+            int l = strlen(n);
+            bool dir = l > 0 && n[l - 1] == '/';
+            if (dir) n[l - 1] = '\0';
+            if (strcmp(n, leaf) != 0) continue;
+            if (size) *size = dir ? 0 : (uint32_t)sz;
+            return dir ? 2 : 1;
+        }
+        return 0;
     }
-    return false;
+    return 0;
 }
 
 // 0: nothing there; 1: a file; 2: a directory.
@@ -135,8 +149,7 @@ static int kind(const char *path)
     if (!strcmp(path, "/n") || starts_dir(path, "/n")) return 0;   // hops: not yet
     if (is_device(path)) return 1;
     if (is_mount(path) || has_below(path)) return 2;
-    if (is_mount_file(path)) return 1;
-    return 0;
+    return mount_entry(path, 0);
 }
 
 static Qid qidof(const char *path, bool dir)
@@ -153,15 +166,8 @@ static Qid qidof(const char *path, bool dir)
 // The size of a file on a mount, 0 for anything else.
 static uint32_t file_size(const char *path)
 {
-    for (int i = 0; i < fs_mount_count(); i++) {
-        const char *m = fs_mount_name(i);
-        if (!starts_dir(path, m)) continue;
-        char n[FS_NAME_MAX];
-        int size;
-        for (int k = 0; fs_list(m, k, n, sizeof(n), &size) >= 0; k++)
-            if (!strcmp(n, path + strlen(m) + 1)) return size;
-    }
-    return 0;
+    uint32_t size = 0;
+    return mount_entry(path, &size) == 1 ? size : 0;
 }
 
 // The first name below dir in full ("/dev/rtc/vl" below "/dev": "rtc"),
@@ -175,7 +181,8 @@ static const char *below(const char *full, const char *dir, int *len)
 }
 
 // The k-th entry of directory dir: the names of devices and mounts below
-// it (each once), then, for a mount, its files. False past the end.
+// it (each once), then, for a mount or a directory inside one, what it
+// lists (without a directory's trailing '/'). False past the end.
 static bool child(const char *dir, int k, char *name, int namelen)
 {
     int nd = fs_count(), nm = fs_mount_count();
@@ -199,10 +206,14 @@ static bool child(const char *dir, int k, char *name, int namelen)
             return true;
         }
     }
-    if (is_mount(dir)) {
+    if (is_mount(dir) || mount_entry(dir, 0) == 2) {
         int size;
-        for (int j = 0; fs_list(dir, j, name, namelen, &size) >= 0; j++)
-            if (k-- == 0) return true;
+        for (int j = 0; fs_list(dir, j, name, namelen, &size) >= 0; j++) {
+            if (k-- > 0) continue;
+            int l = strlen(name);
+            if (l > 0 && name[l - 1] == '/') name[l - 1] = '\0';
+            return true;
+        }
     }
     return false;
 }
@@ -519,7 +530,7 @@ static void s_remove(Fcall *t)
     if (!f) { rerror(t->tag, "unknown fid"); return; }
     f->used = false;
     if (serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
-    if (!is_mount_file(f->path)) {
+    if (mount_entry(f->path, 0) != 1) {
         rerror(t->tag, is_device(f->path) ? "a device can't be removed" : "only files on a mount (/fram) can be removed");
         return;
     }
@@ -550,7 +561,7 @@ static void s_wstat(Fcall *t)
         reply(&r);
         return;
     }
-    if (!is_mount_file(f->path)) {
+    if (mount_entry(f->path, 0) != 1) {
         rerror(t->tag, is_device(f->path) ? "a device can't be renamed" : "only files on a mount (/fram) can be renamed");
         return;
     }

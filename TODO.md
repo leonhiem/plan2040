@@ -1529,8 +1529,44 @@ board-tested step by step, see the README's test log (2026-11-25 to 28).
   starts badly. Next board: an RS-232 transceiver (MAX3232 family; mind
   its speed) on a DE-9. See `boards/cpu_rp2040/board.h`.
 - The prompt redraw (below) matters more now.
-- Next big steps (ideas chat): `/proc` + `cpu` (run a job on another
-  board), the rack computer.
+- Next big steps (ideas chat): `/proc` (7b) + `cpu` (run a job on
+  another board), the rack computer.
+
+### 7b. `/proc`: the jobs as files — built 2026-12-01 (branch `proc`)
+
+Step 1 of the order in the ideas chat (plan2040_ideas, `IDEAS.md` 8.1,
+"The order"): `/proc` first, then `cpu` over it (step 2), then the PC
+(two USB serial ports, `p9pc`, the PC as a 9P server).
+
+**Decided (Leon, 2026-12-01):**
+- The same slots and numbers as the shell's jobs (`[3]` is `/proc/3`).
+- `ctl` takes a line as typed: without `&` run once (output in `out`),
+  with `&` a background job.
+- One shared 4 KB output buffer, one run-once job at a time ("busy").
+- Freed in time: a reservation after 60 s (10 s was too short to type
+  the ctl line by hand, found on the board), a finished job after 60 s.
+- Writing `ctl` never runs anything on the spot (a 9P request may arrive
+  while the shell waits inside a pipeline).
+- Programs only, no builtins. `jobs` and `kill` stay builtins for now.
+- In the cpu_rp2040 config only (not the babywarmer's).
+
+**Built:**
+- `dev/proc.cpp` (a mount with directories), `kernel/jobs` (slot states,
+  `job_reserve`/`job_ctl`/...), `kernel/shell` (`shell_parse_job()`,
+  shared with cron; the parser reports through errstr).
+- `9p/srv`: directories *inside* a mount (`/proc/7/`), so another board
+  can walk to `/n/alpha/proc/7/ctl`.
+- `df` and `mkfs` print the mount's reason (`/proc: job slots, not a
+  disk`); cron says why it refused a line.
+- PC tests: `procsim`; `srvtest` walks and lists a mount's directory.
+- Cost: +2.0 KB flash, +5.2 KB RAM (the output buffer and the parser's
+  own buffers).
+
+**Open:**
+- `cpu` (step 2): a program over `/n/<board>/proc`.
+- `jobs` and `kill` as programs over `/proc` (pipeable); a `cons`
+  stream for interactive remote programs; a background job's last line
+  in `out`.
 
 ## Known open items
 

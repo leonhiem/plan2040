@@ -71,7 +71,7 @@ list
 [2026-11-19 14:00 Thu] tick
 
 [2026-11-19 15:00 Thu] tick
-cron: /fram/crontab line 11: not run (builtins can't run from cron)
+cron: /fram/crontab line 11: not run: sleep: a shell builtin, not a program
 
 jobs
 [1] toggle /dev/buttons/lamp /dev/lamp &

@@ -100,11 +100,42 @@ static inline const char *pipeline_arg(const pipeline_t *p, int stage, int i) { 
 
 // Runs a pipeline once. False if it failed; then pipeline_error() says
 // why, in words ("cat: /dev/skintemp: ..."), and in the foreground it has
-// been printed already.
-bool pipeline_run_once(pipeline_t *p, bool print_if_no_redirect);
+// been printed already. keep (STAGE_BUF bytes): the output goes there
+// instead of the terminal, its length in *keep_len (a /proc run-once job).
+bool pipeline_run_once(pipeline_t *p, bool print_if_no_redirect,
+                       char *keep = 0, int *keep_len = 0);
 const char *pipeline_error(void);
+
+// A line as typed, parsed into a job without running it (kernel/shell.cpp):
+// programs only, no builtins. False: errstr says why.
+bool shell_parse_job(const char *line, pipeline_t *p, bool *background);
 
 void jobs_init(void);
 int  job_start(const pipeline_t *p);  // returns job id (1..MAX_JOBS), or -1 if all slots busy
 void job_list(void);
-bool job_kill(int id);
+bool job_kill(int id);                // ends a job in any state; false: no such job
+
+/* ── /proc (dev/proc.cpp, 2026-12-01) ─────────────────────────────────
+ * The job slots as files, Plan 9's /proc. The same slots and numbers as
+ * the shell's: job [3] is /proc/3. A slot is free, or:
+ *   reserved  read from /proc/clone, waiting for a `run` on its ctl;
+ *             freed after JOB_RESERVE_MS if none comes
+ *   starting  a run-once job, run by the slot's own task at its next tick
+ *   done / failed: <why>   a run-once job finished; its output is in out
+ *             until `kill`, or JOB_KEEP_MS after it finished
+ *   running   a background job (`&`), as typed at the prompt
+ * Only one run-once job at a time holds the output buffer (STAGE_BUF);
+ * a second one is refused with "busy", in words. Writing ctl never runs
+ * anything on the spot (it may arrive over 9P while the shell is inside
+ * a pipeline): the slot's task runs it at its next tick.
+ * All return -1 with errstr set on failure. */
+#define JOB_RESERVE_MS 60000   // 10 s was too short for typing the ctl line by hand
+#define JOB_KEEP_MS    60000
+int  job_reserve(void);                                // a free slot's id
+bool job_exists(int id);                               // not free
+bool job_missing(int id);   // true if no such job, errstr says why ("no job 7", or that its reservation ran out)
+int  job_ctl(int id, const char *msg, int len);        // "run <line>" | "kill": len
+int  job_cmd(int id, char *buf, int len);              // the command line
+int  job_status(int id, char *buf, int len);
+int  job_out(int id, char *buf, int len, uint32_t offset);   // 0 past the end
+int  job_out_size(int id);

@@ -39,6 +39,7 @@
 // Bad lines are reported once, when the crontab is first read or changed.
 #include "kernel/fs.h"
 #include "kernel/task.h"
+#include "kernel/errstr.h"
 #include "drivers/pcf8563.h"
 #include <cstdio>
 #include <cstring>
@@ -151,7 +152,7 @@ static void run_crontab(const rtc_time *t)
         int r = line_matches(line, t, &cmd);
         if (r < 0 && report) printf("cron: %s line %d: bad, ignored\n", CRONTAB, lineno);
         if (r > 0 && !shell_run_cron_line(cmd))
-            printf("cron: %s line %d: not run (builtins can't run from cron)\n", CRONTAB, lineno);
+            printf("cron: %s line %d: not run: %s\n", CRONTAB, lineno, errstr());
         line = nl ? nl + 1 : 0;
     }
 }

@@ -577,6 +577,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/eia0` | read/write | UART0, the link to another board (TX GPIO28, RX 29, CTS 18, RTS 19, crossed; 1 Mbaud, RTS/CTS on). Write: sends the bytes. Read: what has arrived since the last read, never waits (`cat /dev/eia0 > /dev/cons &` shows it as it comes). Plan 9's name for a serial port. |
 | `/dev/eia0ctl` | read/write | Read: `b1000000 m1 cts on rx … tx … overrun … framing … break … dropped …`. Write `b<speed>` (both boards the same) or `m1`/`m0` (flow control on/off). |
 | `/dev/9p` | read | 9P between boards: whether this board serves (`serve`), what it imported (`/n/beta up`, or down for how long), the link's frame counters. |
+| `/proc/...` | read/write | The job slots as files (Plan 9's `/proc`): `clone`, and per job `N/ctl`, `cmd`, `status`, `out`. See [/proc](#proc-the-jobs-as-files). |
 | `/fram/<name>` | read/write | Files on the FRAM, see [Files on the FRAM](#files-on-the-fram-fram). |
 | `/dev/fram` | read | The raw FRAM chip, all 8 KB, filesystem structures included. Read-only. Use `hexdump`. |
 | `/dev/mem` | read | RP2040 memory by address (offset = address): boot ROM `0x0`, flash `0x10000000`, RAM `0x20000000`. Anything else is refused (no crash). Read-only. Use `hexdump`. |
@@ -625,6 +626,51 @@ Builtins (`help` lists them; they're not in `ls`, like `cd` isn't on
 `loop <name>`, `scripts`, `watch <ms> <pipeline>`. Writing a file by
 typing is `cat > <path>` / `cat >> <path>`, see [Writing a file:
 `cat >`](#writing-a-file-cat-).
+
+### /proc: the jobs as files
+
+Since 2026-12-01 (cpu_rp2040): the job slots are files, as in Plan 9's
+`/proc`. The same slots and numbers as the shell's jobs: job `[3]` is
+`/proc/3`, and `kill %3` is `echo kill > /proc/3/ctl`. Served over 9P
+like every other file, so another board can run work here; that's what
+`cpu` will do (step 2).
+
+| File | Read | Write |
+|---|---|---|
+| `/proc/clone` | a free job slot, reserved for you: `7` | - |
+| `/proc/7/ctl` | `7` | `run <command line>`, as typed at the prompt (a trailing `&`: a background job); `kill` |
+| `/proc/7/cmd` | the command line | - |
+| `/proc/7/status` | `reserved`, `starting`, `running`, `running, failing: <why>`, `done`, `failed: <why>` | - |
+| `/proc/7/out` | a run-once job's output | - |
+
+```
+% cat /proc/clone
+7
+% echo run cat /dev/sysname > /proc/7/ctl
+% cat /proc/7/status
+done
+% cat /proc/7/out
+alpha
+% echo kill > /proc/7/ctl
+```
+
+- **Run once or in the background**: without `&` the line runs once
+  (within 150 ms), its output kept in `out`; with `&` it's a background
+  job, exactly as typed at the prompt, and `jobs` lists it.
+- **One run-once job at a time** holds the output (4 KB); a second one
+  is refused: `busy: one run at a time (job 7), try again`.
+- **Nothing is left hanging**: a slot reserved but never given a `run`
+  is freed after 60 s (and says so if you write to it later), a
+  finished run-once job after 60 s (or at `kill`). A board that asked and then lost its link can't block slots.
+- **Programs only**: builtins are refused in words
+  (`sleep: a shell builtin, not a program`), so is a program that isn't
+  there (`nope: not found (try 'ls')`) and `cat > path` (typing needs
+  the prompt). Cron lines follow the same rules.
+- **Nothing runs on the spot**: writing `ctl` only fills the slot; its
+  own task runs it at the next tick. A write can arrive over 9P while
+  the shell is inside a pipeline, waiting for the link.
+- `jobs` shows `/proc` jobs that aren't background jobs too:
+  `[7] cat /dev/sysname (done, /proc)`.
 
 ### Shell rules in one place
 
@@ -2190,6 +2236,22 @@ with `serve` + `import` in `/fram/boot`):
 | `hexdump -s 0x10000000 -n 32 /n/beta/dev/mem` | ok: the start of beta's flash (the boot stage, `00 b5 32 4b ...`) |
 | `mv /n/beta/fram/leon /n/beta/fram/hiemstra`, `ls /n/beta/fram` | ok: renamed (a 9P wstat of the name) |
 | `mv /n/beta/dev/lamp /n/beta/dev/x` | refused, but with `mv`'s own fixed guesses, cut off (`failed (not found? a device? ...`). Now `cp` and `mv` print the file layer's reason, as `rm` does (`mv: /n/beta/dev/lamp: a device can't be renamed`); the local cases in `cpsim` read better too (`mv: /fram/nope: no such file`, `can only rename a file within one mount (else: cp, then rm)`) |
+
+**2026-12-01, `/proc`: the jobs as files** (branch `proc`; alpha and
+beta, beta imports alpha):
+
+| Test | Result |
+|---|---|
+| `ls /proc`, `jobs` | ok: `clone` and `1/`, the boot script's `toggle` job |
+| `cat /proc/clone`, `echo run cat /dev/sysname > /proc/2/ctl`, `status`, `out` | first try **failed**: `/proc/2/ctl: no job 2`. Typing the `ctl` line took longer than the 10 s a reservation lasted, and the message didn't say so. Now a reservation lasts 60 s, and an expired one says why (`job 2: reserved, but no run came within 60 s; read /proc/clone again`) |
+| the same, retest | ok: `done`, `alpha` |
+| a second run-once job while job 2 holds the output | ok: `/proc/3/ctl: busy: one run at a time (job 2), try again`; after `echo kill > /proc/2/ctl` accepted, `out` the date |
+| `echo "run toggle /dev/buttons/lamp /dev/lamp &" > /proc/2/ctl`, `jobs`, `kill %2` | ok: listed as job `[2]` exactly as a typed `&` job; `kill %2` ends it |
+| `echo run sleep 5 > /proc/clone` | ok: `/proc/clone: read it to get a job slot; write to /proc/N/ctl` |
+| a reservation nobody uses; a finished job nobody reads | ok: both gone from `ls /proc` after 60 s |
+| `df` | ok: `/proc    job slots, not a disk`, `/n/beta  df over 9P: not yet` |
+| from beta: `ls /n/alpha/proc`, `cat /n/alpha/proc/clone`, `echo run cat /dev/sysname > /n/alpha/proc/2/ctl`, `status`, `out`, `kill` | ok: `done`, `alpha`: work run on alpha, started and read by beta over 9P (`cpu` by hand) |
+| from beta: `ls /n/alpha/proc/1` | ok: `ctl cmd status out`: a directory inside a mount, over 9P |
 
 ## `bringup` — board test
 

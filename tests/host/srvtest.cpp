@@ -46,6 +46,39 @@ static int btn_read(char *b, int len) { int n = snprintf(b, len, "%d\n", presses
 static const device_t d_btn = {"/dev/btn", 0, 0, btn_read, 0};
 void dev_fram_register(void);
 
+// A mount with a directory of its own, as /proc (2026-12-01): "clone"
+// (every read at offset 0 hands out a number, as /proc/clone) and "7/"
+// with "ctl" and "status". Directories end in '/' in a listing.
+static int clones = 0;
+static char box_ctl[32] = "";
+static int box_pread(const char *name, char *b, int len, uint32_t off)
+{
+    if (!strcmp(name, "clone")) { if (len == 0 || off > 0) return 0; return snprintf(b, len, "%d\n", 7 + clones++); }
+    const char *v = !strcmp(name, "7/ctl") ? "7\n" : !strcmp(name, "7/status") ? "running\n" : 0;
+    if (!v) { werrstr(!strcmp(name, "7") ? "is a directory" : "no such file"); return -1; }
+    int n = strlen(v);
+    if (off >= (uint32_t)n) return 0;
+    n -= off; if (n > len) n = len;
+    memcpy(b, v + off, n);
+    return n;
+}
+static int box_read(const char *name, char *b, int len) { return box_pread(name, b, len, 0); }
+static int box_write(const char *name, const char *b, int len, bool) {
+    if (strcmp(name, "7/ctl")) { werrstr("read-only"); return -1; }
+    snprintf(box_ctl, sizeof box_ctl, "%.*s", len, b); return len;
+}
+static int box_remove(const char *) { werrstr("no"); return -1; }
+static int box_list(int i, char *name, int nl, int *size) {
+    *size = 0; if (i == 0) { snprintf(name, nl, "clone"); return 0; } if (i == 1) { snprintf(name, nl, "7/"); return 0; } return -1;
+}
+static int box_listdir(const char *dir, int i, char *name, int nl, int *size) {
+    if (strcmp(dir, "7")) return -1;
+    *size = 0; if (i == 0) { snprintf(name, nl, "ctl"); return 0; } if (i == 1) { snprintf(name, nl, "status"); return 0; } return -1;
+}
+static int box_format(void) { return -1; }
+static int box_df(int *, int *) { return -1; }
+static const mount_t m_box = { "/box", box_read, box_write, box_remove, box_list, box_format, box_df, 0, 0, box_listdir, box_pread };
+
 // Send one request, return the reply in words (and keep it in r).
 static Fcall r;
 static char words[600];
@@ -254,6 +287,47 @@ int main()
         CHECK(srv_fids() == 1);
     }
 
+
+    printf("-- a mount with directories (/proc): walk, list, clone once\n");
+    {
+        fs_mount(&m_box);
+        printf("%s\n", walk(0, 30, "box", "7", "ctl"));
+        CHECK(r.type == Rwalk && r.nwqid == 3 && r.wqid[0].type == QTDIR && r.wqid[1].type == QTDIR && r.wqid[2].type == QTFILE);
+        open_(30, OWRITE | OTRUNC);
+        printf("%s\n", write_(30, "run cat /dev/lamp\n")); CHECK(r.type == Rwrite && !strcmp(box_ctl, "run cat /dev/lamp\n"));
+        clunk(30);
+        printf("%s\n", walk(0, 30, "box", "8")); CHECK(r.type == Rwalk && r.nwqid == 1);   // stops after box
+        printf("%s\n", walk(0, 30, "box", "7", "nope")); CHECK(r.type == Rwalk && r.nwqid == 2);
+        Dir d; char strs[128];
+        const char *dirs_[] = { "box", "box/7" };
+        for (int k = 0; k < 2; k++) {
+            if (k == 0) walk(0, 31, "box"); else walk(0, 31, "box", "7");
+            open_(31, OREAD);
+            read_(31, 0);
+            printf("  ls /%s:", dirs_[k]);
+            unsigned o = 0; int entries = 0;
+            static uint8_t chunk[1100]; memcpy(chunk, r.data, r.count);
+            while (o < r.count) {
+                unsigned m = convM2D(chunk + o, r.count - o, &d, strs, sizeof strs);
+                if (!m) { printf(" [bad entry]"); fails++; break; }
+                printf(" %s%s", d.name, (d.mode & DMDIR) ? "/" : "");
+                o += m; entries++;
+            }
+            printf("\n");
+            CHECK(entries == 2);
+            clunk(31);
+        }
+        // clone: the server reads it once; a read past the short value is the end
+        walk(0, 32, "box", "clone"); open_(32, OREAD);
+        printf("%s", read_(32, 0)); printf(" '%.*s'\n", (int)r.count - 1, r.data); CHECK(r.count == 2 && !strcmp(data(), "7\n"));
+        printf("%s\n", read_(32, 2)); CHECK(r.count == 0);
+        printf("clones handed out: %d\n", clones); CHECK(clones == 1);
+        clunk(32);
+        Fcall st = q(Tstat, 33); st.fid = 0; walk(0, 32, "box", "7"); st.fid = 32;
+        printf("%s\n", ask(&st)); CHECK(r.type == Rstat && clones == 1);
+        clunk(32);
+        fs_unmount("/box");
+    }
 
     srv_serve(SRV_RO);
     walk(0, 9, "dev", "lamp");

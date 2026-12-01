@@ -28,6 +28,7 @@ set(PLAN2040_DEVS
     hours        # power-on hours, from the FRAM's system area
     cron         # runs /fram/crontab lines, on the RTC's minutes
     cons         # /dev/cons: write to the terminal
+    proc         # /proc: the job slots as files (clone, N/ctl, cmd, status, out)
     sysname      # /dev/sysname: this board's name, from /fram/sysname
     eia          # /dev/eia0, /dev/eia0ctl: UART0, the link to another board
     p9           # /dev/9p: 9P between boards (serve, import); after eia

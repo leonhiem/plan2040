@@ -1,0 +1,237 @@
+fram: no filesystem, run: mkfs /fram
+
+plan2040 on cpu_rp2040
+  ls            list /dev and bin/
+  help          builtins, grammar, often needed (reboot, bootsel, ...)
+running built-in 'boot' automatically...
+% date
+date: not found (try 'ls')
+% toggle /dev/buttons/lamp /dev/lamp &
+[1]
+% mkfs /fram
+/fram: formatted, 7104 bytes free
+% kill %1
+% 
+--- an empty /proc ---
+ls /proc
+/proc/clone
+% jobs
+no background jobs
+% df
+/fram     7104 total     0 used  7104 free
+/proc    job slots, not a disk
+% 
+--- clone, run once, read the output, kill ---
+cat /proc/clone
+1
+% ls /proc
+/proc/clone
+/proc/1/
+% ls /proc/1
+/proc/1/ctl
+/proc/1/cmd
+/proc/1/status
+/proc/1/out
+% cat /proc/1/status
+reserved
+% jobs
+[1] (reserved, /proc)
+% echo run cat /dev/lamp > /proc/1/ctl
+% cat /proc/1/status
+done
+% cat /proc/1/cmd
+cat /dev/lamp
+% cat /proc/1/out
+off
+% ls -l /proc/1
+/proc/1/ctl              0
+/proc/1/cmd              0
+/proc/1/status           0
+/proc/1/out              4
+% jobs
+[1] cat /dev/lamp (done, /proc)
+% 
+--- a second run-once job while 1 holds the output: busy ---
+cat /proc/clone
+2
+% echo run echo hi > /proc/2/ctl
+/proc/2/ctl: busy: one run at a time (job 1), try again
+% cat /proc/2/status
+reserved
+% echo kill > /proc/1/ctl
+% ls /proc
+/proc/clone
+/proc/2/
+% echo run echo hello there | cat > /proc/2/ctl
+% cat /proc/2/status
+done
+% cat /proc/2/out
+hello there
+% echo run echo again > /proc/2/ctl
+/proc/2/ctl: job 2 is already in use (read /proc/clone for a new one)
+% kill %2
+% ls /proc
+/proc/clone
+% 
+--- a background job through /proc: the same as & at the prompt ---
+cat /proc/clone
+1
+% echo "run toggle /dev/buttons/lamp /dev/lamp &" > /proc/1/ctl
+% cat /proc/1/status
+running
+% cat /proc/1/cmd
+toggle /dev/buttons/lamp /dev/lamp &
+% cat /proc/1/out
+% jobs
+[1] toggle /dev/buttons/lamp /dev/lamp &
+% cat /dev/lamp
+on
+% echo kill > /proc/1/ctl
+% jobs
+no background jobs
+% 
+--- & at the prompt shows in /proc too ---
+toggle /dev/buttons/lamp /dev/lamp &
+[1]
+% ls /proc
+/proc/clone
+/proc/1/
+% cat /proc/1/status
+running
+% cat /proc/1/cmd
+toggle /dev/buttons/lamp /dev/lamp &
+% kill %1
+% ls /proc
+/proc/clone
+% 
+--- a run-once job that fails says why ---
+cat /proc/clone
+1
+% echo run cat /dev/nope > /proc/1/ctl
+% cat /proc/1/status
+failed: cat: /dev/nope: no such device or file
+% cat /proc/1/out
+% jobs
+[1] cat /dev/nope (failed: cat: /dev/nope: no such device or file, /proc)
+% echo kill > /proc/1/ctl
+% 
+--- refused, in words ---
+cat /proc/clone
+1
+% echo run sleep 100 > /proc/1/ctl
+/proc/1/ctl: sleep: a shell builtin, not a program
+% echo run nope > /proc/1/ctl
+/proc/1/ctl: nope: not found (try 'ls')
+% echo 'run cat > /fram/x' > /proc/1/ctl
+/proc/1/ctl: cat > /fram/x: typing into a file needs the prompt
+% echo 'run cat "/dev/lamp' > /proc/1/ctl
+/proc/1/ctl: missing closing "
+% echo 'run cat /dev/lamp |' > /proc/1/ctl
+/proc/1/ctl: empty pipeline stage
+% echo hello > /proc/1/ctl
+/proc/1/ctl: 'hello': not a ctl message (run <command line>, kill)
+% echo x > /proc/1/status
+/proc/1/status: read-only (commands go to /proc/1/ctl)
+% echo x > /proc/clone
+/proc/clone: read it to get a job slot; write to /proc/N/ctl
+% echo run cat /dev/lamp > /proc/9/ctl
+/proc/9/ctl: no job 9
+% cat /proc/9/status
+cat: /proc/9/status: no job 9
+% cat /proc/1
+cat: /proc/1: is a directory
+% cat /proc/1/nope
+cat: /proc/1/nope: no such file
+% rm /proc/1/ctl
+rm: /proc/1/ctl: to end a job: echo kill > /proc/N/ctl
+% mkfs /proc
+mkfs: /proc: job slots, not a disk
+% cat /proc/1/status
+reserved
+% 
+--- a reservation nobody uses is freed after 60 s, and says so ---
+cat /proc/clone
+2
+% ls /proc
+/proc/clone
+/proc/1/
+/proc/2/
+% ls /proc
+/proc/clone
+/proc/1/
+/proc/2/
+% ls /proc
+/proc/clone
+% echo run cat /dev/lamp > /proc/1/ctl
+/proc/1/ctl: job 1: reserved, but no run came within 60 s; read /proc/clone again
+% cat /proc/1/status
+cat: /proc/1/status: job 1: reserved, but no run came within 60 s; read /proc/clone again
+% cat /proc/clone
+1
+% echo kill > /proc/1/ctl
+% cat /proc/1/status
+cat: /proc/1/status: no job 1
+% 
+--- a finished job nobody reads is freed after 60 s ---
+cat /proc/clone
+1
+% echo run cat /dev/lamp > /proc/1/ctl
+% cat /proc/1/status
+done
+% ls /proc
+/proc/clone
+/proc/1/
+% ls /proc
+/proc/clone
+% jobs
+no background jobs
+% 
+--- all slots: clone says so ---
+cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone > /fram/c
+% cat /proc/clone
+cat: /proc/clone: no free job slots (max 20)
+% toggle /dev/buttons/lamp /dev/lamp &
+no free job slots (max 20)
+% ls /proc
+/proc/clone
+/proc/1/
+/proc/2/
+/proc/3/
+/proc/4/
+/proc/5/
+/proc/6/
+/proc/7/
+/proc/8/
+/proc/9/
+/proc/10/
+/proc/11/
+/proc/12/
+/proc/13/
+/proc/14/
+/proc/15/
+/proc/16/
+/proc/17/
+/proc/18/
+/proc/19/
+/proc/20/
+% 
+exit 0
