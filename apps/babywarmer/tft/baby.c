@@ -7,6 +7,8 @@
  *   BABY_HOT  -> 1F975 hot face
  * BABY_WARMING has no distinct emoji and reuses the cold face (baby
  * hasn't reached comfortable yet) - flag if a dedicated one is wanted.
+ * BABY_NONE draws no face: the same 80x80 box is filled with `bg`, so
+ * whatever face was there before is erased.
  */
 #include "baby.h"
 #include "st7735.h"
@@ -16,8 +18,12 @@
 #define FACE_H 80
 
 void baby_draw(int16_t cx, int16_t cy, baby_state_t state, uint16_t bg) {
-    (void)bg; /* bitmap is full-bleed; nothing to pre-clear */
+    if (state == BABY_NONE) {
+        st7735_fill_rect(cx - FACE_W / 2, cy - FACE_H / 2, FACE_W, FACE_H, bg);
+        return;
+    }
 
+    /* bitmaps are full-bleed; nothing to pre-clear */
     const uint16_t *bmp;
     switch (state) {
     case BABY_COLD:

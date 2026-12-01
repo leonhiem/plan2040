@@ -23,6 +23,10 @@
  *   heater bar + heat rays  (centered above the face)
  *   baby face (emoji)       (centered, a bit below screen middle)
  *   APGAR timer (MM:SS)     (centered, between the face and the bottom edge)
+ *
+ * Changes to this struct have been additive so far; the one exception
+ * is `apgar_start`, replaced by `apgar_press` + `apgar_reset` (start /
+ * pause / continue / reset, see below).
  */
 #ifndef DISPLAY_H
 #define DISPLAY_H
@@ -50,7 +54,7 @@ typedef enum {
 /* Text-mode commands, dispatched from `warmer_display_state_t.text`.
  * Only one command can be "in flight" per struct - bump `seq` to fire
  * whatever `cmd` currently says; display.c edge-detects the seq change
- * the same way it already does for apgar_start. */
+ * the same way it already does for apgar_press/apgar_reset. */
 typedef enum {
     TEXT_CMD_NONE  = 0,
     TEXT_CMD_CLEAR = 1,   /* clear the whole text screen, cursor -> row 0 */
@@ -69,16 +73,27 @@ typedef struct {
     bool         warning;            /* yellow triangle (safe mode) */
     bool         alarm;              /* red bell (urgent) */
     uint8_t      heater_percent;     /* 0..100 PID output */
-    baby_state_t baby;               /* baby color/expression */
-    bool         apgar_start;        /* momentary trigger (e.g. a push
-                                       * button): a rising edge (re)starts
-                                       * the APGAR MM:SS clock at 0. The
-                                       * display owns the clock itself -
-                                       * caller doesn't compute elapsed
-                                       * time, just pulses this true for
-                                       * one call on button-press. Keeps
-                                       * running regardless of
-                                       * `screen_mode`. */
+    baby_state_t baby;               /* baby color/expression, or
+                                       * BABY_NONE for no face */
+
+    /* APGAR MM:SS clock. The display owns the clock itself (it tracks
+     * now_ms); the caller only forwards two momentary inputs, each
+     * acting on a rising edge (false -> true between two calls):
+     *
+     *   apgar_press  stopped at 0:00 -> runs from 0:00
+     *                running         -> paused: time freezes, readout
+     *                                   blinks, no checkpoint flash
+     *                paused          -> runs on from the frozen time
+     *                                   (the pause doesn't count)
+     *   apgar_reset  any state       -> stopped at 0:00 (the next
+     *                                   press starts it)
+     *
+     * If both rise in the same call, the press is applied first and
+     * then the reset, so the clock ends up stopped at 0:00. The clock
+     * keeps going regardless of `screen_mode`. A long press is the
+     * caller's job to detect; the display only sees `apgar_reset`. */
+    bool         apgar_press;
+    bool         apgar_reset;
 
     display_mode_t screen_mode;      /* DISPLAY_MODE_GRAPHICAL (default)
                                        * or DISPLAY_MODE_TEXT - see above.
@@ -88,7 +103,7 @@ typedef struct {
         text_cmd_t cmd;               /* which command `seq` fires */
         uint32_t   seq;               /* bump to fire `cmd` (edge-detected
                                         * against the previous call, same
-                                        * pattern as apgar_start) */
+                                        * pattern as apgar_press) */
         uint8_t    row;                /* TEXT_CMD_SEEK's target row */
         char       line[TEXT_COLS + 1]; /* TEXT_CMD_WRITE's payload - NUL-
                                         * terminated; extra bytes past the

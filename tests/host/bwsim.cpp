@@ -29,7 +29,8 @@
 //  30:00  scenario (1): the sensor falls off while warm -> safe; 33:00 back
 //  40:00  `kill 5` (follow, the job that writes /dev/heater): control dead
 //         -> safe after 10 s; 43:00 the job started again -> ok
-//  50:00  START (APGAR), `run tftmon`; 52:00 back to the warmer screen
+//  50:00  START (APGAR runs), `run tftmon`; 51:00 START (pause); 51:20
+//         START held 3 s (reset at 2 s); 52:00 back to the warmer screen
 //  55:00  the heater element breaks; 57:00 works again
 //  60:00  the SSR sticks on -> relay held off; 62:00 replaced; 63:00 released
 //  66:00  UP 20 times, 1 s apart -> the setpoint stops at 37.0 (30-37.0 C,
@@ -83,6 +84,8 @@ spi_inst_t *fake_spi0;
 unsigned long fake_spi_bytes;
 volatile bool button[BUTTON_COUNT];
 volatile uint32_t button_presses[BUTTON_COUNT];
+static bool fake_down[BUTTON_COUNT];                // a button held down (the START long press)
+bool button_down(int i) { return fake_down[i]; }
 static void press(int b) { button[b] = true; button_presses[b]++; }   // as the driver does
 // Typed input: type("...") queues a line for the shell.
 static char typed[256]; static int typed_pos, typed_len;
@@ -230,6 +233,14 @@ int main()
     while (sec < 135 * 60) {
         task_run();
         fake_now += STEP;
+        {   // the APGAR pulses tftwire gives the display (short: 150 ms)
+            static bool pa, pr; char b[8];
+            rd("/dev/tft/apgar", b, sizeof b);      bool a = !strncmp(b, "on", 2);
+            rd("/dev/tft/apgarreset", b, sizeof b); bool r = !strncmp(b, "on", 2);
+            if (a && !pa) SAY("%7d:%02d  /dev/tft/apgar: press\n", sec / 60, sec % 60);
+            if (r && !pr) SAY("%7d:%02d  /dev/tft/apgarreset: reset\n", sec / 60, sec % 60);
+            pa = a; pr = r;
+        }
         if (fake_now < next_sec) continue;
         next_sec += 1000000; sec++;
         // the world, once a second
@@ -253,7 +264,10 @@ int main()
         if (sec == 43 * 60)  { SAY("--- 43:00 start it again\n"); type("follow /dev/heaterauto /dev/autopower /dev/percent /dev/heater &\n"); }
         if (sec == 44 * 60)  { SAY("--- 44:00 a draught: heat loss x1.8 (more than the PID can follow)\n"); draught = 1.8f; }
         if (sec == 49 * 60)  { SAY("--- 49:00 the draught stops\n"); draught = 1.0f; }
-        if (sec == 50 * 60)  { SAY("--- 50:00 press START (APGAR clock); type `run tftmon`\n"); button[BUTTON_START] = true; type("run tftmon\n"); }
+        if (sec == 50 * 60)  { SAY("--- 50:00 press START (APGAR clock); type `run tftmon`\n"); press(BUTTON_START); type("run tftmon\n"); }
+        if (sec == 51 * 60)  { SAY("--- 51:00 press START again (APGAR: pause)\n"); press(BUTTON_START); }
+        if (sec == 51 * 60 + 20) { SAY("--- 51:20 hold START 3 s (APGAR: reset to 00:00 at 2 s)\n"); press(BUTTON_START); fake_down[BUTTON_START] = true; }
+        if (sec == 51 * 60 + 23) fake_down[BUTTON_START] = false;
         if (sec == 52 * 60)  { SAY("--- 52:00 type `echo graphical > /dev/tft/mode`\n"); type("echo graphical > /dev/tft/mode\n"); }
         if (sec == 55 * 60)  { SAY("--- 55:00 the heater element breaks (no current)\n"); element_broken = true; }
         if (sec == 57 * 60)  { SAY("--- 57:00 the heater element works again\n"); element_broken = false; }

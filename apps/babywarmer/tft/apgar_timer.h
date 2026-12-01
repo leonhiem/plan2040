@@ -25,6 +25,10 @@
 void apgar_timer_draw(int16_t cx, int16_t y, uint32_t total_seconds,
                        bool highlight, uint16_t bg);
 
+/* Erase the area apgar_timer_draw() covers (same cx/y), filling it with
+ * `bg`. display.c uses it for the "off" half of the paused blink. */
+void apgar_timer_clear(int16_t cx, int16_t y, uint16_t bg);
+
 /* True while `total_seconds` is within the flash window of a standard
  * APGAR checkpoint (1 min, 5 min, 10 min). Caller ANDs this with its own
  * blink phase to make the readout flash rather than stay solid yellow. */

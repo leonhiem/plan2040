@@ -57,6 +57,12 @@ static const uint16_t *DIGITS_HI[10] = {
     digit_5_hi, digit_6_hi, digit_7_hi, digit_8_hi, digit_9_hi,
 };
 
+#define TIMER_TOTAL_W (DIGIT_W * 4 + COLON_W)
+
+void apgar_timer_clear(int16_t cx, int16_t y, uint16_t bg) {
+    st7735_fill_rect(cx - TIMER_TOTAL_W / 2, y, TIMER_TOTAL_W, DIGIT_H, bg);
+}
+
 void apgar_timer_draw(int16_t cx, int16_t y, uint32_t total_seconds,
                        bool highlight, uint16_t bg) {
     (void)bg; /* glyph bitmaps are full-bleed (black bg baked in) */
@@ -68,8 +74,7 @@ void apgar_timer_draw(int16_t cx, int16_t y, uint32_t total_seconds,
     const uint16_t *const *digits = highlight ? DIGITS_HI : DIGITS;
     const uint16_t *colon = highlight ? digit_colon_hi : digit_colon;
 
-    int16_t total_w = DIGIT_W * 4 + COLON_W;
-    int16_t x = cx - total_w / 2;
+    int16_t x = cx - TIMER_TOTAL_W / 2;
 
     st7735_draw_bitmap(x, y, DIGIT_W, DIGIT_H, digits[mm / 10]); x += DIGIT_W;
     st7735_draw_bitmap(x, y, DIGIT_W, DIGIT_H, digits[mm % 10]); x += DIGIT_W;

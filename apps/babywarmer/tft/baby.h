@@ -17,10 +17,15 @@ typedef enum {
     BABY_WARMING  = 1,
     BABY_OK       = 2,    /* comfortable, on target */
     BABY_HOT      = 3,
+    BABY_NONE     = 4,    /* no face: the face area is plain background,
+                           * for when the skin reading isn't meaningful
+                           * (manual mode, safe mode). Added at the end
+                           * so the values above keep their numbers. */
 } baby_state_t;
 
-/* Draw the face at (cx, cy) = center. `bg` is unused (bitmap is
- * full-bleed) but kept for call-site symmetry with the old API. */
+/* Draw the face at (cx, cy) = center. `bg` is only used by BABY_NONE,
+ * which fills the face's 80x80 box with it (the face bitmaps are
+ * full-bleed, so they need no pre-clear). */
 void baby_draw(int16_t cx, int16_t cy, baby_state_t state, uint16_t bg);
 
 #endif /* BABY_H */

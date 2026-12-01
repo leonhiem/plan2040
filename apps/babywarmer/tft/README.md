@@ -1,8 +1,8 @@
 # apps/babywarmer/tft — the babywarmer's ST7735 screen (blackbox copy)
 
 Everything here except this README is copied, **unmodified**, from Leon's
-`st7735` repo (`../st7735/input/`, github.com/leonhiem/st7735 @ `4940778`,
-2026-09-08; MIT, see [`LICENSE`](LICENSE)). The same files picoos had in
+`st7735` repo (`../st7735/input/`, github.com/leonhiem/st7735 @ `5c562d7`,
+2026-12-01: no face, APGAR pause/reset; MIT, see [`LICENSE`](LICENSE)). The same files picoos had in
 its `tft/` (byte-for-byte identical, last synced there 2026-08-29). It's
 developed in the `st7735` repo, not here: treat it as a blackbox.
 

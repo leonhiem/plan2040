@@ -49,6 +49,11 @@ static bool repeating_timer_callback(struct repeating_timer *t)
     return true;
 }
 
+bool button_down(int i)
+{
+    return i >= 0 && i < BUTTON_COUNT && button_pressed[i];
+}
+
 static struct repeating_timer timer;
 
 void buttons_init(void)

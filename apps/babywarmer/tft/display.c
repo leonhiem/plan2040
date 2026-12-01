@@ -84,6 +84,12 @@
 #define BLINK_PERIOD_ALARM_MS    250   /* fast */
 
 /* ---- internal state ---- */
+typedef enum {
+    APGAR_STOPPED = 0,    /* at 0:00, steady (power-up, after a reset) */
+    APGAR_RUNNING,        /* counting; checkpoint flashing as usual */
+    APGAR_PAUSED,         /* frozen; the readout blinks, no checkpoint flash */
+} apgar_run_state_t;
+
 typedef struct {
     bool                   initialized;
     warmer_display_state_t last;       /* last rendered state */
@@ -93,11 +99,18 @@ typedef struct {
     uint32_t               last_alarm_ms;
 
     /* APGAR clock, owned entirely by the display: the caller just
-     * pulses state->apgar_start true on a button press (rising edge
-     * (re)starts the clock at 0); everything else - elapsed time,
-     * checkpoint flashing - is computed here. */
-    bool                   apgar_running;
+     * forwards rising edges on state->apgar_press / apgar_reset (see
+     * display.h); everything else - elapsed time, pause, checkpoint
+     * flashing - is computed here.
+     *
+     * While running, elapsed = now - apgar_start_ms. Pausing stores the
+     * elapsed ms in apgar_frozen_ms; continuing moves apgar_start_ms on
+     * by the paused duration (start = now - frozen), so the pause
+     * doesn't count. Kept in ms, not s, so a pause/continue doesn't
+     * lose or gain the part-second it happened in. */
+    apgar_run_state_t      apgar_state;
     uint32_t               apgar_start_ms;
+    uint32_t               apgar_frozen_ms;
     uint32_t               last_apgar_elapsed_s;
 
     /* Text-mode cursor: which row the next TEXT_CMD_WRITE lands on.
@@ -184,7 +197,16 @@ static void render_heat_indicator(const warmer_display_state_t *s) {
                            s->heater_percent, s->heater_failed, BG_COLOR);
 }
 
-static void render_apgar_timer(uint32_t elapsed_s, bool blink_phase) {
+/* Running/stopped: plain white MM:SS, flashing black-on-yellow in a
+ * checkpoint window. Paused: the frozen MM:SS blinks (white on the
+ * on-phase, blank on the off-phase), never the checkpoint flash. */
+static void render_apgar_timer(apgar_run_state_t st, uint32_t elapsed_s,
+                               bool blink_phase) {
+    if (st == APGAR_PAUSED) {
+        if (blink_phase) apgar_timer_draw(TIMER_CX, TIMER_Y, elapsed_s, false, BG_COLOR);
+        else             apgar_timer_clear(TIMER_CX, TIMER_Y, BG_COLOR);
+        return;
+    }
     bool in_window = apgar_timer_in_checkpoint_window(elapsed_s);
     apgar_timer_draw(TIMER_CX, TIMER_Y, elapsed_s,
                       in_window && blink_phase, BG_COLOR);
@@ -209,9 +231,9 @@ void display_init(void) {
     render_alarm_icon(&blank, true);
     render_baby(&blank);
     render_heat_indicator(&blank);
-    render_apgar_timer(0, true);
+    render_apgar_timer(APGAR_STOPPED, 0, true);
 
-    memset(&ctx, 0, sizeof(ctx));
+    memset(&ctx, 0, sizeof(ctx));   /* also: apgar_state = APGAR_STOPPED */
     ctx.initialized       = true;
     ctx.last              = blank;
     ctx.blink_warn_phase  = true;
@@ -239,15 +261,46 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
     /* ---- APGAR clock: real elapsed time, kept running no matter which
      * display mode is on screen (e.g. staff can flip to a text screen
      * and back without pausing or losing it) ---- */
-    bool apgar_edge = state->apgar_start && !ctx.last.apgar_start;
-    if (apgar_edge) {
-        ctx.apgar_running  = true;
-        ctx.apgar_start_ms = now_ms;
+    bool press_edge = state->apgar_press && !ctx.last.apgar_press;
+    bool reset_edge = state->apgar_reset && !ctx.last.apgar_reset;
+    apgar_run_state_t apgar_prev = ctx.apgar_state;
+    if (press_edge) {
+        switch (ctx.apgar_state) {
+        case APGAR_STOPPED:
+            ctx.apgar_state    = APGAR_RUNNING;
+            ctx.apgar_start_ms = now_ms;
+            break;
+        case APGAR_RUNNING:
+            ctx.apgar_state     = APGAR_PAUSED;
+            ctx.apgar_frozen_ms = (uint32_t)(now_ms - ctx.apgar_start_ms);
+            break;
+        case APGAR_PAUSED:
+            ctx.apgar_state    = APGAR_RUNNING;
+            ctx.apgar_start_ms = now_ms - ctx.apgar_frozen_ms;
+            break;
+        }
     }
-    uint32_t apgar_elapsed_s = ctx.apgar_running
-        ? (uint32_t)(now_ms - ctx.apgar_start_ms) / 1000
-        : 0;
-    bool apgar_in_window = apgar_timer_in_checkpoint_window(apgar_elapsed_s);
+    if (reset_edge) {
+        ctx.apgar_state     = APGAR_STOPPED;
+        ctx.apgar_frozen_ms = 0;
+    }
+    /* force a redraw on any state change (and on a reset, even from
+     * stopped - cheap, and keeps the readout honest) */
+    bool apgar_edge = reset_edge || ctx.apgar_state != apgar_prev;
+
+    uint32_t apgar_elapsed_ms;
+    switch (ctx.apgar_state) {
+    case APGAR_RUNNING: apgar_elapsed_ms = (uint32_t)(now_ms - ctx.apgar_start_ms); break;
+    case APGAR_PAUSED:  apgar_elapsed_ms = ctx.apgar_frozen_ms;                      break;
+    case APGAR_STOPPED:
+    default:            apgar_elapsed_ms = 0;                                        break;
+    }
+    uint32_t apgar_elapsed_s = apgar_elapsed_ms / 1000;
+    /* does the readout change with the blink phase? paused: always
+     * (it blinks); running: only inside a checkpoint window */
+    bool apgar_blinks = ctx.apgar_state == APGAR_PAUSED ||
+        (ctx.apgar_state == APGAR_RUNNING &&
+         apgar_timer_in_checkpoint_window(apgar_elapsed_s));
 
     /* ---- mode switch: wipe the screen and force a full repaint of
      * whichever mode we're entering. Needed because the dirty-tracking
@@ -266,7 +319,7 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
             render_alarm_icon(state, ctx.blink_alarm_phase);
             render_baby(state);
             render_heat_indicator(state);
-            render_apgar_timer(apgar_elapsed_s, ctx.blink_warn_phase);
+            render_apgar_timer(ctx.apgar_state, apgar_elapsed_s, ctx.blink_warn_phase);
             ctx.last_apgar_elapsed_s = apgar_elapsed_s;
         } else {
             ctx.text_cursor_row = 0;
@@ -329,8 +382,8 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
 
         if (apgar_edge ||
             apgar_elapsed_s != ctx.last_apgar_elapsed_s ||
-            (apgar_in_window && warn_changed)) {
-            render_apgar_timer(apgar_elapsed_s, ctx.blink_warn_phase);
+            (apgar_blinks && warn_changed)) {
+            render_apgar_timer(ctx.apgar_state, apgar_elapsed_s, ctx.blink_warn_phase);
             ctx.last_apgar_elapsed_s = apgar_elapsed_s;
         }
     }

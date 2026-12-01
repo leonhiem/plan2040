@@ -1,5 +1,8 @@
 # TFT changes wanted from the st7735 repo (babywarmer, 2026-12-01)
 
+**Done:** st7735 `5c562d7` (`../st7735/input/HANDOFF.md`), copied into
+`tft/` and wired up on the babywarmer side the same day.
+
 For the st7735 chat (`../st7735`, `input/`). plan2040 keeps
 `apps/babywarmer/tft/` as an unmodified copy of `../st7735/input` (now
 `4940778`) and only uses `display.h` (`display_init()`,

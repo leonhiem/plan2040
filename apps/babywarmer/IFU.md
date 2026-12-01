@@ -74,14 +74,14 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 | **UP / DOWN** | setpoint ±0.1 °C; hold to repeat | heater power ±5 %; hold to repeat |
 | **MUTE** | silence the buzzer for 1 minute; answer "check the baby" | same |
 | **LAMP** | light on/off | same |
-| **START** | start the APGAR clock on the screen | same |
+| **START** | the APGAR clock on the screen: press to start, press to pause (the time blinks), press to continue; hold 2 s to reset to 00:00 | same |
 
 | Display | Shows |
 |---|---|
 | Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8). **Blank:** no reading. |
 | Small digits | auto: the setpoint (also while CHK is lit; the bar shows the power); manual: the heater power in %. |
 | Bar | the heater power. |
-| Screen | the same, larger, with the APGAR clock. |
+| Screen | the same, larger, with the APGAR clock; a face for the skin temperature against the setpoint (cold, normal, hot), none in manual mode or while the reading isn't trusted. |
 
 | LED | Meaning |
 |---|---|

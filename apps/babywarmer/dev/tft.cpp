@@ -11,10 +11,12 @@
  *   chk            the guard not ok: SENSOR and warning icons blink
  *   low, high, fail  the alarm conditions: warning and ALARM icons blink;
  *                  fail also blinks the heater bar red/grey
- *   face           the baby's face: cold, ok or hot (tftwire: the skin vs
- *                  the setpoint, not the alarms)
+ *   face           the baby's face: cold, ok, hot or none (tftwire: the skin
+ *                  vs the setpoint, not the alarms; none in manual, safe, none)
  *   heater         the heater bar, 0-100
- *   apgar          on (re)starts the APGAR clock (the display edge-detects it)
+ *   apgar          on: the APGAR clock's press (stopped -> running -> paused
+ *                  -> running ...); apgarreset on: back to 00:00, stopped.
+ *                  Both edge-detected by the display (tftwire pulses them)
  *   mode           graphical (the warmer screen) or text (a 21x16 console)
  *   seek           text mode: put the cursor on row 0-15
  *   text           text mode: a line at the cursor, which then moves down
@@ -49,7 +51,7 @@ static bool    aut = true, man = false, chk = false;
 static bool    low = false, high = false, fail = false;
 static baby_state_t face = BABY_OK;
 static uint8_t heater = 0;
-static bool    apgar = false; // as tftwire wrote it; display.c edge-detects
+static bool    apgar = false, apgarreset = false; // as tftwire wrote them; display.c edge-detects
 
 // The text console's pending command: the fields of display.h's (anonymous)
 // warmer_display_state_t.text, one for one.
@@ -76,13 +78,14 @@ static int bool_write(bool *field, const char *buf, int len)
     return -1;
 }
 
-static const char *FACE_NAMES[] = { "cold", "cold", "ok", "hot" };   // baby_state_t order
+static const char *FACE_NAMES[] = { "cold", "cold", "ok", "hot", "none" };   // baby_state_t order
 static int face_read(char *buf, int len) { return snprintf(buf, len, "%s\n", FACE_NAMES[face]); }
 static int face_write(const char *buf, int len)
 {
     if (len >= 4 && strncmp(buf, "cold", 4) == 0) { face = BABY_COLD; return len; }
     if (len >= 2 && strncmp(buf, "ok", 2) == 0)   { face = BABY_OK;   return len; }
     if (len >= 3 && strncmp(buf, "hot", 3) == 0)  { face = BABY_HOT;  return len; }
+    if (len >= 4 && strncmp(buf, "none", 4) == 0) { face = BABY_NONE; return len; }
     return -1;
 }
 
@@ -100,6 +103,8 @@ static int fail_read(char *buf, int len)        { return bool_read(fail, buf, le
 static int fail_write(const char *buf, int len) { return bool_write(&fail, buf, len); }
 static int apgar_read(char *buf, int len)         { return bool_read(apgar, buf, len); }
 static int apgar_write(const char *buf, int len)  { return bool_write(&apgar, buf, len); }
+static int apgarreset_read(char *buf, int len)    { return bool_read(apgarreset, buf, len); }
+static int apgarreset_write(const char *buf, int len) { return bool_write(&apgarreset, buf, len); }
 
 static int heater_read(char *buf, int len)
 {
@@ -179,6 +184,7 @@ static const device_t dev_tft_high   = {"/dev/tft/high",   0, 0, high_read,   hi
 static const device_t dev_tft_fail   = {"/dev/tft/fail",   0, 0, fail_read,   fail_write};
 static const device_t dev_tft_heater = {"/dev/tft/heater", 0, 0, heater_read, heater_write};
 static const device_t dev_tft_apgar  = {"/dev/tft/apgar",  0, 0, apgar_read,  apgar_write};
+static const device_t dev_tft_apgarreset = {"/dev/tft/apgarreset", 0, 0, apgarreset_read, apgarreset_write};
 static const device_t dev_tft_mode   = {"/dev/tft/mode",   0, 0, mode_read,   mode_write};
 static const device_t dev_tft_seek   = {"/dev/tft/seek",   0, 0, 0,           seek_write};
 static const device_t dev_tft_text   = {"/dev/tft/text",   0, 0, text_read,   text_write};
@@ -200,6 +206,7 @@ void dev_tft_register(void)
     fs_register(&dev_tft_fail);
     fs_register(&dev_tft_heater);
     fs_register(&dev_tft_apgar);
+    fs_register(&dev_tft_apgarreset);
     fs_register(&dev_tft_mode);
     fs_register(&dev_tft_seek);
     fs_register(&dev_tft_text);
@@ -246,8 +253,9 @@ static void tft_flush_task(void)
     }
     state.heater_on = state.heater_percent > 0;
 
-    // display.c owns the APGAR clock; it starts it on a rising edge.
-    state.apgar_start = apgar;
+    // display.c owns the APGAR clock; it acts on rising edges.
+    state.apgar_press = apgar;
+    state.apgar_reset = apgarreset;
 
     // The text console's command, as staged by the writes above;
     // display.c acts on a new text.seq.

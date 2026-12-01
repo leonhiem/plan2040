@@ -343,15 +343,15 @@ The control, as devices that hold values and programs that run as jobs
 **The TFT** (ST7735, 128×160): the babywarmer screen, from Leon's
 `st7735` repo, kept as a blackbox copy in `apps/babywarmer/tft/` (see
 its README). Icons for FAIL, ALARM, SENSOR and the mode, the heater bar,
-a baby face (ok, cold, hot), and the APGAR clock (START starts it), or a
+a baby face (ok, cold, hot or none), and the APGAR clock (START: start, pause, continue; held 2 s: reset), or a
 21×16 text console.
 
 | Device | | |
 |---|---|---|
 | `/dev/tft/aut`, `man`, `chk`, `low`, `high`, `fail` | read/write | The screen's conditions, `on`/`off` (`tftwire` sets them from the same sources as the LEDs). |
-| `/dev/tft/face` | read/write | The baby's face: `cold`, `ok` or `hot`. `tftwire` sets it from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis), not from the alarms, so it shows how warm the baby is, also during a warm-up; while the guard doesn't trust the reading it stays as it was. |
+| `/dev/tft/face` | read/write | The baby's face: `cold`, `ok` or `hot`. `tftwire` sets it from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis), not from the alarms, so it shows how warm the baby is, also during a warm-up; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
 | `/dev/tft/heater` | read/write | The heater bar, 0-100. |
-| `/dev/tft/apgar` | read/write | `on` (re)starts the APGAR clock. |
+| `/dev/tft/apgar`, `apgarreset` | read/write | Pulses (`on` for a tick) the display edge-detects: `apgar` starts, pauses or continues the APGAR clock (a paused clock blinks); `apgarreset` sets it to 00:00, stopped. `tftwire`: START's short press (on release) and START held 2 s. |
 | `/dev/tft/mode` | read/write | `graphical` (the warmer screen) or `text` (the console). |
 | `/dev/tft/seek`, `text`, `clear` | write; read/write; write | Text mode: cursor row 0-15, a line at the cursor (then the next row), clear the screen. `echo Heater: 42 > /dev/tft/text`. |
 
@@ -1520,6 +1520,22 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-01, the TFT: no face, APGAR pause and reset**
+(`build-babywarmer_v1/plan2040.uf2`; `tft/` = st7735 `5c562d7`, from
+the st7735 chat's answer to `apps/babywarmer/TFT-CHANGES-WANTED.md`):
+no face in manual, safe and none (the sensor is often elsewhere, or the
+reading isn't trusted); the APGAR clock: START starts, pauses (the time
+blinks), continues; START held 2 s resets to 00:00, stopped. The buttons
+driver tells whether a button is held (`button_down()`). On the PC:
+`bwsim` presses START, START again, and holds it 3 s (the reset at 2 s,
+no press on release); the face column shows `none` in manual and safe.
+
+| Test | Result |
+|---|---|
+| Manual mode, safe mode | pending: no face on the TFT; auto with a trusted reading: the face again |
+| START, START, START | pending: running, paused (the time blinks, no yellow flashing), running again from the frozen time |
+| START held 2 s | pending: 00:00, stopped; releasing it does nothing; the next press starts it |
 
 **2026-12-01, more users' feedback** (`build-babywarmer_v1/plan2040.uf2`):
 the setpoint at most 37.0 °C (the hold of UP up to 39.0 and

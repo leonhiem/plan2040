@@ -30,5 +30,9 @@ extern volatile bool button[BUTTON_COUNT];
 // sees MUTE this way; the `alarm` job takes button[BUTTON_MUTE]).
 extern volatile uint32_t button_presses[BUTTON_COUNT];
 
+// Held down right now (debounced): for a long press (prog/tftwire: START
+// held 2 s resets the APGAR clock).
+bool button_down(int i);
+
 // GPIO setup + start the debounce timer.
 void buttons_init(void);
