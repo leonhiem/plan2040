@@ -6,4 +6,23 @@ UP pressed 10 more times: stops at the maximum   setpoint 37.0
 UP held 6 s at the maximum                       setpoint 37.0
 echo 38.5 > /dev/setpoint                        setpoint 37.0
 echo 36.9 > /dev/setpoint                        setpoint 36.9
+
+adjust ... 0,.2,.4,.5,.6,.8 5 (the boot script's setpoint stops)
+echo 35 > /dev/setpoint                          setpoint 35.0
+UP                                               setpoint 35.2
+UP                                               setpoint 35.4
+UP                                               setpoint 35.5
+UP                                               setpoint 35.6
+UP                                               setpoint 35.8
+UP                                               setpoint 36.0
+UP                                               setpoint 36.2
+DOWN                                             setpoint 36.0
+DOWN                                             setpoint 35.8
+DOWN                                             setpoint 35.6
+echo 36.3 > /dev/setpoint (between stops)        setpoint 36.3
+UP                                               setpoint 36.4
+DOWN from 36.3                                   setpoint 36.2
+UP from 36.8, to the maximum                     setpoint 37.0
+UP from 36.8, to the maximum                     setpoint 37.0
+UP from 36.8, to the maximum                     setpoint 37.0
 exit 0

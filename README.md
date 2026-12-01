@@ -320,7 +320,7 @@ The control, as devices that hold values and programs that run as jobs
 
 | Device | | |
 |---|---|---|
-| `/dev/setpoint` | read/write | Skin setpoint, 30.0-37.0 °C in 0.1 °C steps, default 35.0 (at most 37.0 since 2026-12-01, users; the 3 s hold of UP up to 39.0 is gone). |
+| `/dev/setpoint` | read/write | Skin setpoint, 30.0-37.0 °C; UP/DOWN go by the stops .0 .2 .4 .5 .6 .8 (at most 0.2 °C a step, as IEC 60601-2-21 allows, with 36.5 reachable; `adjust`'s list of stops; 0.1 until 2026-12-01), default 35.0 (at most 37.0 since 2026-12-01, users; the 3 s hold of UP up to 39.0 is gone). |
 | `/dev/setpoint/raised` | read | How many times the setpoint was raised by 2 °C or more (counted 5 s after the last press): `warmer` boosts again if the skin is more than 3 °C below it, and the guard watches that as a warm-up. |
 | `/dev/heaterauto` | read/write | `on` = auto (the PID), `off` = manual (`/dev/percent`). Starts `off`. Every switch to manual sets `/dev/percent` to 10 (the field warmer's customer request). |
 | `/dev/percent` | read/write | Manual heater power, 0-80 (the field warmer's maximum), default 10. |
@@ -1539,6 +1539,19 @@ no press on release); the face column shows `none` in manual and safe.
 | START held 2 s | pending: 00:00, stopped; releasing it does nothing; the next press starts it |
 | The mode icon (st7735 `f51c4c8`) | pending: the word AUTO (white) or MAN (orange) instead of the gear/hand |
 | No face (st7735 `f51c4c8`) | pending: the thermometer next to the face hidden too; the divider stays |
+
+**2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
+0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2
+allows "resolution at intervals not greater than 0,2 °C"; Leon: 0.2,
+with .5 as a stop, so 36.5 is reachable). `adjust` takes a list of stops
+within each whole number (`adjust ... 0,.2,.4,.5,.6,.8 5`): UP to the
+next stop above, DOWN to the next below; a value between stops (from
+the shell) lands on the nearest one that way. Six presses a degree;
+held, 35.0 → 37.0 in about 2.3 s. `sptest` steps through them.
+
+| Test | Result |
+|---|---|
+| UP/DOWN in auto | pending: 35.0 → 35.2 → 35.4 → 35.5 → 35.6 → 35.8 → 36.0, and back; held, 35.0 → 37.0 in about 2.3 s |
 
 **2026-12-01, more users' feedback** (`build-babywarmer_v1/plan2040.uf2`):
 the setpoint at most 37.0 °C (the hold of UP up to 39.0 and

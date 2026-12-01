@@ -24,7 +24,7 @@
 //         "no rise" after 5 min -> safe, heating from the room (33.5 %)
 //  14:00  the sensor goes on the baby -> ok after 2 min plausible, warmer's pid
 //         (feed-forward 30 % + the PID's correction, step 5)
-//  20:00  UP 10 times -> setpoint 36.0 (+1.0: no re-boost)
+//  20:00  UP 6 times -> setpoint 36.0 (.2 .4 .5 .6 .8 .0; +1.0: no re-boost)
 //  29:00  `monitor`: the field warmer's telemetry line
 //  30:00  scenario (1): the sensor falls off while warm -> safe; 33:00 back
 //  40:00  `kill 5` (follow, the job that writes /dev/heater): control dead
@@ -253,8 +253,8 @@ int main()
         if (sec == 2)        { SAY("--- 0:02 press MANUAL (power-up is auto since 2026-11-26; -> manual 10 %%)\n"); button[BUTTON_MANUAL] = true; }
         if (sec == 60)       { SAY("--- 1:00 press MANUAL (-> auto); the skin sensor is not on the baby\n"); button[BUTTON_MANUAL] = true; }
         if (sec == 14 * 60)  { SAY("--- 14:00 the skin sensor goes on the baby\n"); sensor_on_baby = true; }
-        if (sec == 20 * 60)  SAY("--- 20:00 press UP 10 times (0.1 C each: setpoint 36.0)\n");
-        if (sec >= 20 * 60 && sec < 20 * 60 + 10) button[BUTTON_UP] = true;
+        if (sec == 20 * 60)  SAY("--- 20:00 press UP 6 times (stops .2 .4 .5 .6 .8 .0: setpoint 36.0)\n");
+        if (sec >= 20 * 60 && sec < 20 * 60 + 6) button[BUTTON_UP] = true;
         if (sec == 22 * 60)  { SAY("--- 22:00 a phototherapy lamp over the baby: more heat than the PID can take away\n"); lamp = 0.035f; }
         if (sec == 26 * 60)  { SAY("--- 26:00 the lamp off\n"); lamp = 0.0f; }
         if (sec == 29 * 60)  { SAY("--- 29:00 type `monitor` (the field warmer's telemetry line)\n"); type("monitor\n"); }

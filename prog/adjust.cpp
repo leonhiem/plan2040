@@ -9,6 +9,13 @@
  * /dev/percent both already clamp themselves) -- adjust doesn't know
  * or care what range is valid for whatever it's pointed at.
  *
+ * A step can also be a list of stops within each whole number, with
+ * commas: `0,.2,.4,.5,.6,.8` moves 35.0 -> 35.2 -> 35.4 -> 35.5 -> 35.6
+ * -> 35.8 -> 36.0 (the babywarmer's setpoint: at most 0.2 C a step, as
+ * IEC 60601-2-21 wants, with 36.5 reachable; 2026-12-01). UP goes to the
+ * next stop above the current value, DOWN to the next below, so a value
+ * between stops (set from the shell) lands on the nearest one that way.
+ *
  * This is what "disconnects" UP/DOWN from any one target: which
  * device gets adjusted, and under what condition, is now a pipeline
  * you choose to run from the command line, not a fact hardcoded into
@@ -31,6 +38,32 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+// The next stop above (dir > 0) or below val, for a list of stops within
+// each whole number ("0,.2,.4,.5,.6,.8"). 0.01 of slack, so 36.50 read
+// back as 36.4999 is still on its stop.
+static float next_stop(float val, const char *list, float dir)
+{
+    float stops[16];
+    int n = 0;
+    for (const char *p = list; *p && n < 16; ) {
+        char *end;
+        float f = strtof(p, &end);
+        if (end == p) break;
+        stops[n++] = f;
+        p = *end == ',' ? end + 1 : end;
+    }
+    float base = (float)(int)val - (val < 0.0f ? 1.0f : 0.0f);   // floor
+    float best = val;
+    bool found = false;
+    for (int w = -1; w <= 1; w++)
+        for (int i = 0; i < n; i++) {
+            float c = base + (float)w + stops[i];
+            bool beyond = dir > 0.0f ? c > val + 0.01f : c < val - 0.01f;
+            if (beyond && (!found || (dir > 0.0f ? c < best : c > best))) { best = c; found = true; }
+        }
+    return best;
+}
 
 static int adjust_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
@@ -56,8 +89,8 @@ static int adjust_run(const char *in, int inlen, int argc, char **argv, char *ou
     const char *target = gate_on ? argv[1] : argv[2];
 
     // A step of its own for the off-target (2026-11-24): the babywarmer's
-    // setpoint goes by 0.5 C, its manual power by 5 %.
-    float step = strtof(argv[(!gate_on && argc >= 5) ? 4 : 3], 0);
+    // setpoint goes by its stops, its manual power by 5 %.
+    const char *step = argv[(!gate_on && argc >= 5) ? 4 : 3];
 
     int tfd = fs_open(target);
     if (tfd < 0) return -1;
@@ -65,7 +98,8 @@ static int adjust_run(const char *in, int inlen, int argc, char **argv, char *ou
     int tn = fs_read(tfd, tbuf, sizeof(tbuf) - 1);
     if (tn < 0) { fs_close(tfd); return -1; }
     tbuf[tn] = '\0';
-    float val = strtof(tbuf, 0) + direction * step;
+    float val = strtof(tbuf, 0);
+    val = strchr(step, ',') ? next_stop(val, step, direction) : val + direction * strtof(step, 0);
 
     char wbuf[16];
     int wn = snprintf(wbuf, sizeof(wbuf), "%.2f", val);

@@ -57,7 +57,7 @@ TFTC  = st7735 gfx icons baby heat_indicator apgar_timer text_console cue_icons 
 TFTO  = $(foreach n,$(TFTC),tft_$(n).o)
 tft_%.o: $(BW)/tft/%.c
 	$(CC) -w -I fake_bw -I fake -c -o $@ $<
-sptest:   sptest.cpp $(BW)/dev/setpoint.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+sptest:   sptest.cpp $(BW)/dev/setpoint.cpp $(P)/prog/adjust.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
 resumetest: resumetest.cpp $(foreach n,resume setpoint heaterauto percent,$(BW)/dev/$(n).cpp) $(P)/dev/fram.cpp \
           $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/fs/framfs.cpp $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp

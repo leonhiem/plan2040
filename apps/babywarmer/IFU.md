@@ -71,7 +71,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 | Button | Auto mode | Manual mode |
 |---|---|---|
 | **MANUAL** | switch to manual | switch to auto |
-| **UP / DOWN** | setpoint ±0.1 °C; hold to repeat | heater power ±5 %; hold to repeat |
+| **UP / DOWN** | setpoint to the next of .0 .2 .4 .5 .6 .8 (e.g. 36.4 → 36.5 → 36.6); hold to repeat (35.0 → 37.0 in about 2 s) | heater power ±5 %; hold to repeat |
 | **MUTE** | silence the buzzer for 1 minute; answer "check the baby" | same |
 | **LAMP** | light on/off | same |
 | **START** | the APGAR clock on the screen: press to start, press to pause (the time blinks), press to continue; hold 2 s to reset to 00:00 | same |
@@ -127,7 +127,7 @@ The warmer keeps the baby's skin at the setpoint:
   setpoint. Then the heater pauses for 45 seconds, so that the heat already
   in the mattress shows. After that the warmer controls the skin
   temperature, adjusting the power every second.
-- **Setpoint:** 30.0–37.0 °C, in 0.1 °C steps (default 35.0). Hold UP or
+- **Setpoint:** 30.0–37.0 °C, in steps of at most 0.2 °C: .0 .2 .4 .5 .6 .8 (default 35.0). Hold UP or
   DOWN to change it quickly.
 - **Raising the setpoint** with the baby more than 3 °C below it starts a
   new warm-up.
@@ -180,7 +180,7 @@ current and the alarms.
 
 | | |
 |---|---|
-| Setpoint | 30.0–37.0 °C; steps 0.1 °C |
+| Setpoint | 30.0–37.0 °C; stops .0 .2 .4 .5 .6 .8 (at most 0.2 °C apart) |
 | Manual power | 0–80 %, steps 5 % |
 | Auto power | up to 100 % |
 | Alarms | ±1 °C beeps, ±2 °C continuous; manual check after 12 min above 25 %, heater off 3 min later |
