@@ -1534,11 +1534,11 @@ no press on release); the face column shows `none` in manual and safe.
 
 | Test | Result |
 |---|---|
-| Manual mode, safe mode | pending: no face on the TFT; auto with a trusted reading: the face again |
-| START, START, START | pending: running, paused (the time blinks, no yellow flashing), running again from the frozen time |
-| START held 2 s | pending: 00:00, stopped; releasing it does nothing; the next press starts it |
-| The mode icon (st7735 `f51c4c8`) | pending: the word AUTO (white) or MAN (orange) instead of the gear/hand |
-| No face (st7735 `f51c4c8`) | pending: the thermometer next to the face hidden too; the divider stays |
+| Manual mode, safe mode | ok (2026-12-01, `LH20261201-9c32ac1`): no face on the TFT; auto with a trusted reading: the face again |
+| START, START, START | ok (2026-12-01, `LH20261201-9c32ac1`): running, paused (the time blinks, no yellow flashing), running again from the frozen time |
+| START held 2 s | ok (2026-12-01, `LH20261201-9c32ac1`): 00:00, stopped; releasing it does nothing; the next press starts it |
+| The mode icon (st7735 `f51c4c8`) | ok (2026-12-01, `LH20261201-9c32ac1`): the word AUTO (white) or MAN (orange) instead of the gear/hand |
+| No face (st7735 `f51c4c8`) | ok (2026-12-01, `LH20261201-9c32ac1`): the thermometer next to the face hidden too; the divider stays |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
 0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2
@@ -1551,7 +1551,7 @@ held, 35.0 → 37.0 in about 2.3 s. `sptest` steps through them.
 
 | Test | Result |
 |---|---|
-| UP/DOWN in auto | pending: 35.0 → 35.2 → 35.4 → 35.5 → 35.6 → 35.8 → 36.0, and back; held, 35.0 → 37.0 in about 2.3 s |
+| UP/DOWN in auto | ok (2026-12-01, `LH20261201-9c32ac1`): 35.0 → 35.2 → 35.4 → 35.5 → 35.6 → 35.8 → 36.0, and back; held, 35.0 → 37.0 in about 2.3 s |
 
 **2026-12-01, a power-on beep** (Leon): with the lamp test at power-on,
 `board_init()` lights the alarm LED and beeps 150 ms: a self-test of the
@@ -1561,7 +1561,7 @@ guard) and two gaps to close are in TODO.md.
 
 | Test | Result |
 |---|---|
-| Power-on | pending: a short beep and the alarm LED with the lamp test; the LED off once the boot has run (no alarm) |
+| Power-on | ok (2026-12-01, `LH20261201-9c32ac1`): a short beep and the alarm LED with the lamp test; the LED off once the boot has run (no alarm) |
 
 **2026-12-01, more users' feedback** (`build-babywarmer_v1/plan2040.uf2`):
 the setpoint at most 37.0 °C (the hold of UP up to 39.0 and
@@ -1574,8 +1574,8 @@ asked: 37.0), `bwsim`.
 
 | Test | Result |
 |---|---|
-| UP held in auto | pending: stops at 37.0, also when held on |
-| The sensor out (safe) | pending: one beep, then quiet; CHK, the big digits blinking, the alarm LED lit |
+| UP held in auto | ok (2026-12-01, `LH20261201-9c32ac1`): stops at 37.0, also when held on |
+| The sensor out (safe) | ok (2026-12-01, `LH20261201-9c32ac1`): one beep, then quiet; CHK, the big digits blinking, the alarm LED lit |
 
 **2026-11-30, users' feedback; the front panel lit at power-on**
 (`build-babywarmer_v1/plan2040.uf2`): users find the warmer behaves well
