@@ -32,7 +32,12 @@ set(PLAN2040_DEVS
     sysname      # /dev/sysname: this board's name, from /fram/sysname
     eia          # /dev/eia0, /dev/eia0ctl: UART0, the link to another board
     p9           # /dev/9p: 9P between boards (serve, import); after eia
+    usb9p        # /dev/usb9p: the second serial port in the USB cable (needs PLAN2040_USBDEV)
 )
+
+# Our own USB description (drivers/usbdev): two serial ports in one cable,
+# the console and 9P with the PC. 0 or unset: the Pico SDK's console.
+set(PLAN2040_USBDEV 1)
 
 set(PLAN2040_PROGS
     cat echo label thresh hyst toggle adjust follow select date uptime

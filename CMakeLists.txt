@@ -200,4 +200,15 @@ target_link_libraries(plan2040 plan2040_kernel board_drivers pico_stdlib
 # UART stdio off: its default pins are GPIO0/1, and GPIO1 is the LED.
 pico_enable_stdio_usb(plan2040 1)
 pico_enable_stdio_uart(plan2040 0)
+# Our own USB (drivers/usbdev, 2026-12-02): two serial ports in one cable,
+# the console and 9P (/dev/usb9p), plus the reset interface, and our own
+# console instead of the SDK's (one lock around every TinyUSB call, see
+# usbdev.c). Off: the SDK's console exactly as before (the babywarmer).
+if(PLAN2040_USBDEV)
+    pico_enable_stdio_usb(plan2040 0)
+    target_sources(plan2040 PRIVATE drivers/usbdev/usbdev.c)
+    target_include_directories(plan2040 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/drivers/usbdev)
+    target_link_libraries(plan2040 tinyusb_device pico_usb_reset_interface_headers pico_unique_id)
+    target_compile_definitions(plan2040 PRIVATE PLAN2040_USBDEV=1)
+endif()
 pico_add_extra_outputs(plan2040)

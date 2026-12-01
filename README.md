@@ -577,6 +577,8 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/eia0` | read/write | UART0, the link to another board (TX GPIO28, RX 29, CTS 18, RTS 19, crossed; 1 Mbaud, RTS/CTS on). Write: sends the bytes. Read: what has arrived since the last read, never waits (`cat /dev/eia0 > /dev/cons &` shows it as it comes). Plan 9's name for a serial port. |
 | `/dev/eia0ctl` | read/write | Read: `b1000000 m1 cts on rx … tx … overrun … framing … break … dropped …`. Write `b<speed>` (both boards the same) or `m1`/`m0` (flow control on/off). |
 | `/dev/9p` | read | 9P between boards: whether this board serves (`serve`), what it imported (`/n/beta up`, or down for how long), the link's frame counters. |
+| `/dev/usb9p` | read/write | **Paused, not reliable with SDK 1.4 / TinyUSB 0.12: see TODO.md 7d (branch `usb9p` only).** The second serial port in the USB cable (cpu_rp2040, tried 2026-12-02), for 9P with the PC: on Linux `/dev/<board>-9p` (the udev rule, interface 02). A byte pipe as `/dev/eia0`: read gives what has arrived, never waits; write sends, or says in words that no program on the PC has the port open. No 9P on it yet (step 4). |
+| `/dev/usb9pctl` | read | `open yes rx … tx …`: whether a program on the PC has the 9P port open, and the byte counters. |
 | `/proc/...` | read/write | The job slots as files (Plan 9's `/proc`): `clone`, and per job `N/ctl`, `cmd`, `status`, `out`. See [/proc](#proc-the-jobs-as-files). |
 | `/fram/<name>` | read/write | Files on the FRAM, see [Files on the FRAM](#files-on-the-fram-fram). |
 | `/dev/fram` | read | The raw FRAM chip, all 8 KB, filesystem structures included. Read-only. Use `hexdump`. |

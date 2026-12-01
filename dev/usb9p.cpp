@@ -1,0 +1,64 @@
+/**
+ * dev/usb9p.cpp — /dev/usb9p: the second serial port in the USB cable,
+ * for 9P with the PC (2026-12-02, step 3 of plan2040_ideas IDEAS.md 8.1)
+ *
+ *   PC:    cat /dev/alpha-9p              (the udev rule's name for it)
+ *   alpha% echo hi > /dev/usb9p           the PC shows: hi
+ *   PC:    echo hello > /dev/alpha-9p
+ *   alpha% cat /dev/usb9p                 hello
+ *   alpha% cat /dev/usb9pctl              open yes waiting 0 rx 6 tx 3
+ *                                         (waiting: arrived, not read yet)
+ *
+ * A byte pipe, as /dev/eia0: a read gives what has arrived and never
+ * waits; a write sends. No 9P on it yet: that's step 4 (serve and import
+ * over it, the PC's p9pc). Nothing is lost when nobody reads here: the
+ * PC simply can't send more until the board reads (USB's own flow
+ * control, 256 bytes buffered).
+ *
+ * The port itself is drivers/usbdev (our own USB description); this
+ * config builds it in with PLAN2040_USBDEV (configs/cpu_rp2040.cmake).
+ * TinyUSB's work runs as the "usb" task, every pass of the scheduler.
+ */
+#include "kernel/fs.h"
+#include "kernel/task.h"
+#include "kernel/errstr.h"
+#include "drivers/usbdev/usbdev.h"
+#include <cstdio>
+
+static int usb9p_read(char *buf, int len)
+{
+    return usbdev_9p_read(buf, len);
+}
+
+static int usb9p_write(const char *buf, int len)
+{
+    int sent;
+    int r = usbdev_9p_write(buf, len, &sent);
+    if (r == -1) {
+        werrstr("no program on the PC has the 9P port open (/dev/<board>-9p); %d of %d sent", sent, len);
+        return -1;
+    }
+    if (r == -2) {
+        werrstr("the PC stopped reading the 9P port; %d of %d sent", sent, len);
+        return -1;
+    }
+    return len;
+}
+
+static int usb9pctl_read(char *buf, int len)
+{
+    uint32_t rx, tx;
+    usbdev_9p_counts(&rx, &tx);
+    return snprintf(buf, len, "open %s waiting %d rx %lu tx %lu\n", usbdev_9p_open() ? "yes" : "no",
+                    usbdev_9p_waiting(), (unsigned long)rx, (unsigned long)tx);
+}
+
+static const device_t dev_usb9p    = {"/dev/usb9p", 0, 0, usb9p_read, usb9p_write};
+static const device_t dev_usb9pctl = {"/dev/usb9pctl", 0, 0, usb9pctl_read, 0};
+
+void dev_usb9p_register(void)
+{
+    fs_register(&dev_usb9p);
+    fs_register(&dev_usb9pctl);
+    task_register("usb", usbdev_task, 1);   // TinyUSB's work, every pass
+}

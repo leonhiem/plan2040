@@ -1600,6 +1600,55 @@ KB flash, +0.3 KB RAM.
 - Two boards running `cpu` on each other at once wait out the 5 s: the
   scheduler's limit (threads with their own stacks, IDEAS section 4).
 
+### 7d. Two serial ports in one USB cable — tried 2026-12-02, paused (branch `usb9p`, not merged)
+
+Step 3 of the order (plan2040_ideas `IDEAS.md` 8.1): the console and a
+port for 9P with the PC in the one USB cable every board has; safe
+against back-powering, no extra hardware.
+
+**Decided (Leon, 2026-12-02):**
+- Only the cpu_rp2040 config (`PLAN2040_USBDEV`); the babywarmer keeps
+  the Pico SDK's console unchanged.
+- Our own USB description (`drivers/usbdev`), the same vendor/product
+  (2E8A:000A) and serial number; the reset interface kept (picotool).
+- `/dev/usb9p` a byte pipe as `/dev/eia0`; no 9P on it yet (step 4).
+- udev: interface 00 `/dev/alpha`, interface 02 `/dev/alpha-9p`.
+
+**Built:** `drivers/usbdev/` (`tusb_config.h`: 2 CDC; `usbdev.c`: the
+description, the reset interface and the 1200-baud BOOTSEL reset,
+adapted from the SDK's, BSD-3; port 2 read/write), `dev/usb9p.cpp`
+(`/dev/usb9p`, `/dev/usb9pctl`, the "usb" task running `tud_task()`),
+`kernel/main.cpp` (TinyUSB up before the console, serviced in the boot
+wait). Cost: +0.1 KB flash (ours replaces the SDK's description), +0.7
+KB RAM (the second port's buffers).
+
+**Result on alpha (2026-12-02): does not work reliably with SDK 1.4.0 /
+TinyUSB 0.12.0 (2021). Paused (Leon).**
+- Both ports show up (`/dev/alpha`, `/dev/alpha-9p`, `-if00`, `-if02`),
+  the console works, board -> PC works, "nobody listening" is said in
+  words, `bootsel` works.
+- PC -> board: build 1 lost one of two writes; build 2 froze USB at the
+  second write from the PC (console too) while the board ran on (the
+  LAMP button still toggled the lamp) and `dmesg` showed nothing; with
+  `stty raw` it lost every other write.
+- Build 3 added a lock (the USB interrupt held off around every TinyUSB
+  call, our own console instead of the SDK's), because TinyUSB 0.12's
+  RP2040 driver has an empty "todo" lock between its interrupt and the
+  code starting transfers (`_hw_endpoint_lock_update()`), which the SDK
+  covers by running `tud_task()` in an interrupt. Worse: the first write
+  from the PC disconnected or froze alpha (beta removed, so not
+  back-powering).
+- Not our protocol: plain bytes, no 9P yet.
+- Next try, later: a newer Pico SDK (2.x, TinyUSB's RP2040 driver
+  reworked) in a separate SDK folder for this clone only (the
+  babywarmer stays on 1.4). First check: TinyUSB's own `cdc_dual_ports`
+  example on a board, without plan2040.
+
+**Open (step 4):** serve and import over `/dev/usb9p`; a board then has
+two links at once (UART to beta, USB to the PC): the 9P server needs a
+table of open files per link; `link_poll()` must run `tud_task()` while
+it waits.
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin

@@ -20,20 +20,43 @@
 #include "kernel/task.h"
 #include "kernel/jobs.h"
 #include "board.h"
+#if PLAN2040_USBDEV
+#include "drivers/usbdev/usbdev.h"   // our own USB description (CMakeLists.txt)
+#endif
 
 void conf_register(void); // conf.cpp, generated from the config
 void task_shell(void);    // kernel/shell.cpp
 
 int main()
 {
+#if PLAN2040_USBDEV
+    // Two serial ports, console + 9P (drivers/usbdev, our own console
+    // instead of the SDK's): nothing does TinyUSB's work in the
+    // background, so the waits below do it (the board would never show up
+    // on the PC otherwise).
+    usbdev_init();
+#endif
     stdio_init_all();
     board_init();
 
     // Give a USB terminal a moment to attach so the banner isn't lost.
     absolute_time_t wait = make_timeout_time_ms(3000);
+#if PLAN2040_USBDEV
+    while (!usbdev_console_connected() && !time_reached(wait)) {
+        usbdev_task();
+        sleep_ms(1);
+    }
+#else
     while (!stdio_usb_connected() && !time_reached(wait))
         sleep_ms(50);
-    sleep_ms(200);
+#endif
+    absolute_time_t settle = make_timeout_time_ms(200);
+    while (!time_reached(settle)) {
+#if PLAN2040_USBDEV
+        usbdev_task();
+#endif
+        sleep_ms(1);
+    }
 
     printf(watchdog_caused_reboot() ? "Rebooted by watchdog\n" : "Clean boot\n");
 
