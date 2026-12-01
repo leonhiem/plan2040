@@ -2,7 +2,8 @@
  * icons.c - Status row icons, rendered from pre-baked bitmaps.
  *
  * Redesigned per feedback: mode icons must be unambiguous at a glance
- * (gear vs. hand, not two similar blobs), the sensor icon should stay
+ * (first gear vs. hand; since 2026-12-01 the words "AUTO" in white /
+ * "MAN" in orange, which users preferred over symbols), the sensor icon should stay
  * quiet normally and light up (blinking, in code - see display.c) on a
  * problem, the warning icon is a standard hazard triangle, and the alarm
  * icon needed to actually read as a bell (previous version was a
@@ -28,12 +29,12 @@ static void blit_icon(int16_t x, int16_t y, icon_state_t s,
 
 void icon_mode_auto(int16_t x, int16_t y, icon_state_t s, uint16_t bg) {
     (void)bg;
-    blit_icon(x, y, s, icon_gear_on, icon_gear_off);
+    blit_icon(x, y, s, icon_auto_on, icon_auto_off);
 }
 
 void icon_mode_manual(int16_t x, int16_t y, icon_state_t s, uint16_t bg) {
     (void)bg;
-    blit_icon(x, y, s, icon_hand_on, icon_hand_off);
+    blit_icon(x, y, s, icon_man_on, icon_man_off);
 }
 
 void icon_sensor(int16_t x, int16_t y, icon_state_t s, uint16_t bg) {

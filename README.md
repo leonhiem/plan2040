@@ -1522,7 +1522,8 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
 
 **2026-12-01, the TFT: no face, APGAR pause and reset**
-(`build-babywarmer_v1/plan2040.uf2`; `tft/` = st7735 `5c562d7`, from
+(`build-babywarmer_v1/plan2040.uf2`; `tft/` = st7735 `5c562d7`, then
+`f51c4c8`: AUTO/MAN as words, the thermometer hidden with the face; from
 the st7735 chat's answer to `apps/babywarmer/TFT-CHANGES-WANTED.md`):
 no face in manual, safe and none (the sensor is often elsewhere, or the
 reading isn't trusted); the APGAR clock: START starts, pauses (the time
@@ -1536,6 +1537,8 @@ no press on release); the face column shows `none` in manual and safe.
 | Manual mode, safe mode | pending: no face on the TFT; auto with a trusted reading: the face again |
 | START, START, START | pending: running, paused (the time blinks, no yellow flashing), running again from the frozen time |
 | START held 2 s | pending: 00:00, stopped; releasing it does nothing; the next press starts it |
+| The mode icon (st7735 `f51c4c8`) | pending: the word AUTO (white) or MAN (orange) instead of the gear/hand |
+| No face (st7735 `f51c4c8`) | pending: the thermometer next to the face hidden too; the divider stays |
 
 **2026-12-01, more users' feedback** (`build-babywarmer_v1/plan2040.uf2`):
 the setpoint at most 37.0 °C (the hold of UP up to 39.0 and

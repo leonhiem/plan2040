@@ -27,7 +27,8 @@
 #define ICON_OFFSET_X         2       /* small inset from left edge */
 #define ICON_OFFSET_Y         6       /* offset within slot */
 
-/* Order per direction: FAIL, ALARM, SENSOR, GEAR (top to bottom) */
+/* Order per direction: FAIL, ALARM, SENSOR, MODE (top to bottom; MODE
+ * shows the word "AUTO" in white or "MAN" in orange) */
 #define ICON_SLOT_WARNING     0
 #define ICON_SLOT_ALARM       1
 #define ICON_SLOT_SENSOR      2
@@ -61,6 +62,7 @@
  * - see the comment there. */
 #define THERM_CUE_X            105
 #define THERM_CUE_Y            90     /* (100 - 20/2): THERM_ICON_SIZE is 20 */
+#define THERM_CUE_SIZE         20     /* = THERM_ICON_SIZE (cue_icon_bitmaps.h) */
 #define CLOCK_CUE_X             106
 #define CLOCK_CUE_Y             TIMER_Y
 
@@ -175,8 +177,17 @@ static void render_baby(const warmer_display_state_t *s) {
     baby_draw(FACE_CENTER_X, FACE_CENTER_Y, s->baby, BG_COLOR);
     /* baby_draw() is a full 80x80 blit that overlaps both THERM_CUE and
      * DIVIDER2_Y (see the layout comments above), so redraw them every
-     * time the face does or they get overwritten with black. */
-    cue_icon_thermometer_draw(THERM_CUE_X, THERM_CUE_Y, BG_COLOR);
+     * time the face does or they get overwritten with black.
+     *
+     * Except the thermometer with no face: it labels the face as "about
+     * temperature", and next to an empty box it's a lonely label for
+     * nothing. It sticks out past the 80x80 box (x 105..124 vs. ..118),
+     * so baby_draw()'s fill doesn't erase all of it - clear it here. */
+    if (s->baby == BABY_NONE) {
+        st7735_fill_rect(THERM_CUE_X, THERM_CUE_Y, THERM_CUE_SIZE, THERM_CUE_SIZE, BG_COLOR);
+    } else {
+        cue_icon_thermometer_draw(THERM_CUE_X, THERM_CUE_Y, BG_COLOR);
+    }
     gfx_hline(DIVIDER_X, DIVIDER2_Y, ST7735_WIDTH - DIVIDER_X, COLOR_DIM_GREY);
 }
 
