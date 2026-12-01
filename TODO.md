@@ -1600,7 +1600,7 @@ KB flash, +0.3 KB RAM.
 - Two boards running `cpu` on each other at once wait out the 5 s: the
   scheduler's limit (threads with their own stacks, IDEAS section 4).
 
-### 7d. Two serial ports in one USB cable — tried 2026-12-02, paused (branch `usb9p`, not merged)
+### 7d. Two serial ports in one USB cable — built 2026-12-02 (branch `usb9p`)
 
 Step 3 of the order (plan2040_ideas `IDEAS.md` 8.1): the console and a
 port for 9P with the PC in the one USB cable every board has; safe
@@ -1613,36 +1613,52 @@ against back-powering, no extra hardware.
   (2E8A:000A) and serial number; the reset interface kept (picotool).
 - `/dev/usb9p` a byte pipe as `/dev/eia0`; no 9P on it yet (step 4).
 - udev: interface 00 `/dev/alpha`, interface 02 `/dev/alpha-9p`.
+- Stay on Pico SDK 1.4 (it works, see below); SDK 2.3.1 is fetched in
+  `~/pico/pico-sdk-2.3.1` for later, the babywarmer's SDK untouched.
 
 **Built:** `drivers/usbdev/` (`tusb_config.h`: 2 CDC; `usbdev.c`: the
 description, the reset interface and the 1200-baud BOOTSEL reset,
 adapted from the SDK's, BSD-3; port 2 read/write), `dev/usb9p.cpp`
-(`/dev/usb9p`, `/dev/usb9pctl`, the "usb" task running `tud_task()`),
-`kernel/main.cpp` (TinyUSB up before the console, serviced in the boot
-wait). Cost: +0.1 KB flash (ours replaces the SDK's description), +0.7
-KB RAM (the second port's buffers).
+(`/dev/usb9p`, `/dev/usb9pctl`: open, waiting, rx, tx; the "usb" task
+running `tud_task()`), `kernel/main.cpp` (TinyUSB up before the SDK's
+console, serviced in the boot wait). Cost: +0.1 KB flash (ours replaces
+the SDK's description), +0.7 KB RAM (the second port's buffers).
 
-**Result on alpha (2026-12-02): does not work reliably with SDK 1.4.0 /
-TinyUSB 0.12.0 (2021). Paused (Leon).**
-- Both ports show up (`/dev/alpha`, `/dev/alpha-9p`, `-if00`, `-if02`),
-  the console works, board -> PC works, "nobody listening" is said in
-  words, `bootsel` works.
-- PC -> board: build 1 lost one of two writes; build 2 froze USB at the
-  second write from the PC (console too) while the board ran on (the
-  LAMP button still toggled the lamp) and `dmesg` showed nothing; with
-  `stty raw` it lost every other write.
-- Build 3 added a lock (the USB interrupt held off around every TinyUSB
-  call, our own console instead of the SDK's), because TinyUSB 0.12's
-  RP2040 driver has an empty "todo" lock between its interrupt and the
-  code starting transfers (`_hw_endpoint_lock_update()`), which the SDK
-  covers by running `tud_task()` in an interrupt. Worse: the first write
-  from the PC disconnected or froze alpha (beta removed, so not
-  back-powering).
-- Not our protocol: plain bytes, no 9P yet.
-- Next try, later: a newer Pico SDK (2.x, TinyUSB's RP2040 driver
-  reworked) in a separate SDK folder for this clone only (the
-  babywarmer stays on 1.4). First check: TinyUSB's own `cdc_dual_ports`
-  example on a board, without plan2040.
+**The detour (2026-12-02), and its lesson: no USB hub under test.**
+- With alpha behind a USB hub, writes from the PC got lost and USB went
+  silent (console too) while the board ran on (the LAMP button still
+  toggled). It looked like TinyUSB 0.12; a lock around every TinyUSB call
+  and our own console (build 3) were tried and made it worse, and the
+  work was paused.
+- TinyUSB's own two-port example on SDK 2.3.1 showed the real cause in
+  `dmesg`: `usb 1-1.2-port2: disabled by hub (EMI?), re-enabling...`:
+  the hub kept switching the port off. Without the hub the example
+  worked, and so did plan2040 on SDK 1.4 (build 4, without the lock).
+- TinyUSB 0.12's RP2040 driver does have an empty "todo" lock between
+  its interrupt and the code starting transfers, but so does 0.18:
+  TinyUSB's own examples run `tud_task()` from the main loop as plan2040
+  does. Not the cause.
+- Lesson: plug a board under test straight into the PC, or check
+  `dmesg` for `disabled by hub` first.
+- What the message means: the hub (here a Targus ACH124) switched the
+  port off by itself after seeing the line misbehave (babble or
+  signalling errors); Linux switched it on again. Not current: that would
+  say `over-current`, and beta was unplugged. Likely: the hub's
+  transaction translator (alpha talks full speed, the hub high speed to
+  the PC) with two busy ports, stricter about signal quality than the
+  PC's own port. cpu_rp2040 has the 27 ohm series resistors in D+/D-
+  (Leon). RP2040 erratum E15 (the USB device controller can hang after
+  certain bus errors) has a workaround in newer TinyUSB, but the example
+  on SDK 2.3.1 failed behind the hub too, so that wasn't it.
+- If a hub is needed: one with its own power supply and a good
+  reputation, tested first with the two-port load (`seq 1 100`). USB
+  stays a short, direct link between one board and one PC; between
+  boards UART, later Ethernet (as decided).
+
+**Board-tested (build 4, alpha straight into the PC):** both ports
+(`/dev/alpha`, `/dev/alpha-9p`; `-if00`, `-if02`), the console, PC ->
+board (`one two three`, `seq 1 100`: all arrive, in order), board -> PC
+(`hi`), "nobody listening" in words, `bootsel`. Plain bytes, no 9P yet.
 
 **Open (step 4):** serve and import over `/dev/usb9p`; a board then has
 two links at once (UART to beta, USB to the PC): the 9P server needs a

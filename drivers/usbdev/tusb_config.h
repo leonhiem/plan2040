@@ -2,8 +2,9 @@
  * drivers/usbdev/tusb_config.h — TinyUSB's settings for plan2040's own
  * USB description (drivers/usbdev/usbdev.c): two serial ports.
  *
- * This config builds without the Pico SDK's USB console (pico_stdio_usb,
- * one port) and links TinyUSB itself: see CMakeLists.txt, PLAN2040_USBDEV.
+ * Found before the Pico SDK's own tusb_config.h (pico_stdio_usb, one
+ * port), which steps back when a firmware links tinyusb_device itself
+ * (LIB_TINYUSB_DEVICE): see CMakeLists.txt, PLAN2040_USBDEV.
  */
 #pragma once
 

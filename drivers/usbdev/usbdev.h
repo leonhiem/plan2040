@@ -22,9 +22,8 @@
 extern "C" {
 #endif
 
-void usbdev_init(void);   // TinyUSB up, and the console as stdio's driver
+void usbdev_init(void);   // TinyUSB up: before stdio_init_all()
 void usbdev_task(void);   // TinyUSB's work: call often (a task, and in waits)
-bool usbdev_console_connected(void);          // a terminal has the console open
 
 // Port 2 (/dev/usb9p).
 bool usbdev_9p_open(void);                    // a program on the PC has it open (DTR)

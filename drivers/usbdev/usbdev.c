@@ -3,23 +3,17 @@
  * ports (the console and 9P) and the reset interface. See usbdev.h.
  *
  * Why our own: the Pico SDK's USB console (pico_stdio_usb) is one serial
- * port with a fixed description. This config builds without it
- * (CMakeLists.txt, PLAN2040_USBDEV) and links TinyUSB itself: the TinyUSB
- * settings (our tusb_config.h), the description, the reset interface and
- * the console (a stdio driver, so printf and the shell work as before)
- * are all here.
+ * port with a fixed description. When a firmware links tinyusb_device
+ * itself, the SDK steps back (LIB_TINYUSB_DEVICE): it no longer supplies
+ * the TinyUSB settings (our tusb_config.h), the description (here), the
+ * reset interface (here) or the background tud_task() (usbdev_task(),
+ * called by plan2040). printf and the shell still go through the SDK's
+ * console code, on port 1 (TinyUSB's CDC instance 0), unchanged.
  *
- * One lock for every TinyUSB call (found 2026-12-02 on alpha: USB went
- * silent, console included, at the second write from the PC, while the
- * board ran on). TinyUSB 0.12's RP2040 driver has no lock between its
- * interrupt handler and the code that starts transfers
- * (_hw_endpoint_lock_update() is an empty "todo"). The SDK gets away with
- * that by running tud_task() inside an interrupt of the same priority as
- * USB's, which USB's can't cut into. plan2040 runs it from the scheduler,
- * so here every call into TinyUSB runs with the USB interrupt held off for
- * those microseconds (it fires right after; nothing is lost). That only
- * holds if no other code calls TinyUSB: hence the console here too, not
- * the SDK's (which calls it unlocked, tud_task() included).
+ * 2026-12-02: a lock around every TinyUSB call (and our own console) was
+ * tried and taken out again: the freezes and lost writes on alpha came
+ * from a USB hub that kept switching the port off ("disabled by hub
+ * (EMI?)" in dmesg), not from TinyUSB.
  *
  * The description and the reset interface are adapted from the SDK's
  * stdio_usb_descriptors.c and reset_interface.c (Copyright (c) 2020-2021
@@ -29,13 +23,12 @@
  */
 #include "tusb.h"
 #include "drivers/usbdev/usbdev.h"
-#include "pico/usb_reset_interface.h"
-#include "pico/stdio/driver.h"
+#include "pico/stdio_usb.h"
+#include "pico/stdio_usb/reset_interface.h"
 #include "pico/unique_id.h"
 #include "pico/bootrom.h"
 #include "pico/time.h"
 #include "hardware/watchdog.h"
-#include "hardware/irq.h"
 #include "device/usbd_pvt.h"
 
 #define USBD_VID (0x2E8A)   // Raspberry Pi
@@ -68,25 +61,6 @@
 
 #define CDC_CONS      0     // TinyUSB's CDC instances: port 1, the console
 #define CDC_9P        1     //   and port 2, 9P
-
-// As the SDK's console (pico/stdio_usb.h defaults).
-#define MAGIC_BAUD        1200     // a terminal setting this: reboot into BOOTSEL
-#define FLASH_DELAY_MS    100      // picotool's reboot to the program
-#define STDOUT_TIMEOUT_US 500000   // printf gives up when the PC reads nothing
-
-// The lock: the USB interrupt held off (see the top). Nests: it puts back
-// what it found.
-static bool lock(void)
-{
-    bool was = irq_is_enabled(USBCTRL_IRQ);
-    irq_set_enabled(USBCTRL_IRQ, false);
-    return was;
-}
-
-static void unlock(bool was)
-{
-    if (was) irq_set_enabled(USBCTRL_IRQ, true);
-}
 
 static const tusb_desc_device_t desc_device = {
     .bLength = sizeof(tusb_desc_device_t),
@@ -181,10 +155,10 @@ static bool resetd_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_r
     if (req->wIndex != reset_itf) return false;
     if (req->bRequest == RESET_REQUEST_BOOTSEL) {
         uint32_t gpio_mask = (req->wValue & 0x100) ? 1u << (req->wValue >> 9u) : 0u;
-        reset_usb_boot(gpio_mask, req->wValue & 0x7f);
+        reset_usb_boot(gpio_mask, (req->wValue & 0x7f) | PICO_STDIO_USB_RESET_BOOTSEL_INTERFACE_DISABLE_MASK);
     }
     if (req->bRequest == RESET_REQUEST_FLASH) {
-        watchdog_reboot(0, 0, FLASH_DELAY_MS);
+        watchdog_reboot(0, 0, PICO_STDIO_USB_RESET_RESET_TO_FLASH_DELAY_MS);
         return true;
     }
     return false;
@@ -217,51 +191,9 @@ usbd_class_driver_t const *usbd_app_driver_get_cb(uint8_t *count)
 // The console's old way into BOOTSEL: a terminal setting 1200 baud.
 void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding)
 {
-    if (itf == CDC_CONS && coding->bit_rate == MAGIC_BAUD)
-        reset_usb_boot(0, 0);
+    if (itf == CDC_CONS && coding->bit_rate == PICO_STDIO_USB_RESET_MAGIC_BAUD_RATE)
+        reset_usb_boot(0, PICO_STDIO_USB_RESET_BOOTSEL_INTERFACE_DISABLE_MASK);
 }
-
-/* ── the console: printf and the shell (port 1) ─────────────────────── */
-
-// As the SDK's stdio_usb_out_chars(), with the lock: nothing is sent
-// while no terminal has the port open; a terminal that stops reading
-// holds printf up at most STDOUT_TIMEOUT_US.
-static void cons_out(const char *buf, int len)
-{
-    uint64_t last = time_us_64();
-    int i = 0;
-    while (i < len) {
-        bool s = lock();
-        if (!tud_cdc_n_connected(CDC_CONS)) { unlock(s); return; }
-        uint32_t room = tud_cdc_n_write_available(CDC_CONS);
-        uint32_t want = (uint32_t)(len - i);
-        uint32_t n = room ? tud_cdc_n_write(CDC_CONS, buf + i, want < room ? want : room) : 0;
-        tud_task();
-        tud_cdc_n_write_flush(CDC_CONS);
-        unlock(s);
-        i += (int)n;
-        if (n) last = time_us_64();
-        else if (time_us_64() > last + STDOUT_TIMEOUT_US) return;
-    }
-}
-
-static int cons_in(char *buf, int len)
-{
-    bool s = lock();
-    int n = 0;
-    if (tud_cdc_n_connected(CDC_CONS) && tud_cdc_n_available(CDC_CONS))
-        n = (int)tud_cdc_n_read(CDC_CONS, buf, (uint32_t)len);
-    unlock(s);
-    return n ? n : PICO_ERROR_NO_DATA;
-}
-
-static stdio_driver_t cons = {
-    .out_chars = cons_out,
-    .in_chars = cons_in,
-#if PICO_STDIO_ENABLE_CRLF_SUPPORT
-    .crlf_enabled = true,             // '\n' -> "\r\n", as the SDK's console
-#endif
-};
 
 /* ── plan2040's side ───────────────────────────────────────────────── */
 
@@ -270,71 +202,52 @@ static uint32_t n_rx, n_tx;
 void usbdev_init(void)
 {
     tusb_init();
-    stdio_set_driver_enabled(&cons, true);
 }
 
 void usbdev_task(void)
 {
-    bool s = lock();
     tud_task();
-    unlock(s);
-}
-
-bool usbdev_console_connected(void)
-{
-    bool s = lock();
-    bool c = tud_cdc_n_connected(CDC_CONS);
-    unlock(s);
-    return c;
 }
 
 bool usbdev_9p_open(void)
 {
-    bool s = lock();
-    bool c = tud_cdc_n_connected(CDC_9P);
-    unlock(s);
-    return c;
+    return tud_cdc_n_connected(CDC_9P);
 }
 
 int usbdev_9p_read(char *buf, int len)
 {
-    bool s = lock();
     tud_task();
-    int n = tud_cdc_n_available(CDC_9P) ? (int)tud_cdc_n_read(CDC_9P, buf, (uint32_t)len) : 0;
-    unlock(s);
+    if (!tud_cdc_n_available(CDC_9P)) return 0;
+    int n = (int)tud_cdc_n_read(CDC_9P, buf, (uint32_t)len);
     n_rx += n;
     return n;
 }
 
 int usbdev_9p_waiting(void)
 {
-    bool s = lock();
     tud_task();
-    int n = (int)tud_cdc_n_available(CDC_9P);
-    unlock(s);
-    return n;
+    return (int)tud_cdc_n_available(CDC_9P);
 }
 
 int usbdev_9p_write(const char *buf, int len, int *sent)
 {
     *sent = 0;
-    if (!usbdev_9p_open()) return -1;
+    if (!tud_cdc_n_connected(CDC_9P)) return -1;
     // Full speed moves 64 bytes per packet, many per millisecond; allow
     // the bytes their time plus 100 ms for a PC that is busy for a moment.
     absolute_time_t give_up = make_timeout_time_ms(100 + len / 50);
     while (*sent < len) {
-        bool s = lock();
         uint32_t room = tud_cdc_n_write_available(CDC_9P);
-        uint32_t want = (uint32_t)(len - *sent);
-        uint32_t n = room ? tud_cdc_n_write(CDC_9P, buf + *sent, want < room ? want : room) : 0;
+        if (room > 0) {
+            uint32_t want = (uint32_t)(len - *sent);
+            uint32_t n = tud_cdc_n_write(CDC_9P, buf + *sent, want < room ? want : room);
+            *sent += (int)n;
+            n_tx += n;
+        }
         tud_cdc_n_write_flush(CDC_9P);
         tud_task();
-        bool open = tud_cdc_n_connected(CDC_9P);
-        unlock(s);
-        *sent += (int)n;
-        n_tx += n;
         if (*sent < len) {
-            if (!open) return -1;
+            if (!tud_cdc_n_connected(CDC_9P)) return -1;
             if (time_reached(give_up)) return -2;
         }
     }
