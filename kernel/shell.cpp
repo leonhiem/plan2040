@@ -179,6 +179,11 @@ static char run_name[JOB_TOK_MAX]; // what run_buf was last loaded from -- neede
                                    // run_buf; tokenize() works on its own copy now.)
 
 static bool watching = false;
+
+// `cpu alpha` typed alone (2026-12-02): every line typed after it runs on
+// alpha, through the cpu program, until `exit` or Ctrl-D. The prompt is
+// "alpha% ", as Plan 9's cpu shows the other machine's name. Empty: off.
+static char remote[16];
 static pipeline_t watch_pipeline;
 static uint32_t watch_interval_ms;
 static absolute_time_t watch_next;
@@ -203,6 +208,7 @@ static void print_help(void)
            "  loop <name>          replay a script forever, Ctrl-C to stop\n"
            "  scripts              list built-in scripts (files: ls /fram)\n"
            "  watch <ms> <stage..> repeat a pipeline every <ms>, Ctrl-C to stop\n"
+           "%s"
            "everything else is a program or a file, pipes ok: ls, ls -l /fram\n"
            "\n"
            "often needed:\n"
@@ -213,7 +219,9 @@ static void print_help(void)
            "  df, ls -l /fram, cp, mv, rm          space, files, copy, rename, remove\n"
            "  cat /dev/hours                       power-on hours (set: /dev/hours/ctl)\n"
            "  cat > /fram/crontab                  timed jobs (on/off: /dev/cron)\n"
-           "  hexdump [-s off] [-n len] <path>     raw bytes, e.g. /dev/fram, /dev/mem\n");
+           "  hexdump [-s off] [-n len] <path>     raw bytes, e.g. /dev/fram, /dev/mem\n",
+           // only where the cpu program is built in (not the babywarmer)
+           prog_find("cpu") ? "  cpu <board>          type lines that run on <board>; exit or Ctrl-D: back\n" : "");
 }
 
 // The prompt names the board: "alpha% ", from /dev/sysname (Plan 9's
@@ -225,24 +233,79 @@ static void print_help(void)
 // the shell free of a link to the device: a missing file is the answer.
 // A script's lines are echoed with the same "alpha% " (run_step), so a
 // boot log says which board too.
-static void print_name_prompt(void)
+// This board's name from /dev/sysname, "" without one.
+static void board_name(char *name, int len)
 {
-    char name[24];
     int n = -1;
     int fd = fs_open("/dev/sysname");
     if (fd >= 0) {
-        n = fs_read(fd, name, sizeof(name) - 1);
+        n = fs_read(fd, name, len - 1);
         fs_close(fd);
     }
     while (n > 0 && (name[n - 1] == '\n' || name[n - 1] == ' ')) n--;
-    if (n > 0) { name[n] = '\0'; printf("%s%% ", name); }
-    else printf("%% ");
+    name[n > 0 ? n : 0] = '\0';
+}
+
+static void print_name_prompt(void)
+{
+    char name[24];
+    board_name(name, sizeof(name));
+    printf("%s%% ", name);
 }
 
 static void print_prompt(void)
 {
     if (capturing) printf("> ");
+    else if (remote[0]) printf("%s%% ", remote);
     else print_name_prompt();
+}
+
+// `cpu alpha` alone: lines typed from now on run on alpha. Refused in
+// words where it can't work: in a script (no one typing), on this board
+// itself (cpu would wait for itself), or a board that isn't imported.
+static void cpu_enter(const char *board)
+{
+    if (running) { printf("cpu %s: needs someone typing (in a script: cpu %s <command line>)\n", board, board); return; }
+    char me[24], mnt[24];
+    board_name(me, sizeof(me));
+    if (strlen(board) >= sizeof(remote)) { printf("cpu: '%s': not a board name\n", board); return; }
+    if (!strcmp(board, me)) { printf("cpu: %s is this board: type the commands here\n", board); return; }
+    snprintf(mnt, sizeof(mnt), "/n/%s", board);
+    bool found = false;
+    for (int i = 0; i < fs_mount_count(); i++)
+        if (!strcmp(fs_mount_name(i), mnt)) found = true;
+    if (!found) { printf("cpu: %s: not imported (import /dev/eia0 %s)\n", mnt, mnt); return; }
+    strcpy(remote, board);
+    printf("(lines run on %s; exit or Ctrl-D: back %s%s)\n", board, me[0] ? "to " : "here", me);
+}
+
+// A line typed while `cpu alpha` is on: the whole line, as typed, is the
+// cpu program's command line (not split here: `a | b` runs on alpha, and
+// its quotes reach alpha's shell). `jobs` and `kill <n>` mean alpha's.
+static void cpu_line(const char *line)
+{
+    while (*line == ' ' || *line == '\t') line++;
+    if (!*line || *line == '#') return;
+    if (!strcmp(line, "exit")) { remote[0] = '\0'; return; }
+    if (!strcmp(line, "help")) {
+        printf("on %s: programs and pipelines run there, as typed; jobs, kill <n>: its jobs;\n"
+               "builtins (sleep, run, watch, cat >) don't; exit or Ctrl-D: back here\n", remote);
+        return;
+    }
+    static pipeline_t p;   // static: as dispatch()'s
+    const char *w[3] = { "cpu", remote, line };
+    p.text_len = 0;
+    p.nstages = 1;
+    p.stages[0].argc = 0;
+    p.has_redirect_in = p.has_redirect_out = p.redirect_append = false;
+    for (int i = 0; i < 3; i++) {
+        int len = strlen(w[i]);
+        if (p.text_len + len + 1 > PIPE_TEXT_MAX) { printf("line too long\n"); return; }
+        memcpy(p.text + p.text_len, w[i], len + 1);
+        p.stages[0].argv[p.stages[0].argc++] = p.text_len;
+        p.text_len += len + 1;
+    }
+    pipeline_run_once(&p, true);
 }
 
 // Splits a line into tokens (cpu_rp2040, rewritten 2026-11-16 for quotes):
@@ -441,6 +504,10 @@ static void dispatch(char *line)
     }
     if (word0 && strcmp(tok[0], "jobs") == 0) {
         job_list();
+        return;
+    }
+    if (word0 && ntok == 2 && !op[1] && strcmp(tok[0], "cpu") == 0 && prog_find("cpu")) {
+        cpu_enter(tok[1]);
         return;
     }
     if (word0 && strcmp(tok[0], "kill") == 0) {
@@ -656,6 +723,7 @@ void task_shell(void)
             printf("\n");
             line[line_len] = '\0';
             if (capturing) capture_line(line);
+            else if (remote[0]) cpu_line(line);
             else dispatch(line);
             line_len = 0;
             // sleep/run/watch set their own flag; each prints its own prompt once done instead
@@ -673,6 +741,10 @@ void task_shell(void)
             }
             printf("\n");
             finish_capture();
+            print_prompt();
+        } else if (c == 4 && remote[0] && line_len == 0) { // Ctrl-D: leave `cpu alpha`
+            remote[0] = '\0';
+            printf("\n");
             print_prompt();
         } else if (c == 8 || c == 127) { // backspace / DEL
             if (line_len > 0) {

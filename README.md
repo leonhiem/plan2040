@@ -717,8 +717,24 @@ cpu: alpha: cat: /dev/nope: no such device or file
   running `cpu` on the other at the same moment both wait out the 5 s:
   the cooperative scheduler's limit (plan2040_ideas `IDEAS.md`,
   section 4).
-- Not yet: `cpu alpha` without a command line, an `alpha%` prompt
-  (part 2).
+- **`cpu alpha` alone** (since 2026-12-02, part 2): every line typed
+  after it runs on alpha, the prompt says `alpha% `, as Plan 9's `cpu`
+  shows the other machine's name. The whole line goes there as typed
+  (`cat /dev/rtc | grep 2026` runs entirely on alpha, quotes and all);
+  `jobs` and `kill <n>` mean alpha's; `help` says what works; `exit` or
+  Ctrl-D (on an empty line) comes back. Refused in words in a script
+  (no one typing), for this board itself, for a board not imported.
+
+```
+beta% cpu alpha
+(lines run on alpha; exit or Ctrl-D: back to beta)
+alpha% cat /dev/rtc | grep 2026
+2026-12-02 10:00:00
+alpha% jobs
+[1] toggle /dev/buttons/lamp /dev/lamp &
+alpha% exit
+beta%
+```
 
 ### Shell rules in one place
 
@@ -2315,6 +2331,22 @@ alpha and beta, each imports the other):
 | `cpu alpha hexdump -n 64 /dev/fram` | ok: alpha's filesystem header (`pfs1 ...`) |
 | `cpu beta date` on beta | ok: refused, `beta is this board: type it without cpu (cpu would wait for itself)` |
 | `cpu gamma date` | ok: `/n/gamma: not imported (import /dev/eia0 /n/gamma)` |
+
+**2026-12-02, `cpu alpha` alone: lines typed run on alpha** (branch
+`cpu2`; alpha and beta, each imports the other):
+
+| Test | Result |
+|---|---|
+| on beta: `cpu alpha`, then Ctrl-D | ok: `(lines run on alpha; exit or Ctrl-D: back to beta)`, prompt `alpha% `, Ctrl-D back to `beta% ` |
+| `cat /dev/sysname`, `date`, `cat /dev/rtc \| grep 2026` | ok: `alpha`, alpha's date; the whole pipeline on alpha |
+| `echo "a  b"` | ok: `a  b`, both spaces: the line reached alpha as typed, quotes included |
+| `cat /dev/nope` | ok: `cpu: alpha: cat: /dev/nope: no such device or file` |
+| `toggle /dev/buttons/lamp /dev/lamp &`, `jobs`, `kill 2`, `jobs` | ok: `alpha: job 2`; alpha's jobs listed; after `kill 2` only job 1. On alpha meanwhile, its own `jobs` showed job 2 while it ran, and not after: the same slots from both sides |
+| `help`, `exit` | ok: the hint; back to `beta% ` |
+| `cpu beta` on beta, `cpu gamma` | ok: `beta is this board: type the commands here`, `/n/gamma: not imported (import /dev/eia0 /n/gamma)` |
+| on alpha at the same time: `cpu beta`, Ctrl-D | ok: `beta% `, back to `alpha% ` |
+
+Leon: "it feels like running telnet to another host".
 
 ## `bringup` — board test
 

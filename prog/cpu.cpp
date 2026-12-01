@@ -9,6 +9,10 @@
  *   alpha: job 3                                    keeps running on alpha
  *   beta% cpu alpha jobs
  *   beta% cpu alpha kill 3
+ *   beta% cpu alpha                                 typed alone (kernel/shell.cpp):
+ *   (lines run on alpha; exit or Ctrl-D: back to beta)
+ *   alpha% cat /dev/rtc | grep 2026                 each line, as typed, runs there
+ *   alpha% exit
  *
  * Plan 9's cpu (Bell Labs) gives a shell on another machine. Here it is a
  * small program over files: the other board's job slots, served over 9P
@@ -216,7 +220,8 @@ static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, 
 {
     (void)in; (void)inlen;
     if (argc < 2)
-        return snprintf(out, outlen, "usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>\n");
+        return snprintf(out, outlen, "usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>;\n"
+                                     "       cpu <board> alone, at the prompt: type lines that run there\n");
 
     if (strlen(argv[0]) >= sizeof(board)) { werrstr("'%s': not a board name", argv[0]); return -1; }
     strcpy(board, argv[0]);
@@ -236,11 +241,20 @@ static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, 
     }
 
     if (argc == 2 && !strcmp(argv[1], "jobs")) return jobs(out, outlen);
+    // "kill 3" as two words (cpu alpha kill 3), or as one (typed after
+    // `cpu alpha`, where the whole line is one argument).
+    const char *killarg = 0;
     if (!strcmp(argv[1], "kill")) {
         if (argc != 3) { werrstr("usage: cpu <board> kill <n>"); return -1; }
-        const char *a = argv[2][0] == '%' ? argv[2] + 1 : argv[2];
+        killarg = argv[2];
+    } else if (argc == 2 && !strncmp(argv[1], "kill ", 5)) {
+        killarg = argv[1] + 5;
+        while (*killarg == ' ') killarg++;
+    }
+    if (killarg) {
+        const char *a = killarg[0] == '%' ? killarg + 1 : killarg;
         int id = atoi(a);
-        if (id <= 0) { werrstr("'%s': not a job number", argv[2]); return -1; }
+        if (id <= 0) { werrstr("'%s': not a job number", killarg); return -1; }
         char path[48], st[8];
         job_path(path, sizeof(path), id, "status");
         if (get(path, st, sizeof(st)) < 0) { werrstr("%s: no job %d", board, id); return -1; }

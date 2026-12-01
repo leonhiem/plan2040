@@ -1589,9 +1589,14 @@ it), so it is refused in words; `&`, `jobs`, `kill` work there.
 PC test `cpusim` (beta's real `/proc`, alpha's played by a fake mount).
 Cost: +3.3 KB flash, +0.25 KB RAM.
 
+**Part 2, built 2026-12-02 (branch `cpu2`):** `cpu alpha` alone: every
+line typed runs on alpha, as typed (not split here), prompt `alpha% `;
+`jobs`, `kill <n>` are alpha's; `exit` or Ctrl-D back. A shell mode
+(`remote`), refused in a script, for this board, for a board not
+imported; in `help` only where the cpu program is built in. Cost: +1.3
+KB flash, +0.3 KB RAM.
+
 **Open:**
-- Part 2: `cpu alpha` without a command line: an `alpha%` prompt, every
-  line run there (a shell mode, as `watch`).
 - Two boards running `cpu` on each other at once wait out the 5 s: the
   scheduler's limit (threads with their own stacks, IDEAS section 4).
 

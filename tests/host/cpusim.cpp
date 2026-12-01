@@ -29,6 +29,8 @@ static int lamp_write(const char *b, int n){ if(n>=2&&!strncmp(b,"on",2)){lamp=t
 static int btn_read(char *b, int n){ bool p=pressed; pressed=false; return snprintf(b,n,p?"1\n":"0\n"); }
 static const device_t dlamp={"/dev/lamp",0,0,lamp_read,lamp_write};
 static const device_t dbtn={"/dev/buttons/lamp",0,0,btn_read,0};
+static int name_read(char *b, int n){ return snprintf(b,n,"beta\n"); }
+static const device_t dname={"/dev/sysname",0,0,name_read,0};   // the shell reads it (prompt, cpu alpha)
 
 /* ── alpha's /proc, played ─────────────────────────────────────────── */
 enum { FREE, RESERVED, STARTING, DONE, FAILED, RUNNING };
@@ -118,7 +120,7 @@ static void say(const char *s){ printf("\n--- %s ---\n", s); }
 
 int main(){
   memset(mem,0,8192);
-  fs_register(&dlamp); fs_register(&dbtn);
+  fs_register(&dlamp); fs_register(&dbtn); fs_register(&dname);
   dev_fram_register(); dev_proc_register(); fs_mount(&alpha);
   prog_cat_register(); prog_echo_register(); prog_ls_register(); prog_mkfs_register();
   prog_toggle_register(); prog_grep_register(); prog_wc_register(); prog_cpu_register(); jobs_init();
@@ -155,6 +157,14 @@ int main(){
   run("cpu beta 'toggle /dev/buttons/lamp /dev/lamp &'\n" "cpu beta jobs\n" "jobs\n", 80);
   pressed = true; run("", 5); run("cat /dev/lamp\n", 20);
   run("cpu beta kill 1\n" "jobs\n" "cpu beta cat /dev/lamp\n" "cpu beta jobs\n", 80);
+
+  say("cpu alpha alone: the lines typed run on alpha, as typed");
+  run("cpu alpha\n" "cat /dev/sysname\n" "cat /dev/rtc | grep 2026\n" "echo \"a  b\"\n" "\n" "cat /dev/nope\n"
+      "toggle /dev/buttons/lamp /dev/lamp &\n" "jobs\n" "kill 1\n" "kill %3\n" "jobs\n" "help\n" "exit\n" "cat /dev/lamp\n", 200);
+  slots();
+  run("cpu alpha\n" "cat /dev/sysname\n" "\x04" "cat /dev/lamp\n", 60);
+  run("cpu alpha\n" "cat /dev/sys\x04name\n" "exit\n", 60);   // Ctrl-D in a half-typed line: ignored
+  run("cpu beta\n" "cpu gamma\n" "cpu alpha jobs\n" "cpu alpha | wc\n", 80);
 
   say("mistakes, in words");
   run("cpu\n" "cpu alpha\n" "cpu gamma cat /dev/sysname\n" "cpu alpha kill\n" "cpu alpha kill x\n"

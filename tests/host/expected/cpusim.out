@@ -4,100 +4,145 @@ plan2040 on cpu_rp2040
   ls            list /dev and bin/
   help          builtins, grammar, often needed (reboot, bootsel, ...)
 running built-in 'boot' automatically...
-% date
+beta% date
 date: not found (try 'ls')
-% toggle /dev/buttons/lamp /dev/lamp &
+beta% toggle /dev/buttons/lamp /dev/lamp &
 [1]
-% mkfs /fram
+beta% mkfs /fram
 /fram: formatted, 7104 bytes free
-% kill %1
-% 
+beta% kill %1
+beta% 
 --- run once on alpha: the output is cpu's, so it pipes ---
 cpu alpha cat /dev/sysname
 alpha
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 cpu alpha 'cat /dev/rtc | grep 2026'
 2026-12-02 10:00:00
-% cpu alpha cat /dev/sysname | wc -c
+beta% cpu alpha cat /dev/sysname | wc -c
 1 1 6
-% cpu alpha 'echo "a  b"'
+beta% cpu alpha 'echo "a  b"'
 a  b
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 
 --- bigger than one 9P read (3000 bytes in 1 KB pieces) ---
 cpu alpha big | wc
 50 50 3000
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 
 --- a failure there, in words; the slot is freed ---
 cpu alpha cat /dev/nope
 cpu: alpha: cat: /dev/nope: no such device or file
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 cpu alpha sleep 5
 cpu: alpha: sleep: a shell builtin, not a program
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 
 --- busy: retried, and given up after 1 s ---
 cpu alpha cat /dev/sysname
 alpha
-%   (waited 62 polls)
+beta%   (waited 62 polls)
   [alpha's slots:]
 cpu alpha cat /dev/sysname
 cpu: alpha: busy: one run at a time (job 9), try again
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 
 --- never done: cpu says so after 5 s, the job is left for /proc to free ---
 cpu alpha hang
 cpu: alpha: job 1 not done after 5 s; see /n/alpha/proc/1/status
-%   [alpha's slots: 1=starting]
+beta%   [alpha's slots: 1=starting]
 cpu alpha kill 1
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 
 --- a background job there, jobs, kill ---
 cpu alpha 'toggle /dev/buttons/lamp /dev/lamp &'
 alpha: job 1
-% cpu alpha jobs
+beta% cpu alpha jobs
 [1] toggle /dev/buttons/lamp /dev/lamp &
-%   [alpha's slots: 1=running]
+beta%   [alpha's slots: 1=running]
 cpu alpha kill %1
-% cpu alpha jobs
+beta% cpu alpha jobs
 no jobs on alpha
-% cpu alpha kill 3
+beta% cpu alpha kill 3
 cpu: alpha: no job 3
-%   [alpha's slots:]
+beta%   [alpha's slots:]
 
 --- this board (beta): & jobs kill work, a run-once job can't ---
 cpu beta 'toggle /dev/buttons/lamp /dev/lamp &'
 beta: job 1
-% cpu beta jobs
+beta% cpu beta jobs
 [1] toggle /dev/buttons/lamp /dev/lamp &
-% jobs
+beta% jobs
 [1] toggle /dev/buttons/lamp /dev/lamp &
-% cat /dev/lamp
+beta% cat /dev/lamp
 on
-% cpu beta kill 1
-% jobs
+beta% cpu beta kill 1
+beta% jobs
 no background jobs
-% cpu beta cat /dev/lamp
+beta% cpu beta cat /dev/lamp
 cpu: beta is this board: type it without cpu (cpu would wait for itself)
-% cpu beta jobs
+beta% cpu beta jobs
 no jobs on beta
-% 
+beta% 
+--- cpu alpha alone: the lines typed run on alpha, as typed ---
+cpu alpha
+(lines run on alpha; exit or Ctrl-D: back to beta)
+alpha% cat /dev/sysname
+alpha
+alpha% cat /dev/rtc | grep 2026
+2026-12-02 10:00:00
+alpha% echo "a  b"
+a  b
+alpha% 
+alpha% cat /dev/nope
+cpu: alpha: cat: /dev/nope: no such device or file
+alpha% toggle /dev/buttons/lamp /dev/lamp &
+alpha: job 1
+alpha% jobs
+[1] toggle /dev/buttons/lamp /dev/lamp &
+alpha% kill 1
+alpha% kill %3
+cpu: alpha: no job 3
+alpha% jobs
+no jobs on alpha
+alpha% help
+on alpha: programs and pipelines run there, as typed; jobs, kill <n>: its jobs;
+builtins (sleep, run, watch, cat >) don't; exit or Ctrl-D: back here
+alpha% exit
+beta% cat /dev/lamp
+on
+beta%   [alpha's slots:]
+cpu alpha
+(lines run on alpha; exit or Ctrl-D: back to beta)
+alpha% cat /dev/sysname
+alpha
+alpha% 
+beta% cat /dev/lamp
+on
+beta% cpu alpha
+(lines run on alpha; exit or Ctrl-D: back to beta)
+alpha% cat /dev/sysname
+alpha
+alpha% exit
+beta% cpu beta
+cpu: beta is this board: type the commands here
+beta% cpu gamma
+cpu: /n/gamma: not imported (import /dev/eia0 /n/gamma)
+beta% cpu alpha jobs
+no jobs on alpha
+beta% cpu alpha | wc
+2 23 142
+beta% 
 --- mistakes, in words ---
 cpu
-usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>
-% cpu alpha
-usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>
-% cpu gamma cat /dev/sysname
-cpu: /n/gamma: not imported (import /dev/eia0 /n/gamma)
-% cpu alpha kill
-cpu: usage: cpu <board> kill <n>
-% cpu alpha kill x
-cpu: 'x': not a job number
-% cpu alpha kill 4
-cpu: alpha: no job 4
-% cpu beta kill 9
-cpu: beta: no job 9
-% 
-alpha saw 5080 reads, 75 writes
+usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>;
+       cpu <board> alone, at the prompt: type lines that run there
+beta% cpu alpha
+(lines run on alpha; exit or Ctrl-D: back to beta)
+alpha% cpu gamma cat /dev/sysname
+alpha% cpu alpha kill
+alpha% cpu alpha kill x
+alpha% cpu alpha kill 4
+alpha% cpu beta kill 9
+alpha% 
+alpha saw 5177 reads, 99 writes
 exit 0
