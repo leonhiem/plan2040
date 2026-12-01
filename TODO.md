@@ -1559,7 +1559,7 @@ Step 1 of the order in the ideas chat (plan2040_ideas, `IDEAS.md` 8.1,
 - `df` and `mkfs` print the mount's reason (`/proc: job slots, not a
   disk`); cron says why it refused a line.
 - PC tests: `procsim`; `srvtest` walks and lists a mount's directory.
-- Cost: +2.0 KB flash, +5.2 KB RAM (the output buffer and the parser's
+- Cost: +2.3 KB flash, +5.3 KB RAM (the output buffer and the parser's
   own buffers).
 
 **Open:**
