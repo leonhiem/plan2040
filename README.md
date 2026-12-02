@@ -714,6 +714,12 @@ $ cp notes.txt /mnt/alpha/fram/
 $ sudo umount /mnt/alpha
 ```
 
+- **`tools/p9mount`** does it for one or more boards (2026-12-02):
+  `tools/p9mount alpha beta` starts a `p9pc` for each (messages in
+  `/tmp/p9pc-<board>.log`) and mounts `/mnt/alpha`, `/mnt/beta` with
+  your own uid/gid; `tools/p9mount -u alpha beta` unmounts and stops
+  them; `tools/p9mount -l` lists them. A failed mount shows `p9pc`'s last
+  words (`beta doesn't serve (no serve line)`) and the hint.
 - **Needs** the udev rule for `/dev/<board>-9p` (`99-plan2040.rules` in
   plan2040_ideas) and the board **straight into the PC**, no USB hub
   (TODO.md 7d). Plain Python 3, no extra packages.
@@ -2529,6 +2535,21 @@ builds 1-3; alpha alone, straight into the PC; Slackware 15, Linux
 | the same (build 3) | ok: `ls -ld` `drwxrwxr-x`; `cp` in, `cat`; `rm` of two files |
 | `cat /mnt/alpha/proc/clone`, `echo run cat /dev/sysname > .../proc/2/ctl`, `status`, `out`, `kill` | ok: `2`, `done`, `alpha`: the PC ran a job on alpha with plain shell commands |
 | flashing alpha with the mount up | ok: `p9pc`: `the board went away (Input/output error)`, then the port again, and the next mount |
+
+**2026-12-02, both boards on the PC, the UART between them in use**
+(step 5, firmware `main` 6ecde71 on both, each straight into the PC;
+`serve /dev/usb9p` added to both `/fram/boot`):
+
+| Test | Result |
+|---|---|
+| boot of both | ok: `serve` (UART), `import /dev/eia0 /n/beta` (`/n/alpha` on beta), `serve /dev/usb9p` |
+| PC: `p9pc` and a mount for each; `mount` | ok: `/mnt/alpha`, `/mnt/beta`, both msize 4120 |
+| `cat /mnt/alpha/dev/sysname /mnt/beta/dev/sysname`; `ls -l` of both `/fram` | ok: `alpha`, `beta`; both listings, `/fram` `rwxrwxr-x` |
+| `cp /mnt/alpha/fram/boot /mnt/beta/fram/alphaboot` | ok: 90 bytes, alpha to beta through the PC |
+| meanwhile on alpha: `cat /n/beta/dev/uptime`, `cpu beta date`, `cat /n/beta/dev/uptime > /dev/cons &` | ok: over the UART at the same time |
+| `cat /dev/9p` on both | ok: alpha UART 2524 frames, USB 65; beta UART 730 (`bad_cobs 1`: one garbled frame since boot, dropped), USB 48; no CRC errors |
+| `tools/p9mount alpha beta`, `-l`, `-u alpha beta`, `-l` | ok: both mounted and listed; unmounted, `p9pc` stopped, `no boards` |
+| beta: `serve off /dev/usb9p`; PC: `tools/p9mount beta` | ok: fails in words: `beta doesn't serve (no serve line)`, the hint `serve /dev/usb9p`; after it, mounts |
 
 ## `bringup` — board test
 

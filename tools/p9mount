@@ -1,0 +1,81 @@
+#!/bin/bash
+# p9mount: a board's files at /mnt/<board> on the Linux PC (2026-12-02)
+#
+#   tools/p9mount alpha beta      start p9pc for each and mount /mnt/alpha, /mnt/beta
+#   tools/p9mount -u alpha beta   unmount, and stop their p9pc
+#   tools/p9mount -l              what is mounted, and which p9pc runs
+#
+# For each board: tools/p9pc on /dev/<board>-9p (the udev rule), its
+# socket /tmp/<board>.sock, its messages in /tmp/p9pc-<board>.log, then
+#   sudo mount -t 9p -o trans=unix,version=9p2000,dfltuid=<you>,dfltgid=<you> \
+#        /tmp/<board>.sock /mnt/<board>
+# The board must serve the PC: `serve /dev/usb9p` (in its /fram/boot), and
+# be plugged straight into the PC, no USB hub (TODO.md 7d). See the README,
+# "The board's files on the PC (p9pc)". Mounting needs sudo.
+
+here=$(cd "$(dirname "$0")" && pwd)
+
+say() { echo "p9mount: $*" >&2; }
+
+running() {   # the p9pc of board $1 runs
+    local pidfile=/tmp/p9pc-$1.pid
+    [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null
+}
+
+mounted() { grep -q " /mnt/$1 9p " /proc/mounts; }
+
+up() {
+    local b=$1 port=/dev/$1-9p sock=/tmp/$1.sock log=/tmp/p9pc-$1.log
+    if mounted "$b"; then say "$b: already mounted at /mnt/$b"; return 0; fi
+    if [ ! -e "$port" ]; then
+        say "$b: no $port (board plugged in, straight into the PC? the udev rule 99-plan2040.rules?)"
+        return 1
+    fi
+    if ! running "$b"; then
+        : > "$log"
+        nohup "$here/p9pc" "$port" "$sock" >/dev/null 2>"$log" &
+        echo $! > /tmp/p9pc-$b.pid
+        for _ in $(seq 50); do                       # at most 5 s for the port
+            grep -q " open;" "$log" && break
+            sleep 0.1
+        done
+        if ! grep -q " open;" "$log"; then
+            say "$b: p9pc didn't get the port:"; sed 's/^/    /' "$log" >&2
+            return 1
+        fi
+    fi
+    sudo mkdir -p "/mnt/$b" || return 1
+    if sudo mount -t 9p -o "trans=unix,version=9p2000,dfltuid=$(id -u),dfltgid=$(id -g)" "$sock" "/mnt/$b"; then
+        say "$b: mounted at /mnt/$b"
+    else
+        say "$b: mount failed; p9pc says:"; tail -n 3 "$log" | sed 's/^/    /' >&2
+        say "$b: does the board serve the PC? on it: serve /dev/usb9p"
+        return 1
+    fi
+}
+
+down() {
+    local b=$1
+    if mounted "$b"; then sudo umount "/mnt/$b" && say "$b: unmounted"; fi
+    if running "$b"; then kill "$(cat /tmp/p9pc-$b.pid)" && say "$b: p9pc stopped"; fi
+    rm -f /tmp/p9pc-$b.pid
+}
+
+list() {
+    local any=
+    for f in /tmp/p9pc-*.pid; do
+        [ -e "$f" ] || continue
+        b=${f#/tmp/p9pc-}; b=${b%.pid}; any=1
+        printf '%-8s p9pc %s, %s\n' "$b" "$(running "$b" && echo running || echo stopped)" \
+            "$(mounted "$b" && echo "mounted at /mnt/$b" || echo "not mounted")"
+    done
+    [ -n "$any" ] || echo "no boards (tools/p9mount <board>)"
+}
+
+case "$1" in
+    -l) list ;;
+    -u) shift; [ $# -gt 0 ] || { say "usage: p9mount -u <board>..."; exit 2; }
+        for b in "$@"; do down "$b"; done ;;
+    ""|-*) say "usage: p9mount <board>...   p9mount -u <board>...   p9mount -l"; exit 2 ;;
+    *)  rc=0; for b in "$@"; do up "$b" || rc=1; done; exit $rc ;;
+esac

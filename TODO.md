@@ -1749,8 +1749,15 @@ What Linux needed beyond what boards ask each other (builds 2 and 3):
 - `/fram` reported `rwxrwxr-x` when served read-write (Linux checks the
   bits before it asks to create or remove).
 
+**Step 5, board-tested 2026-12-02:** both boards each straight into the
+PC, mounted at `/mnt/alpha` and `/mnt/beta`, the PC copying between them,
+while alpha and beta use the UART (`/n/beta`, `cpu beta`, a background
+job): the two links don't disturb each other. No firmware change needed.
+`tools/p9mount <board>...` (and `-u`, `-l`) starts `p9pc` and mounts.
+
 **Open:**
 - Other things Linux may ask (permissions, times kept): as they show up.
+- Step 6: the PC as a 9P server (`/n/pc`, `cpu pc`).
 - Step 5: beta on its own cable; step 6: the PC as a 9P server
   (`/n/pc`, `cpu pc`).
 
