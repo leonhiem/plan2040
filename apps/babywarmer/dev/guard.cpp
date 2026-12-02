@@ -49,8 +49,8 @@
  * answers (and restarts the timer); so does lowering the power to 25 % or
  * less, or auto mode. As the GE Panda warmer (IEC 60601-2-21).
  *
- * The hardware safety, in any mode: the relay (off when the skin is more
- * than 3 C above the setpoint, on when heating); the heater current against
+ * The hardware safety: the relay (off when the skin is more than 3 C above
+ * the setpoint, in auto only; on when heating); in any mode the heater current against
  * the SSR's real state; a stuck SSR (relay held off until `echo off >
  * /dev/alarm/heater` or a reboot). And the alarm files the jobs alarm,
  * ledwire, tftwire show: heater; sensor (the level's reason: "warn" in
@@ -61,8 +61,10 @@
  * temphigh / templow "warn" at 1 C off (LED, beeps), "on" at 2 C off (buzzer).
  * templow is quiet during a warm-up (until the skin first comes within
  * 1 C of the setpoint) and for 10 minutes after the setpoint was changed,
- * while the skin climbs. In manual, where the setpoint means
- * nothing: temphigh "on" above 39 C only.
+ * while the skin climbs. In manual the skin reading alarms nothing and cuts
+ * nothing (users, 2026-12-01: the sensor is often elsewhere there; the
+ * setpoint means nothing): manual's safety is the check timer and the
+ * heater-current checks.
  *
  * Each change of level is said once on the console:
  *   guard: safe: skin fell 2.4 C in 3 s (sensor off the baby?), heating 39 % from the room (24.0 C)
@@ -114,7 +116,6 @@
 #define DEV_WARN_C            1.0f   // skin this far off the setpoint: LOW/HIGH LED
 #define DEV_ALARM_C           2.0f   // ... this far: the buzzer too
 #define LOW_QUIET_S           600    // no LOW for 10 min after a setpoint change
-#define MANUAL_HIGH_C         39.0f  // manual: HIGH above this
 #define DEV_HYST_C            0.2f   // a level clears this much inside its threshold
 #define CURRENT_FAIL_THRESHOLD 50    // raw ADC counts
 #define SETTLE_MS             500    // SSR state settled this long before judging
@@ -304,8 +305,8 @@ static void deviation(bool autom, bool skin_ok, float skin, float sp, char *s, i
     // off (it did on the board, 2026-11-26: 14 s of LOW at 36.0 of 37.0).
     if (skin_ok && d >= -(DEV_WARN_C - DEV_HYST_C)) reached = true;
 
-    // HIGH: in auto with a trusted reading, 1 C over warns, 2 C alarms; in
-    // manual (any reading) above MANUAL_HIGH_C. LOW: auto, a trusted
+    // HIGH: in auto with a trusted reading, 1 C over warns, 2 C alarms
+    // (manual: nothing, since 2026-12-01). LOW: auto, a trusted
     // reading, the skin once within 1 C since the warm-up began (the boost
     // ends 3 C below; the last degrees take minutes), not in the coast
     // (0 % on purpose), the setpoint steady for 10 minutes. A level clears DEV_HYST_C inside its threshold, so
@@ -316,7 +317,6 @@ static void deviation(bool autom, bool skin_ok, float skin, float sp, char *s, i
     low_lv = quiet ? 0 : dev_level(-d, low_lv);
 
     if (high_lv)                                  snprintf(s, slen, "%s: skin %.1f C, %.1f C above the setpoint", high_lv == 2 ? "on" : "warn", skin, d);
-    else if (!autom && skin_ok && skin > MANUAL_HIGH_C) snprintf(s, slen, "on: skin %.1f C, above %.0f C (manual)", skin, MANUAL_HIGH_C);
     else                                          snprintf(s, slen, "off");
     alarm_set("/dev/alarm/temphigh", a_high, hlen, s);
 
@@ -466,7 +466,7 @@ static void guard_task(void)
     power();                                              // e.g. /dev/percent changed in none
 
     // -- hardware safety --
-    bool overtemp = skin_ok && skin > sp + OVERTEMP_MARGIN;
+    bool overtemp = autom && skin_ok && skin > sp + OVERTEMP_MARGIN;   // auto only
     if (overtemp) write_str("/dev/relay", "off");
     else if (heater_get_power() > 0.0f && !stuck) write_str("/dev/relay", "on");
     current_check(overtemp);

@@ -88,7 +88,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 | AUT / MAN | auto / manual mode |
 | WARM | warming up (auto, at full warm-up power) |
 | LOW | skin more than 1 °C below the setpoint |
-| HIGH | skin more than 1 °C above the setpoint (manual: above 39 °C) |
+| HIGH | skin more than 1 °C above the setpoint (auto only) |
 | CHK | a sensor problem: with the buzzer, the skin reading is not trusted; without, the room sensor is faulty |
 | FAIL | heater fault |
 | Alarm LED | an alarm is on (stays on while the buzzer is muted) |
@@ -137,7 +137,8 @@ The warmer keeps the baby's skin at the setpoint:
 
 The heater gives the power you set, 0–80 % in steps of 5 %, whatever the
 baby's temperature. **Nothing watches the baby's temperature for you in
-manual mode,** apart from the HIGH alarm above 39 °C. Every switch to
+manual mode:** no HIGH or LOW alarm, and the skin sensor doesn't cut the
+heater. Every switch to
 manual starts at 10 %.
 
 **Check the baby:** above 25 % for 12 minutes, the warmer sounds the alarm
@@ -159,7 +160,7 @@ after that minute, they sound again.
 | LOW + beeps | auto: skin 1 °C below the setpoint | Check the baby and the sensor; look for draughts. |
 | LOW + buzzer | auto: skin 2 °C below the setpoint | Same, now. |
 | HIGH + beeps | auto: skin 1 °C above the setpoint | Check the baby: fever? Another heat source (sunlight, phototherapy)? |
-| HIGH + buzzer | auto: skin 2 °C above the setpoint; manual: skin above 39 °C | Same, now. In manual, turn the power down. |
+| HIGH + buzzer | auto: skin 2 °C above the setpoint | Same, now. |
 | CHK + one beep, big digits blinking | auto: the skin reading isn't trusted: it fell suddenly, stayed far below the setpoint, or didn't rise during the warm-up. **The warmer now heats by itself**, a little under what usually holds the setpoint in this room. | **The sensor has probably come off the baby.** Put it back (section 4). The warmer returns to normal by itself, 2 minutes after the reading is within 3 °C of the setpoint. |
 | CHK + buzzer, big digits blank | skin and room sensors both unreadable; the warmer has gone to manual, at a power for the last room temperature seen | Check the sensor cables. Adjust the power with UP/DOWN as in manual mode, and check the baby often. Auto mode returns by itself when the sensors answer. |
 | CHK (look), big digits normal | auto: the room sensor is faulty | The warmer goes on controlling the skin, with an estimate of the room. Have it repaired. |

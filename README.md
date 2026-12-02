@@ -394,7 +394,7 @@ auto with a trusted reading, the skin 1 °C off lights LOW or HIGH and
 beeps every 5 s (since 2026-11-26), 2 °C off sounds the buzzer continuously (both clear 0.2 °C inside, so a reading on
 the border doesn't flicker); LOW is quiet during a warm-up (until the
 skin first comes within 1 °C) and for 10 minutes after the setpoint
-changed; in manual, HIGH above 39 °C only. Each change is said once on the
+changed; in manual, the skin reading alarms nothing and cuts nothing (no HIGH, and the relay's +3 °C cut is auto only; since 2026-12-01: the sensor is often elsewhere in manual). Each change is said once on the
 console: `guard: safe: skin 24.0 C, more than 3 C below the setpoint for
 20 s (sensor off the baby?), heating 39 % from the room (24.0 C)`.
 Deliberately no cleverer plausibility checks (Leon: too many false
@@ -1695,6 +1695,19 @@ no press on release); the face column shows `none` in manual and safe.
 | The mode icon (st7735 `f51c4c8`) | ok (2026-12-01, `LH20261201-9c32ac1`): the word AUTO (white) or MAN (orange) instead of the gear/hand |
 | The mode icon (st7735 `a4dd34c`, 2026-12-02) | pending: MAN in white, the same as AUTO (was orange) |
 | No face (st7735 `f51c4c8`) | ok (2026-12-01, `LH20261201-9c32ac1`): the thermometer next to the face hidden too; the divider stays |
+
+**2026-12-02, manual mode: no over-temperature alarm** (users: in manual
+the sensor is often elsewhere, and a high reading started the alarm):
+in manual the skin reading alarms nothing and cuts nothing: no HIGH
+above 39 °C any more, and the relay's cut at 3 °C above the setpoint is
+auto only (the setpoint means nothing in manual; it silently stopped the
+heater). Manual's safety is the check timer (above 25 % for 12 min) and
+the heater-current checks. On the PC: all tests unchanged (the simulator's
+manual stretch never reaches 39 °C).
+
+| Test | Result |
+|---|---|
+| Manual, the skin sensor warmed above 39 °C (a hand, or the heater) | pending: no HIGH, no buzzer, the heater keeps the manual power (bargraph); back in auto: HIGH as before |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
 0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2
