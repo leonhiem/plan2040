@@ -1008,6 +1008,20 @@ Order, one commit each, tested on the PC and then the board:
        **Done 2026-12-02:** both (dev/rtc.cpp restarts a lost clock at
        2026-01-01; dev/resume.cpp counts the blind heat as just now when
        the time off is unknown). drvtest, resumetest.
+- **An info screen on the TFT (Leon, 2026-12-02, to do):** pressing two
+  buttons at the same time (which two: still to choose, e.g. MUTE +
+  START, or UP + DOWN, something not pressed together by accident)
+  switches the TFT to text mode with the machine's facts: the power-on
+  hours (`/dev/hours`), the firmware version (`/dev/version`), and maybe
+  the RTC's time, the NTC table in use (`/dev/ntc/status`), the
+  feed-forward K, the last guard reason, the setpoint range. Back to the
+  warmer screen by itself after some seconds, or with the next press.
+  Much of it exists: text mode (`/dev/tft/mode`, `seek`, `text`), the
+  `tftmon` script (a status screen through `label`), and the buttons'
+  `button_down()` (tftwire's long press). To decide: which buttons, what
+  to show, how it ends; and that the warmer keeps controlling and
+  alarming meanwhile (the alarms must still be seen: back to the warmer
+  screen at once on an alarm?).
 - **3f** the TFT: `drivers/st7735`, `apps/babywarmer/tft`, `/dev/tft`,
   tftwire, tftmon. **Built 2026-11-23**, board test pending. **Decided
   2026-11-23:** the whole `st7735` repo copy stays together, unmodified,
