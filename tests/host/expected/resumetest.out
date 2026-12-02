@@ -92,6 +92,25 @@ resume: defaults: /fram/resume not understood
   -> heaterauto on setpoint 35.0 percent 10.0
 -- power off 1 min
 
+== 1 min later: a boost or safe ended 42 s before the save
+resume: restored: auto, 35.0 C, manual 10 %; power was off 1 min
+  % cat /dev/resume
+  restored: auto, 35.0 C, manual 10 %; power was off 1 min
+  -> heaterauto on setpoint 35.0 percent 10.0
+  (the guard: a boost or safe ended 42 s ago)
+  % echo 37 > /dev/setpoint
+  % cat /fram/resume
+  auto 37.0 10 2026-11-24 07:55:36 blind 42
+-- power off 2 min
+
+== 2 min later: the guard is told how long ago (42 s + the time off)
+  (resume -> /dev/guard/blind: 165)
+resume: restored: auto, 37.0 C, manual 10 %; power was off 2 min
+  % cat /dev/resume
+  restored: auto, 37.0 C, manual 10 %; power was off 2 min
+  -> heaterauto on setpoint 37.0 percent 10.0
+-- power off 1 min
+
 == 1 min later, the RTC not answering
 resume: defaults: RTC (0x51, local bus) not answering
   % cat /dev/resume

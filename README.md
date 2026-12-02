@@ -331,6 +331,7 @@ The control, as devices that hold values and programs that run as jobs
 | `/dev/autopower` | read/write | The power auto mode asks for (from `select`; in safe, what the guard heats with). |
 | `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh`, `templow` also beep every 5 s, `alarm -w`; `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below). `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
 | `/dev/guard` | read | The guard's verdict on the skin reading, with the reason: `ok`, `safe: <why>`, `none: <why>` (see "The guard" below). |
+| `/dev/guard/blind` | read/write | Seconds since the last "blind" heat (the warm-up's boost, or safe/none in auto, lasting a minute or more), `none` if none yet. Within 5 minutes of it a new start of auto (a power cycle, or MANUAL twice) goes to safe instead of a new boost. The resume saves it in `/fram/resume` and writes it back after a power cut. |
 | `/dev/heater/limit` | read | The guard's say over the heater: `cap 100.0` (the jobs' power, at most that) or `set 39.0` (the guard's own power, whatever the jobs ask). |
 
 | Program | What it does |
@@ -371,7 +372,7 @@ user's intent (setpoint, auto/manual), never what a job computed.
 | `/dev/guard` | When (auto mode) | The heater |
 |---|---|---|
 | `ok` | the skin reading is used | the PID's power, as the jobs ask, at most 100 % |
-| `safe: <why>` | the sensor fell off the baby (the skin fell > 0.08 °C/s for 3 s, or stays > 3 °C below the setpoint for 20 s); it was off from the start (< 0.3 °C rise in 5 min of warm-up, or after a setpoint raise with the skin more than 3 °C below); the skin reading fails; or the control jobs are gone (nothing wrote `/dev/heater` for 10 s) | **the guard's own power**: 90 % of the feed-forward for the setpoint and the last room seen, at most 55 %, whatever the jobs ask; one beep as it starts |
+| `safe: <why>` | the sensor fell off the baby (the skin fell > 0.08 °C/s for 3 s, or stays > 3 °C below the setpoint for 20 s); it was off from the start (< 0.3 °C rise in 5 min of warm-up, or after a setpoint raise with the skin more than 3 °C below); the skin reading fails; the control jobs are gone (nothing wrote `/dev/heater` for 10 s); or auto started again within 5 minutes of a boost or safe (a power cycle, MANUAL twice: no new boost) | **the guard's own power**: 90 % of the feed-forward for the setpoint and the last room seen, at most 55 %, whatever the jobs ask; one beep as it starts |
 | `none: <why>` | no temperature at all (skin and room unreadable) | the guard switches to **manual** at that same power (else 10 %); UP/DOWN adjust it; the continuous buzzer |
 
 Back to `ok` by itself: 2 minutes after the skin is within 3 °C of the
@@ -1719,6 +1720,26 @@ and at 90:00 (37.5 of 37.0), steady again at 36.3 and in manual.
 | Test | Result |
 |---|---|
 | Auto, the skin warmed to 0.5 °C above the setpoint (a hand) | pending: the big digits blink; back at 0.3 °C or less above: steady |
+
+**2026-12-02, no new boost within 5 minutes of the last** (users: with
+the sensor out of the bed, the boost goes to safe after 5 minutes, but a
+nurse switching off and on started a new 80 % boost each time, and the
+heat piled up). The guard notes the last "blind" heat (the boost, or
+safe/none in auto, lasting a minute or more); auto starting again within
+5 minutes of it (a power cycle, or MANUAL twice) goes to safe at once
+(moderate heat, one beep, CHK) instead of a new warm-up. The resume keeps
+that time across a power cut (`/fram/resume` ... `blind <s>`,
+`/dev/guard/blind`); the guard waits for the resume's first run. On the
+PC: `bwsim` presses MANUAL twice at 10:00/10:30, in safe after the
+no-rise: `safe: auto again 30 s after a boost or safe (no new boost within
+5 min)`; `resumetest`: `blind 42` saved, the guard told 165 s after 2 min
+off.
+
+| Test | Result |
+|---|---|
+| Sensor out of the bed, auto: safe after 5 min; then off/on within a minute | pending: no boost; `guard: safe: auto again ... s after a boost or safe`, moderate heat, one beep |
+| The same with MANUAL twice | pending: the same |
+| Switch on, MANUAL at once (manual), auto 2 min later | pending: a normal warm-up (the 1-2 s of boost at power-on doesn't count) |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
 0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2

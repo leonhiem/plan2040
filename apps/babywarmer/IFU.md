@@ -51,7 +51,11 @@
   setpoint and the manual power; in
   auto mode it warms up again. After a longer interruption it starts
   **in auto mode, setpoint 35.0 °C**: set it again. Switching the
-  warmer off and on works the same way. After any power interruption,
+  warmer off and on works the same way. **Within 5 minutes of a warm-up
+  or of CHK (safe heating)**, switching off and on, or pressing MANUAL
+  twice, does not start a new warm-up: the warmer heats moderately (CHK,
+  one beep) until the skin is plausible, so heat doesn't pile up.
+  After any power interruption,
   check the baby and the settings. **TODO:** how long the reserve sounds
   the alarm.
 - **Do not hang anything on the heater head or its column.** **TODO:**

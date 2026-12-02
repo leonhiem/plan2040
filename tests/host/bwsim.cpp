@@ -22,6 +22,8 @@
 //         10 %; the skin sensor is NOT on the baby (reads the room)
 //   1:00  MANUAL -> auto: boost; scenario (2), sensor out during warm-up:
 //         "no rise" after 5 min -> safe, heating from the room (33.5 %)
+//  10:00  MANUAL, 10:30 MANUAL: auto again within 5 min of the boost and
+//         safe -> safe at once, no new boost (2026-12-02)
 //  14:00  the sensor goes on the baby -> ok after 2 min plausible, warmer's pid
 //         (feed-forward 30 % + the PID's correction, step 5)
 //  20:00  UP 6 times -> setpoint 36.0 (.2 .4 .5 .6 .8 .0; +1.0: no re-boost)
@@ -252,6 +254,8 @@ int main()
         }
         if (sec == 2)        { SAY("--- 0:02 press MANUAL (power-up is auto since 2026-11-26; -> manual 10 %%)\n"); button[BUTTON_MANUAL] = true; }
         if (sec == 60)       { SAY("--- 1:00 press MANUAL (-> auto); the skin sensor is not on the baby\n"); button[BUTTON_MANUAL] = true; }
+        if (sec == 10 * 60)  { SAY("--- 10:00 press MANUAL (-> manual), 10:30 MANUAL again (-> auto): within 5 min of the boost/safe\n"); press(BUTTON_MANUAL); }
+        if (sec == 10 * 60 + 30) press(BUTTON_MANUAL);
         if (sec == 14 * 60)  { SAY("--- 14:00 the skin sensor goes on the baby\n"); sensor_on_baby = true; }
         if (sec == 20 * 60)  SAY("--- 20:00 press UP 6 times (stops .2 .4 .5 .6 .8 .0: setpoint 36.0)\n");
         if (sec >= 20 * 60 && sec < 20 * 60 + 6) button[BUTTON_UP] = true;

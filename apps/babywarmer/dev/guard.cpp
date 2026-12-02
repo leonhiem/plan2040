@@ -36,6 +36,13 @@
  * No cleverer plausibility checks: too many false alarms (a ceiling fan
  * makes the heater work harder). Known limit: a sensor on the mattress
  * under the heater warms up and isn't caught.
+ * No new boost within 5 minutes of the last (Leon, 2026-12-02): "blind"
+ * heat, the warm-up's boost or safe/none in auto, lasting a minute or more,
+ * may not start again at once: a power cycle (the resume keeps the time,
+ * /dev/guard/blind) or MANUAL twice within NO_REBOOST_S of it starts auto
+ * in safe (heating moderately) instead of a new warm-up. Otherwise a nurse
+ * switching off and on, with the sensor out of the bed, would start one
+ * 80 % boost after another and the heat would pile up.
  * Back to ok by itself: 2 minutes with the skin within 3 C of the setpoint
  * (sensor causes), 5 s after the reading or the control is back (others);
  * then a new warm-up (LOW quiet until the skin is within 0.8 C).
@@ -86,6 +93,8 @@
 
 #define GUARD_MS              1000
 #define BOOT_WAIT_S           3      // at boot: wait this long for the first readings
+#define NO_REBOOST_S          300    // no new warm-up within this of the last blind heat ...
+#define BLIND_MIN_S           60     // ... that lasted at least this long
 
 // The watchdogs (the field warmer's numbers).
 #define NO_RISE_S             300    // 5 minutes of warm-up ...
@@ -131,6 +140,8 @@ static float last_room;
 static bool  have_room;
 
 static bool  warming;                      // the warm-up since auto went on
+static bool  blind_on, have_blind;         // blind heat: the boost, or safe/none in auto
+static uint64_t blind_start_ms, last_blind_ms;
 static int   warm_s;
 static float warm_start_skin;
 static float prev_skin;
@@ -373,6 +384,18 @@ static void guard_task(void)
     static int boot_s;
     if (boot_s < BOOT_WAIT_S && (!skin_ok || !room_ok)) { boot_s++; return; }
     boot_s = BOOT_WAIT_S;
+    // And for the resume's first run (dev/resume.cpp): after a power cut it
+    // tells /dev/guard/blind when the last blind heat was, before auto starts.
+    static bool resumed;
+    if (!resumed) {
+        char b[8];
+        int fd = fs_open("/dev/resume");
+        int n = fd >= 0 ? fs_read(fd, b, sizeof(b) - 1) : -1;
+        if (fd >= 0) fs_close(fd);
+        if (n >= 7 && strncmp(b, "not yet", 7) == 0) return;
+        resumed = true;
+    }
+    uint64_t now_ms = to_ms_since_boot(get_absolute_time());
     if (room_ok) { last_room = room; have_room = true; }
     else snprintf(room_err, sizeof(room_err), "%s", errstr()[0] ? errstr() : "/dev/ambient: no reading");
     read_float("/dev/setpoint", &sp);
@@ -384,8 +407,14 @@ static void guard_task(void)
 
     if (autom && !last_auto && !forced_manual) {        // auto just switched on
         last_auto = true;
-        start_warmup(skin);
-        if (level != G_OK && skin_ok) set_level(G_OK, C_SENSOR, "auto mode on");
+        if (have_blind && now_ms - last_blind_ms < (uint64_t)NO_REBOOST_S * 1000) {
+            warming = false;                             // no new boost: heat moderately
+            set_level(G_SAFE, C_SENSOR, "auto again %lu s after a boost or safe (no new boost within 5 min)",
+                      (unsigned long)((now_ms - last_blind_ms) / 1000));
+        } else {
+            start_warmup(skin);
+            if (level != G_OK && skin_ok) set_level(G_OK, C_SENSOR, "auto mode on");
+        }
     }
     last_auto = autom;
 
@@ -465,6 +494,13 @@ static void guard_task(void)
     manual_check(!autom);
     power();                                              // e.g. /dev/percent changed in none
 
+    // Blind heat (the boost, or safe/none in auto): its last moment, once it
+    // has lasted BLIND_MIN_S, for the no-re-boost rule above.
+    if (autom && (warming || level != G_OK)) {
+        if (!blind_on) { blind_on = true; blind_start_ms = now_ms; }
+        if (now_ms - blind_start_ms >= (uint64_t)BLIND_MIN_S * 1000) { last_blind_ms = now_ms; have_blind = true; }
+    } else blind_on = false;
+
     // -- hardware safety --
     bool overtemp = autom && skin_ok && skin > sp + OVERTEMP_MARGIN;   // auto only
     if (overtemp) write_str("/dev/relay", "off");
@@ -504,9 +540,33 @@ static int guard_read(char *buf, int len)
 
 static const device_t dev_guard = { "/dev/guard", 0, 0, guard_read, 0 };
 
+// /dev/guard/blind: seconds since the last blind heat ("none": none yet);
+// the resume writes it back after a power cut (dev/resume.cpp).
+static int blind_read(char *buf, int len)
+{
+    if (!have_blind) return snprintf(buf, len, "none\n");
+    return snprintf(buf, len, "%lu\n", (unsigned long)((to_ms_since_boot(get_absolute_time()) - last_blind_ms) / 1000));
+}
+static int blind_write(const char *buf, int len)
+{
+    char tmp[16];
+    int n = len < (int)sizeof(tmp) - 1 ? len : (int)sizeof(tmp) - 1;
+    memcpy(tmp, buf, n);
+    tmp[n] = '\0';
+    char *end;
+    long s = strtol(tmp, &end, 10);
+    if (end == tmp || s < 0) return -1;
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    last_blind_ms = now - (uint64_t)s * 1000;   // may lie before boot: unsigned wrap, the
+    have_blind = true;                           // differences above still come out right
+    return len;
+}
+static const device_t dev_guard_blind = { "/dev/guard/blind", 0, 0, blind_read, blind_write };
+
 void dev_guard_register(void)
 {
     snprintf(why, sizeof(why), "starting");
     fs_register(&dev_guard);
+    fs_register(&dev_guard_blind);
     task_register("guard", guard_task, GUARD_MS);
 }

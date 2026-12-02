@@ -73,6 +73,11 @@ int i2c_read_timeout_us(i2c_inst_t *, uint8_t addr, uint8_t *dst, size_t len, bo
 static char guard[32] = "ok";
 static int guard_read(char *b, int len) { return snprintf(b, len, "%s\n", guard); }
 static const device_t dev_guard = { "/dev/guard", 0, 0, guard_read, 0 };
+// /dev/guard/blind, a stand-in too: seconds since the last boost or safe.
+static char blind[16] = "none";
+static int blind_read(char *b, int len) { return snprintf(b, len, "%s\n", blind); }
+static int blind_write(const char *b, int len) { int n = len < 15 ? len : 15; memcpy(blind, b, n); blind[n] = 0; printf("  (resume -> /dev/guard/blind: %s)\n", blind); return len; }
+static const device_t dev_guard_blind = { "/dev/guard/blind", 0, 0, blind_read, blind_write };
 
 // ---- the shell's view --------------------------------------------------------
 static void cat(const char *path)
@@ -124,6 +129,7 @@ static void boot(const char *title, void (*what)(void))
         dev_heaterauto_register();
         dev_percent_register();
         fs_register(&dev_guard);
+        fs_register(&dev_guard_blind);
         dev_resume_register();
         run(2);                                     // the resume task's first run
         cat("/dev/resume");
@@ -169,6 +175,14 @@ static void guard_none(void)
     cat("/fram/resume");
 }
 static void nothing(void) { run(70); }
+static void boosted(void)
+{
+    printf("  (the guard: a boost or safe ended 42 s ago)\n");
+    snprintf(blind, sizeof(blind), "42");
+    echo("37", "/dev/setpoint");
+    run(2);
+    cat("/fram/resume");
+}
 static void garble(void) { echo("hello", "/fram/resume"); }
 
 int main()
@@ -203,6 +217,10 @@ int main()
     boot("the clock set back an hour", garble);
     power_off(1);
     boot("1 min later, /fram/resume garbled", nothing);
+    power_off(1);
+    boot("1 min later: a boost or safe ended 42 s before the save", boosted);
+    power_off(2);
+    boot("2 min later: the guard is told how long ago (42 s + the time off)", nothing);
     hw->rtc_dead = true;
     power_off(1);
     boot("1 min later, the RTC not answering", nothing);

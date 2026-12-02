@@ -26,6 +26,11 @@
  * "none" it has switched to manual itself, not the nurse: the mode and
  * the manual % saved before stay, the time is still saved.
  *
+ * It also keeps the guard's "blind heat" clock (/dev/guard/blind: seconds
+ * since the last boost or safe), appended as " blind <s>" (2026-12-02): a
+ * power cycle within 5 minutes of a boost then starts in safe, not in a
+ * new boost (dev/guard.cpp). The guard waits for this task's first run.
+ *
  * framfs replaces a file safely: a cut during a save leaves the old one.
  */
 #include "kernel/fs.h"
@@ -100,7 +105,7 @@ static settings current(void)
 
 static void restore(void)
 {
-    char line[64];
+    char line[80];
     int n = framfs_read(FILE_NAME, line, sizeof(line) - 1);
     if (n < 0) { snprintf(why, sizeof(why), "defaults: /fram/resume: %s", errstr()); return; }
     line[n] = '\0';
@@ -115,6 +120,10 @@ static void restore(void)
         return;
     }
     s.autom = strcmp(mode, "auto") == 0;
+    for (int i = (int)strlen(date) - 1; i >= 0 && date[i] == ' '; i--) date[i] = '\0';
+    long blind = -1;
+    const char *b = strstr(line, " blind ");
+    if (b) blind = strtol(b + 7, 0, 10);
 
     rtc_time t;
     const char *err;
@@ -134,6 +143,10 @@ static void restore(void)
     write_dev("/dev/heaterauto", s.autom ? "on" : "off");
     snprintf(v, sizeof(v), "%.0f", s.percent);
     write_dev("/dev/percent", v);
+    if (blind >= 0) {                  // the last blind heat, seconds ago now
+        snprintf(v, sizeof(v), "%ld", blind + off);
+        write_dev("/dev/guard/blind", v);
+    }
 
     settings now_s = current();
     snprintf(why, sizeof(why), "restored: %s, %.1f C, manual %.0f %%; power was off %ld min",
@@ -147,9 +160,12 @@ static void save(const settings &s)
     rtc_time t;
     const char *err;
     if (!now(&t, &err)) return;        // no time: an old save, so a later boot takes the defaults
-    char date[24], line[64];
+    char date[24], line[80], blind[16] = "";
     rtc_format(date, sizeof(date), &t);
-    int n = snprintf(line, sizeof(line), "%s %.1f %.0f %s\n", s.autom ? "auto" : "manual", s.setpoint, s.percent, date);
+    char b[16];
+    if (read_dev("/dev/guard/blind", b, sizeof(b)) > 0 && b[0] >= '0' && b[0] <= '9')
+        snprintf(blind, sizeof(blind), " blind %ld", strtol(b, 0, 10));
+    int n = snprintf(line, sizeof(line), "%s %.1f %.0f %s%s\n", s.autom ? "auto" : "manual", s.setpoint, s.percent, date, blind);
     if (framfs_write(FILE_NAME, line, n, false) == n) { saved = s; since_save_s = 0; }
 }
 
