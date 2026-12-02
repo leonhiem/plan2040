@@ -78,7 +78,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 
 | Display | Shows |
 |---|---|
-| Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8). **Blank:** no reading. |
+| Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8), or in auto the skin is 0.5 °C or more above the setpoint (it stops at 0.3 °C or less). **Blank:** no reading. |
 | Small digits | auto: the setpoint (also while CHK is lit; the bar shows the power); manual: the heater power in %. |
 | Bar | the heater power. |
 | Screen | the same, larger, with the APGAR clock; a face for the skin temperature against the setpoint (cold, normal, hot), none in manual mode or while the reading isn't trusted. |

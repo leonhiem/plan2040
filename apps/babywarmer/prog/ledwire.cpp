@@ -8,13 +8,36 @@
  *   fail  /dev/alarm/heater
  *
  * and the big display: blinking while the guard says safe (the reading is
- * shown but not trusted), blank in none (no reading). One job, not seven:
+ * shown but not trusted), and in auto while the skin reads 0.5 C or more
+ * above the setpoint (users, 2026-12-01); it stops at 0.3 C or less, so a
+ * reading on the border doesn't flicker. The readings come in tenths: the
+ * thresholds lie between two (0.45, 0.35), as 36.4 - 36.0 isn't exactly
+ * 0.4 in floating point;
+ * blank in none (no reading). One job, not seven:
  * this is simply what the front panel means, nothing to rewire.
  */
 #include "kernel/prog.h"
 #include "kernel/fs.h"
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+
+#define OVER_ON_C   0.45f  // auto: the big display blinks from +0.5 C (readings in tenths) ...
+#define OVER_OFF_C  0.35f  // ... and stops at +0.3 C
+
+static bool read_num(const char *path, float *v)
+{
+    char buf[16];
+    int fd = fs_open(path);
+    if (fd < 0) return false;
+    int n = fs_read(fd, buf, sizeof(buf) - 1);
+    fs_close(fd);
+    if (n <= 0) return false;
+    buf[n] = '\0';
+    char *end;
+    *v = strtof(buf, &end);
+    return end != buf;
+}
 
 static bool dev_is(const char *path, const char *want)
 {
@@ -56,7 +79,12 @@ static int ledwire_run(const char *in, int inlen, int argc, char **argv, char *o
     bool guard_ok   = dev_is("/dev/guard", "ok");
     bool guard_none = dev_is("/dev/guard", "none");
     set_led("/dev/leds/chk", !dev_is("/dev/alarm/sensor", "off") || !dev_is("/dev/alarm/room", "off"));
-    set_led("/dev/seg7big/blink", !guard_ok && !guard_none);
+    static bool over;                                   // auto: the skin above the setpoint
+    float skin, sp;
+    if (auto_mode && guard_ok && read_num("/dev/skintemp", &skin) && read_num("/dev/setpoint", &sp))
+        over = skin - sp > (over ? OVER_OFF_C : OVER_ON_C);
+    else over = false;
+    set_led("/dev/seg7big/blink", (!guard_ok && !guard_none) || over);
     if (guard_none) set_led("/dev/seg7big", false);      // "off": no digits = blank
 
     set_led("/dev/leds/low",  dev_is("/dev/alarm/templow",  "on") || dev_is("/dev/alarm/templow",  "warn"));

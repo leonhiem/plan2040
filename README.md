@@ -308,7 +308,7 @@ with the boot script's readers.
 | `/dev/relay` | read/write | The mechanical safety relay (GPIO17): `on` = energized, the heater may run; `off` = released. |
 | `/dev/alarm` | write | Buzzer (GPIO0) + alarm LED (GPIO1): `on` both, `muted` LED only, `off` neither. |
 | `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. No digits (e.g. `echo off`): blank. |
-| `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. |
+| `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. `ledwire` sets it in safe, and in auto while the skin reads 0.5 °C or more above the setpoint (until 0.3 °C or less). |
 | `/dev/leds`, `/dev/leds/<name>` | write; read/write | The 7 front-panel LEDs (`aut warm low high fail chk man`): `echo "man on" > /dev/leds`, or `echo on > /dev/leds/man`. |
 
 Every output is off at power-up (`board_pins_init()`: SSR off, relay
@@ -1708,6 +1708,17 @@ manual stretch never reaches 39 °C).
 | Test | Result |
 |---|---|
 | Manual, the skin sensor warmed above 39 °C (a hand, or the heater) | pending: no HIGH, no buzzer, the heater keeps the manual power (bargraph); back in auto: HIGH as before |
+
+**2026-12-02, the big display blinks at +0.5 °C** (users): in auto, the
+skin temperature blinks as in safe while it reads 0.5 °C or more above
+the setpoint, and stops at 0.3 °C or less, so a reading on the border
+doesn't flicker (`ledwire`). No sound (HIGH still warns at +1 °C). On the
+PC (`bwsim`): blinking under the phototherapy lamp (23:00, 36.8 of 36.0)
+and at 90:00 (37.5 of 37.0), steady again at 36.3 and in manual.
+
+| Test | Result |
+|---|---|
+| Auto, the skin warmed to 0.5 °C above the setpoint (a hand) | pending: the big digits blink; back at 0.3 °C or less above: steady |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
 0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2

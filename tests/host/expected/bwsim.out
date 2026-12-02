@@ -67,19 +67,19 @@ guard: ok: skin 35.5 C, plausible for 2 minutes
  21:00  auto on  pid   guard ok   set 36.0 skin 34.72  heater  35.4 ff 31.5 autopower 35.4   relay 1 buzzer 0  big 34.7  small 36.0 chk off alarms heater off high off low off face cold
 --- 22:00 a phototherapy lamp over the baby: more heat than the PID can take away
  22:00  auto on  pid   guard ok   set 36.0 skin 34.77  heater  35.1 ff 31.5 autopower 35.1   relay 1 buzzer 0  big 34.8  small 36.0 chk off alarms heater off high off low off face cold
- 23:00  auto on  pid   guard ok   set 36.0 skin 36.84  heater  29.1 ff 31.5 autopower 29.1   relay 1 buzzer 0  big 36.8  small 36.0 chk off alarms heater off high off low off face ok
+ 23:00  auto on  pid   guard ok   set 36.0 skin 36.84  heater  29.1 ff 31.5 autopower 29.1   relay 1 buzzer 0  big 36.8~ small 36.0 chk off alarms heater off high off low off face ok
      23:08  /dev/alarm/temphigh: warn: skin 37.1 C, 1.1 C above the setpoint
      23:41  /dev/alarm/temphigh: on: skin 38.1 C, 2.1 C above the setpoint
- 24:00  auto on  pid   guard ok   set 36.0 skin 38.60  heater  22.1 ff 31.5 autopower 22.1   relay 1 buzzer 1  big 38.6  small 36.0 chk off alarms heater off high on  low off face hot
- 25:00  auto on  pid   guard ok   set 36.0 skin 39.99  heater  19.4 ff 31.5 autopower 19.4   relay 0 buzzer 1  big 40.0  small 36.0 chk off alarms heater off high on  low off face hot
+ 24:00  auto on  pid   guard ok   set 36.0 skin 38.60  heater  22.1 ff 31.5 autopower 22.1   relay 1 buzzer 1  big 38.6~ small 36.0 chk off alarms heater off high on  low off face hot
+ 25:00  auto on  pid   guard ok   set 36.0 skin 39.99  heater  19.4 ff 31.5 autopower 19.4   relay 0 buzzer 1  big 40.0~ small 36.0 chk off alarms heater off high on  low off face hot
 --- 26:00 the lamp off
- 26:00  auto on  pid   guard ok   set 36.0 skin 40.86  heater  16.9 ff 31.5 autopower 16.9   relay 0 buzzer 1  big 40.8  small 36.0 chk off alarms heater off high on  low off face hot
- 27:00  auto on  pid   guard ok   set 36.0 skin 39.25  heater  21.5 ff 31.5 autopower 21.5   relay 0 buzzer 1  big 39.3  small 36.0 chk off alarms heater off high on  low off face hot
+ 26:00  auto on  pid   guard ok   set 36.0 skin 40.86  heater  16.9 ff 31.5 autopower 16.9   relay 0 buzzer 1  big 40.8~ small 36.0 chk off alarms heater off high on  low off face hot
+ 27:00  auto on  pid   guard ok   set 36.0 skin 39.25  heater  21.5 ff 31.5 autopower 21.5   relay 0 buzzer 1  big 39.3~ small 36.0 chk off alarms heater off high on  low off face hot
      27:53  /dev/alarm/temphigh: warn: skin 37.8 C, 1.8 C above the setpoint
- 28:00  auto on  pid   guard ok   set 36.0 skin 37.64  heater  26.3 ff 31.5 autopower 26.3   relay 1 buzzer 0  big 37.7  small 36.0 chk off alarms heater off high warn low off face hot
+ 28:00  auto on  pid   guard ok   set 36.0 skin 37.64  heater  26.3 ff 31.5 autopower 26.3   relay 1 buzzer 0  big 37.7~ small 36.0 chk off alarms heater off high warn low off face hot
      28:35  /dev/alarm/temphigh: off
 --- 29:00 type `monitor` (the field warmer's telemetry line)
- 29:00  auto on  pid   guard ok   set 36.0 skin 36.35  heater  30.0 ff 31.5 autopower 30.0   relay 1 buzzer 0  big 36.4  small 36.0 chk off alarms heater off high off low off face ok
+ 29:00  auto on  pid   guard ok   set 36.0 skin 36.35  heater  30.0 ff 31.5 autopower 30.0   relay 1 buzzer 0  big 36.4~ small 36.0 chk off alarms heater off high off low off face ok
 monitor
 state setp skin amb  heat  low  high  curr fail warn pid_i  pid_pm  ff
 [pid] 36.0 36.3 27.0 30.0   0     0   5   0   0   -0.33  36.30  31.5
@@ -209,7 +209,7 @@ echo off > /dev/alarm/heater
      88:01  /dev/alarm/room: off
  89:00  auto on  pid   guard ok   set 37.0 skin 37.37  heater  35.9 ff 35.0 autopower 35.9   relay 1 buzzer 0  big 37.4  small 37.0 chk off alarms heater off high off low off face ok
 --- 90:00 press MANUAL (-> manual: 10 %)
- 90:00  auto on  pid   guard ok   set 37.0 skin 37.51  heater  35.2 ff 35.0 autopower 35.2   relay 1 buzzer 0  big 37.5  small 37.0 chk off alarms heater off high off low off face ok
+ 90:00  auto on  pid   guard ok   set 37.0 skin 37.51  heater  35.2 ff 35.0 autopower 35.2   relay 1 buzzer 0  big 37.5~ small 37.0 chk off alarms heater off high off low off face ok
 --- 91:00 press UP (manual: +5 %)
  91:00  auto off idle  guard ok   set 37.0 skin 37.49  heater  10.0 ff 35.0 autopower 0.0    relay 1 buzzer 0  big 37.5  small 10.0 chk off alarms heater off high off low off face none
 --- 92:00 press MANUAL (-> auto)
