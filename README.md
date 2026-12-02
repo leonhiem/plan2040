@@ -1693,6 +1693,7 @@ no press on release); the face column shows `none` in manual and safe.
 | START, START, START | ok (2026-12-01, `LH20261201-9c32ac1`): running, paused (the time blinks, no yellow flashing), running again from the frozen time |
 | START held 2 s | ok (2026-12-01, `LH20261201-9c32ac1`): 00:00, stopped; releasing it does nothing; the next press starts it |
 | The mode icon (st7735 `f51c4c8`) | ok (2026-12-01, `LH20261201-9c32ac1`): the word AUTO (white) or MAN (orange) instead of the gear/hand |
+| The mode icon (st7735 `a4dd34c`, 2026-12-02) | pending: MAN in white, the same as AUTO (was orange) |
 | No face (st7735 `f51c4c8`) | ok (2026-12-01, `LH20261201-9c32ac1`): the thermometer next to the face hidden too; the divider stays |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted

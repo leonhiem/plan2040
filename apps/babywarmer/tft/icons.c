@@ -3,7 +3,7 @@
  *
  * Redesigned per feedback: mode icons must be unambiguous at a glance
  * (first gear vs. hand; since 2026-12-01 the words "AUTO" in white /
- * "MAN" in orange, which users preferred over symbols), the sensor icon should stay
+ * "MAN", both white, which users preferred over symbols), the sensor icon should stay
  * quiet normally and light up (blinking, in code - see display.c) on a
  * problem, the warning icon is a standard hazard triangle, and the alarm
  * icon needed to actually read as a bell (previous version was a

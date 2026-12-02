@@ -28,7 +28,7 @@
 #define ICON_OFFSET_Y         6       /* offset within slot */
 
 /* Order per direction: FAIL, ALARM, SENSOR, MODE (top to bottom; MODE
- * shows the word "AUTO" in white or "MAN" in orange) */
+ * shows the word "AUTO" or "MAN", in white) */
 #define ICON_SLOT_WARNING     0
 #define ICON_SLOT_ALARM       1
 #define ICON_SLOT_SENSOR      2
