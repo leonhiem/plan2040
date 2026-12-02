@@ -145,7 +145,7 @@ void link_poll(void)
                 unsigned m = frame_rx(rx, (uint8_t)b[i]);
                 if (m < 7) continue;            // nothing yet, or too short for 9P
                 if ((rx->buf[4] & 1) == 0) srv_request(l, rx->buf, m);
-                else if (l == LINK_EIA)    mnt_reply(rx->buf, m);   // import: the UART only, for now
+                else                       mnt_reply(l, rx->buf, m);
             }
         }
     }

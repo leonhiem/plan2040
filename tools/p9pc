@@ -1,31 +1,48 @@
 #!/usr/bin/env python3
 """
-p9pc: a board's files on the Linux PC, over the second serial port in the
-USB cable (plan2040_ideas IDEAS.md 8.1, step 4, 2026-12-02).
+p9pc: a board and the Linux PC sharing files over the second serial port
+in the USB cable (plan2040_ideas IDEAS.md 8.1, steps 4 and 6, 2026-12-02).
 
-    on the board:  serve /dev/usb9p
-    on the PC:     tools/p9pc /dev/alpha-9p /tmp/alpha.sock &
-                   sudo mount -t 9p -o trans=unix,version=9p2000,dfltuid=1000,dfltgid=100 \\
-                        /tmp/alpha.sock /mnt/alpha
-                   ls /mnt/alpha/dev
-                   cat /mnt/alpha/dev/sysname
-                   sudo umount /mnt/alpha
+Both directions on one port, as 9P between two boards on a UART:
 
-A cable, not a 9P program: Linux's own 9P client (in the kernel, v9fs)
-talks to the board's 9P server (9p/srv.cpp). p9pc only carries the
-messages between Linux's socket and the board's port:
-  - from Linux: the byte stream cut into messages by their size field,
-    each framed as the boards frame 9P on a serial line (9p/frame.cpp):
-    0x00 | COBS(message | CRC-16/CCITT-FALSE, low byte first) | 0x00;
-  - from the board: frames taken apart, the CRC checked, the message
-    handed to Linux. A frame with a bad CRC is dropped and counted.
-Plan 9's u9fs had the same place: 9P on one side, Unix on the other.
+  1. The board's files on the PC (step 4):
+       on the board:  serve /dev/usb9p
+       on the PC:     tools/p9pc /dev/alpha-9p /tmp/alpha.sock &
+                      sudo mount -t 9p -o trans=unix,version=9p2000,dfltuid=1000,dfltgid=100 \\
+                           /tmp/alpha.sock /mnt/alpha
+     (or tools/p9mount alpha). Linux's own 9P client (in the kernel, v9fs)
+     talks to the board's 9P server (9p/srv.cpp); p9pc only carries the
+     messages between Linux's socket and the board's port.
 
-The board's error texts are printed here too (but not "file does not
-exist": Linux asks whether names exist all the time, and "no" is a
-normal answer there). Linux knows only its own
-list of 9P error texts and shows anything else as "Unknown error 526"
-(also in dmesg: "server reported unknown error ...").
+  2. The PC's files on the board, as /n/pc (step 6):
+       on the board:  import /dev/usb9p
+                      cat /n/pc/dev/sysname           pc
+                      cpu pc date                     runs on the PC
+                      cp /fram/boot /n/pc/files/alpha-boot
+     p9pc is the 9P server here:
+       /dev/sysname   "pc"
+       /proc          clone, N/ctl, N/cmd, N/status, N/out: the boards' own
+                      /proc, so `cpu pc ...` works unchanged
+       /files         the folder ~/plan2040-pc (made if missing)
+     Commands run only from the list in ~/.config/p9pc/allow (one command
+     name per line, empty or missing: none), read at every run. A pipeline
+     (a | b) runs if every command is listed. No shell: ; & $ ` > < ( ) \\
+     and quotes are refused, so a line from a board can't slip anything
+     else in. At most 5 s and 4 KB of output per run, as you (not root).
+     No background jobs (&) on the PC yet.
+
+Which way a message goes: requests have even 9P type numbers, replies odd.
+From the board, a request goes to p9pc's server (2), a reply to Linux (1).
+
+Framing, as the boards frame 9P on a serial line (9p/frame.cpp):
+0x00 | COBS(message | CRC-16/CCITT-FALSE, low byte first) | 0x00. A frame
+with a bad CRC is dropped and counted. Plan 9's u9fs had the same place:
+9P on one side, Unix on the other.
+
+The board's error texts for Linux are printed here (Linux knows only its
+own list of 9P error texts and shows anything else as "Unknown error
+526"), but not "file does not exist": Linux asks whether names exist all
+the time, and "no" is a normal answer there.
 
 When the board goes away (unplugged, reset) p9pc closes Linux's
 connection, so the mount answers with errors at once instead of hanging,
@@ -34,22 +51,32 @@ words, on stderr.
 
 Plain Python 3, no extra packages (the port is set up with termios).
 """
-import errno
 import os
 import select
+import shlex
 import socket
+import stat as st
 import struct
+import subprocess
 import sys
 import termios
+import threading
 import time
 
 MSIZE_PC = 4096 + 24   # what the board takes in from the PC (9p/p9.h P9_MSIZE_PC)
+FILES = os.environ.get("P9PC_FILES") or os.path.expanduser("~/plan2040-pc")
+ALLOW = os.environ.get("P9PC_ALLOW") or os.path.expanduser("~/.config/p9pc/allow")
+RUN_SECONDS = 5        # as long as `cpu` waits on the board
+OUT_MAX = 4096         # a board's pipe buffer (STAGE_BUF)
+KEEP_SECONDS = 60      # a reserved or finished job nobody uses, as on the boards
 
 
 def say(msg):
     sys.stderr.write("p9pc: %s\n" % msg)
     sys.stderr.flush()
 
+
+# ── framing ──────────────────────────────────────────────────────────────
 
 def crc16(data):
     crc = 0xFFFF
@@ -104,6 +131,443 @@ def unframe(body):
     return msg if crc16(msg) == crc else None
 
 
+# ── 9P messages (9P2000, intro(5)) ───────────────────────────────────────
+
+Tversion, Tauth, Tattach, Terror, Tflush, Twalk, Topen, Tcreate = 100, 102, 104, 106, 108, 110, 112, 114
+Tread, Twrite, Tclunk, Tremove, Tstat, Twstat = 116, 118, 120, 122, 124, 126
+Rerror = 107
+NOFID = 0xFFFFFFFF
+DMDIR = 0x80000000
+QTDIR = 0x80
+OREAD, OWRITE, ORDWR, OEXEC, OTRUNC = 0, 1, 2, 3, 0x10
+
+
+class Msg:
+    """Reads the fields of one message in order."""
+    def __init__(self, b, off=7):
+        self.b, self.o = b, off
+
+    def u8(self):
+        v = self.b[self.o]; self.o += 1; return v
+
+    def u16(self):
+        v = struct.unpack_from("<H", self.b, self.o)[0]; self.o += 2; return v
+
+    def u32(self):
+        v = struct.unpack_from("<I", self.b, self.o)[0]; self.o += 4; return v
+
+    def u64(self):
+        v = struct.unpack_from("<Q", self.b, self.o)[0]; self.o += 8; return v
+
+    def s(self):
+        n = self.u16(); v = self.b[self.o:self.o + n].decode("utf-8", "replace"); self.o += n; return v
+
+    def data(self, n):
+        v = self.b[self.o:self.o + n]; self.o += n; return v
+
+
+def s9(text):
+    b = text.encode("utf-8")
+    return struct.pack("<H", len(b)) + b
+
+
+def reply(rtype, tag, body=b""):
+    return struct.pack("<IBH", 7 + len(body), rtype, tag) + body
+
+
+def qid(path, isdir):
+    h = 0xcbf29ce484222325                   # FNV-1a over the path, as the boards
+    for ch in path.encode():
+        h = ((h ^ ch) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return struct.pack("<BIQ", QTDIR if isdir else 0, 0, h)
+
+
+def dirent(path, name, isdir, length, mode=None, mtime=0):
+    if mode is None:
+        mode = (DMDIR | 0o555) if isdir else 0o444
+    body = struct.pack("<HI", 0, 0) + qid(path, isdir) + struct.pack("<IIIQ", mode, mtime, mtime, length)
+    body += s9(name) + s9("pc") + s9("pc") + s9("pc")
+    return struct.pack("<H", len(body)) + body
+
+
+# ── the PC's /proc: jobs from the boards ────────────────────────────────
+
+BAD_CHARS = set(";&$`><(){}\\\"'\n\r")
+
+
+def allowed():
+    try:
+        with open(ALLOW) as f:
+            return {l.strip() for l in f if l.strip() and not l.startswith("#")}
+    except OSError:
+        return set()
+
+
+class Job:
+    def __init__(self, jid):
+        self.id, self.state, self.cmd, self.out, self.why = jid, "reserved", "", b"", ""
+        self.since = time.time()
+        self.procs = []
+
+
+class Proc:
+    def __init__(self):
+        self.jobs = {}
+        self.lock = threading.Lock()
+
+    def tidy(self):
+        now = time.time()
+        for jid in list(self.jobs):
+            j = self.jobs[jid]
+            if j.state in ("reserved", "done", "failed") and now - j.since > KEEP_SECONDS:
+                del self.jobs[jid]
+
+    def clone(self):
+        with self.lock:
+            self.tidy()
+            jid = 1
+            while jid in self.jobs:
+                jid += 1
+            if jid > 20:
+                raise IOError("no free job slots on the PC (max 20)")
+            self.jobs[jid] = Job(jid)
+            return jid
+
+    def status(self, j):
+        if j.state == "failed":
+            return "failed: %s\n" % j.why
+        return j.state + "\n"
+
+    def ctl(self, j, text):
+        line = text.strip()
+        if line == "kill":
+            with self.lock:
+                for p in j.procs:
+                    try:
+                        p.kill()
+                    except OSError:
+                        pass
+                self.jobs.pop(j.id, None)
+            return
+        if not line.startswith("run "):
+            raise IOError("'%s': not a ctl message (run <command line>, kill)" % line)
+        if j.state != "reserved":
+            raise IOError("job %d is already in use (read /proc/clone for a new one)" % j.id)
+        cmd = line[4:].strip()
+        if cmd.endswith("&"):
+            raise IOError("background jobs on the PC: not yet")
+        bad = sorted(set(cmd) & BAD_CHARS)
+        if bad:
+            raise IOError("'%s' isn't allowed on the PC (no shell: plain words and |)" % "".join(bad))
+        stages = [shlex.split(s) for s in cmd.split("|")]
+        if not cmd or any(not s for s in stages):
+            raise IOError("empty pipeline stage")
+        ok = allowed()
+        for s in stages:
+            if "/" in s[0] or s[0] not in ok:
+                raise IOError("%s: not allowed on the PC (add it to %s)" % (s[0], ALLOW.replace(os.path.expanduser("~"), "~")))
+        j.cmd, j.state = cmd, "starting"
+        threading.Thread(target=self.run, args=(j, stages), daemon=True).start()
+
+    def run(self, j, stages):
+        try:
+            prev = None
+            for s in stages:
+                p = subprocess.Popen(s, stdin=prev.stdout if prev else subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=FILES)
+                if prev:
+                    prev.stdout.close()
+                j.procs.append(p)
+                prev = p
+            # Still "starting" while it runs: on the boards "running" means a
+            # background job, and cpu stops waiting at it.
+            out, err = prev.communicate(timeout=RUN_SECONDS)
+            codes = [p.wait(timeout=1) for p in j.procs]
+            j.out = out[:OUT_MAX]
+            bad = [(s[0], c) for s, c in zip(stages, codes) if c != 0]
+            if bad:
+                first = err.decode("utf-8", "replace").strip().splitlines()
+                j.why = "%s: exit %d%s" % (bad[0][0], bad[0][1], (": " + first[0][:60]) if first else "")
+                j.state = "failed"
+            else:
+                j.state = "done"
+        except subprocess.TimeoutExpired:
+            for p in j.procs:
+                p.kill()
+            j.why, j.state = "still running after %d s: stopped" % RUN_SECONDS, "failed"
+        except OSError as e:
+            j.why, j.state = "%s: %s" % (e.filename or stages[0][0], e.strerror), "failed"
+        j.since = time.time()
+
+
+# ── the PC's 9P server ──────────────────────────────────────────────────
+
+class Fid:
+    def __init__(self, path):
+        self.path, self.open, self.mode, self.value, self.dirdata = path, False, 0, None, None
+
+
+class Server:
+    """9P2000 for one board: /dev/sysname, /proc, /files (FILES)."""
+
+    def __init__(self, name="pc"):
+        self.name = name
+        self.fids = {}
+        self.msize = 1048
+        self.proc = Proc()
+        os.makedirs(FILES, exist_ok=True)
+
+    # what a path is: ("dir"|"file", details)
+    def kind(self, path):
+        if path in ("", "dev", "proc", "files"):
+            return "dir"
+        if path == "dev/sysname" or path == "proc/clone":
+            return "file"
+        parts = path.split("/")
+        if parts[0] == "proc" and len(parts) >= 2:
+            try:
+                jid = int(parts[1])
+            except ValueError:
+                return None
+            if jid not in self.proc.jobs:
+                return None
+            if len(parts) == 2:
+                return "dir"
+            return "file" if len(parts) == 3 and parts[2] in ("ctl", "cmd", "status", "out") else None
+        if parts[0] == "files":
+            real = self.real(path)
+            if real is None or not os.path.exists(real):
+                return None
+            return "dir" if os.path.isdir(real) else "file"
+        return None
+
+    def real(self, path):
+        """files/a/b -> ~/plan2040-pc/a/b, never outside it."""
+        rel = path[len("files"):].lstrip("/")
+        r = os.path.realpath(os.path.join(FILES, rel))
+        root = os.path.realpath(FILES)
+        return r if r == root or r.startswith(root + os.sep) else None
+
+    def children(self, path):
+        if path == "":
+            return ["dev", "proc", "files"]
+        if path == "dev":
+            return ["sysname"]
+        if path == "proc":
+            with self.proc.lock:
+                self.proc.tidy()
+                return ["clone"] + [str(j) for j in sorted(self.proc.jobs)]
+        if path.startswith("proc/"):
+            return ["ctl", "cmd", "status", "out"]
+        return sorted(os.listdir(self.real(path)))
+
+    def stat_of(self, path):
+        name = path.rsplit("/", 1)[-1] if path else "/"
+        k = self.kind(path)
+        if path == "files" or path.startswith("files/"):
+            r = self.real(path)
+            s = os.stat(r)
+            isdir = st.S_ISDIR(s.st_mode)
+            mode = (DMDIR | 0o775) if isdir else 0o664
+            return dirent(path, name, isdir, 0 if isdir else s.st_size, mode, int(s.st_mtime))
+        if path.startswith("proc/") and path.endswith("/out"):
+            j = self.proc.jobs[int(path.split("/")[1])]
+            return dirent(path, name, False, len(j.out), 0o444)
+        writable = path.endswith("/ctl")
+        return dirent(path, name, k == "dir", 0, None if k == "dir" else (0o664 if writable else 0o444))
+
+    def value(self, f):
+        """A short file's whole value, made at its first read."""
+        p = f.path
+        if p == "dev/sysname":
+            return (self.name + "\n").encode()
+        if p == "proc/clone":
+            return ("%d\n" % self.proc.clone()).encode()
+        jid, what = int(p.split("/")[1]), p.split("/")[2]
+        j = self.proc.jobs.get(jid)
+        if j is None:
+            raise IOError("no job %d" % jid)
+        return {"ctl": ("%d\n" % jid).encode(), "cmd": (j.cmd + "\n").encode() if j.cmd else b"",
+                "status": self.proc.status(j).encode(), "out": j.out}[what]
+
+    def handle(self, m):
+        typ, tag = m[4], struct.unpack_from("<H", m, 5)[0]
+        r = Msg(m)
+        try:
+            return self.dispatch(typ, tag, r)
+        except IOError as e:
+            return reply(Rerror, tag, s9(str(e)))
+        except OSError as e:
+            return reply(Rerror, tag, s9(e.strerror or "failed"))
+        except (struct.error, IndexError, KeyError, ValueError):
+            return reply(Rerror, tag, s9("not a valid request"))
+
+    def fid(self, n):
+        if n not in self.fids:
+            raise IOError("unknown fid")
+        return self.fids[n]
+
+    def dispatch(self, typ, tag, r):
+        if typ == Tversion:
+            msize, version = r.u32(), r.s()
+            self.fids.clear()
+            self.msize = min(msize, 1048)
+            return reply(typ + 1, tag, struct.pack("<I", self.msize) + s9("9P2000" if version.startswith("9P2000") else "unknown"))
+        if typ == Tauth:
+            raise IOError("no authentication required")
+        if typ == Tattach:
+            fid = r.u32()
+            if fid in self.fids:
+                raise IOError("fid in use")
+            self.fids[fid] = Fid("")
+            return reply(typ + 1, tag, qid("", True))
+        if typ == Tflush:
+            return reply(typ + 1, tag)
+        if typ == Twalk:
+            fid, newfid, n = r.u32(), r.u32(), r.u16()
+            f = self.fid(fid)
+            names = [r.s() for _ in range(n)]
+            path, qids = f.path, b""
+            for i, w in enumerate(names):
+                if w == "..":
+                    nxt = path.rsplit("/", 1)[0] if "/" in path else ""
+                elif not w or w == "." or "/" in w:
+                    break
+                else:
+                    nxt = (path + "/" + w) if path else w
+                k = self.kind(nxt)
+                if k is None:
+                    if i == 0:
+                        raise IOError("file does not exist")
+                    break
+                path = nxt
+                qids += qid(path, k == "dir")
+            if len(qids) // 13 == n:
+                if newfid != fid and newfid in self.fids:
+                    raise IOError("fid in use")
+                self.fids[newfid] = Fid(path)
+            return reply(typ + 1, tag, struct.pack("<H", len(qids) // 13) + qids)
+        if typ == Topen:
+            fid, mode = r.u32(), r.u8()
+            f = self.fid(fid)
+            k = self.kind(f.path)
+            if k is None:
+                raise IOError("file does not exist")
+            writing = (mode & 3) in (OWRITE, ORDWR) or mode & OTRUNC
+            if writing and k == "dir":
+                raise IOError("is a directory")
+            if writing and not (f.path.startswith("files/") or f.path.endswith("/ctl")):
+                raise IOError("read-only on the PC")
+            if f.path.startswith("files/") and k == "file" and mode & OTRUNC:
+                open(self.real(f.path), "wb").close()
+            f.open, f.mode = True, mode
+            return reply(typ + 1, tag, qid(f.path, k == "dir") + struct.pack("<I", 1024))
+        if typ == Tcreate:
+            fid, name, perm, mode = r.u32(), r.s(), r.u32(), r.u8()
+            f = self.fid(fid)
+            if not (f.path == "files" or f.path.startswith("files/")) or self.kind(f.path) != "dir":
+                raise IOError("files can only be made in /n/pc/files")
+            if not name or name in (".", "..") or "/" in name:
+                raise IOError("not a valid name")
+            path = f.path + "/" + name
+            real = self.real(path)
+            if real is None:
+                raise IOError("not a valid name")
+            if perm & DMDIR:
+                os.mkdir(real)
+            else:
+                open(real, "wb").close()
+            f.path, f.open, f.mode = path, True, mode
+            return reply(typ + 1, tag, qid(path, bool(perm & DMDIR)) + struct.pack("<I", 1024))
+        if typ == Tread:
+            fid, offset, count = r.u32(), r.u64(), r.u32()
+            f = self.fid(fid)
+            count = min(count, self.msize - 24, 1024)
+            if self.kind(f.path) == "dir":
+                if offset == 0 or f.dirdata is None:
+                    f.dirdata = b"".join(self.stat_of((f.path + "/" + c) if f.path else c) for c in self.children(f.path))
+                # whole entries only, from where the last read stopped
+                out, o = b"", offset
+                while o < len(f.dirdata):
+                    n = struct.unpack_from("<H", f.dirdata, o)[0] + 2
+                    if len(out) + n > count:
+                        break
+                    out += f.dirdata[o:o + n]
+                    o += n
+                return reply(typ + 1, tag, struct.pack("<I", len(out)) + out)
+            if f.path.startswith("files/"):
+                with open(self.real(f.path), "rb") as fh:
+                    fh.seek(offset)
+                    data = fh.read(count)
+            else:
+                if offset == 0 or f.value is None:
+                    f.value = self.value(f)
+                data = f.value[offset:offset + count]
+            return reply(typ + 1, tag, struct.pack("<I", len(data)) + data)
+        if typ == Twrite:
+            fid, offset, count = r.u32(), r.u64(), r.u32()
+            data = r.data(count)
+            f = self.fid(fid)
+            if f.path.startswith("files/"):
+                with open(self.real(f.path), "r+b") as fh:
+                    fh.seek(offset)
+                    fh.write(data)
+                return reply(typ + 1, tag, struct.pack("<I", len(data)))
+            if f.path.endswith("/ctl"):
+                j = self.proc.jobs.get(int(f.path.split("/")[1]))
+                if j is None:
+                    raise IOError("no job")
+                self.proc.ctl(j, data.decode("utf-8", "replace"))
+                return reply(typ + 1, tag, struct.pack("<I", len(data)))
+            raise IOError("read-only on the PC")
+        if typ == Tclunk:
+            self.fids.pop(r.u32(), None)
+            return reply(typ + 1, tag)
+        if typ == Tremove:
+            fid = r.u32()
+            f = self.fids.pop(fid, None)
+            if f is None:
+                raise IOError("unknown fid")
+            if not f.path.startswith("files/"):
+                raise IOError("only files in /n/pc/files can be removed")
+            real = self.real(f.path)
+            if os.path.isdir(real):
+                os.rmdir(real)
+            else:
+                os.unlink(real)
+            return reply(typ + 1, tag)
+        if typ == Tstat:
+            f = self.fid(r.u32())
+            if self.kind(f.path) is None:
+                raise IOError("file does not exist")
+            d = self.stat_of(f.path)
+            return reply(typ + 1, tag, struct.pack("<H", len(d)) + d)
+        if typ == Twstat:
+            f = self.fid(r.u32())
+            r.u16(); r.u16(); r.u16(); r.u32(); r.data(13)
+            mode, _, _, length = r.u32(), r.u32(), r.u32(), r.u64()
+            name = r.s()
+            if not f.path.startswith("files/"):
+                if length == 0 and not name:
+                    return reply(typ + 1, tag)        # a device or job file: as is
+                raise IOError("only files in /n/pc/files can be changed")
+            real = self.real(f.path)
+            if mode != 0xFFFFFFFF:
+                raise IOError("changing permissions: not supported")
+            if length != 0xFFFFFFFFFFFFFFFF:
+                os.truncate(real, length)
+            if name:
+                if "/" in name or name in (".", ".."):
+                    raise IOError("a new name, without '/' (9P renames within a directory)")
+                newpath = f.path.rsplit("/", 1)[0] + "/" + name
+                os.rename(real, self.real(newpath))
+                f.path = newpath
+            return reply(typ + 1, tag)
+        raise IOError("not a request")
+
+
+# ── the port and Linux's socket ─────────────────────────────────────────
+
 def open_port(path):
     """The port raw, as a plain byte pipe: no echo, no line editing, no
     CR/LF changes, no hangup on the modem lines."""
@@ -134,42 +598,65 @@ class BoardGone(Exception):
     pass
 
 
-def serve_one(conn, port, stats):
-    """Carry messages until Linux hangs up (unmount) or the board goes."""
+def carry(listener, port, server, stats):
+    """One port's life: Linux's mounts come and go, the board's requests
+    are served, until the board goes away."""
+    conn = None
     from_linux = bytearray()
     from_board = bytearray()
-    while True:
-        r, _, _ = select.select([conn, port], [], [], 1.0)
-        if conn in r:
-            data = conn.recv(65536)
-            if not data:
-                return                                   # unmounted, or the mount failed
-            from_linux += data
-            while len(from_linux) >= 4:
-                size = struct.unpack_from("<I", from_linux)[0]
-                if size < 7 or size > MSIZE_PC:
-                    say("Linux sent a %d-byte message; the board takes 7 to %d: closing the mount" % (size, MSIZE_PC))
-                    return
-                if len(from_linux) < size:
-                    break
-                msg = bytes(from_linux[:size])
-                del from_linux[:size]
+
+    def drop_conn(why):
+        nonlocal conn
+        if conn:
+            conn.close()
+            conn = None
+            from_linux.clear()
+            say("connection closed (%s; %d messages to the board, %d back, %d bad frames)" %
+                (why, stats["to_board"], stats["to_linux"], stats["bad"]))
+
+    try:
+        while True:
+            watch = [listener, port] + ([conn] if conn else [])
+            r, _, _ = select.select(watch, [], [], 1.0)
+            if listener in r:
+                c, _ = listener.accept()
+                if conn:
+                    c.close()
+                    say("a second mount at the same time: refused (one per board)")
+                else:
+                    conn = c
+                    say("Linux connected (a mount)")
+            if conn and conn in r:
+                data = conn.recv(65536)
+                if not data:
+                    drop_conn("unmounted, or the mount failed")
+                else:
+                    from_linux += data
+                    while len(from_linux) >= 4:
+                        size = struct.unpack_from("<I", from_linux)[0]
+                        if size < 7 or size > MSIZE_PC:
+                            say("Linux sent a %d-byte message; the board takes 7 to %d" % (size, MSIZE_PC))
+                            drop_conn("a message too big")
+                            break
+                        if len(from_linux) < size:
+                            break
+                        msg = bytes(from_linux[:size])
+                        del from_linux[:size]
+                        try:
+                            write_all(port, frame(msg))
+                        except OSError as e:
+                            raise BoardGone(e)
+                        stats["to_board"] += 1
+            if port in r:
                 try:
-                    write_all(port, frame(msg))
+                    data = os.read(port, 65536)
+                except BlockingIOError:
+                    data = None
                 except OSError as e:
                     raise BoardGone(e)
-                stats["to_board"] += 1
-        if port in r:
-            try:
-                data = os.read(port, 65536)
-            except BlockingIOError:
-                data = None
-            except OSError as e:
-                raise BoardGone(e)
-            if data == b"":
-                raise BoardGone("end of file")
-            if data:
-                for b in data:
+                if data == b"":
+                    raise BoardGone("end of file")
+                for b in data or b"":
                     if b != 0:
                         from_board.append(b)
                         if len(from_board) > 2 * MSIZE_PC:
@@ -179,18 +666,34 @@ def serve_one(conn, port, stats):
                         continue                         # a frame starts
                     msg = unframe(bytes(from_board))
                     from_board.clear()
-                    if msg is None:
+                    if msg is None or len(msg) < 7:
                         stats["bad"] += 1
                         continue
-                    conn.sendall(msg)
+                    if msg[4] & 1 == 0:                  # a request: the PC's server answers
+                        stats["requests"] += 1
+                        try:
+                            write_all(port, frame(server.handle(msg)))
+                        except OSError as e:
+                            raise BoardGone(e)
+                        continue
+                    if conn is None:
+                        continue                         # a reply for a mount that's gone
+                    try:
+                        conn.sendall(msg)
+                    except OSError:
+                        drop_conn("Linux went away")
+                        continue
                     stats["to_linux"] += 1
-                    if len(msg) >= 9 and msg[4] == 107:      # Rerror: say the board's words
+                    if len(msg) >= 9 and msg[4] == Rerror:
                         n = msg[7] | (msg[8] << 8)
                         why = msg[9:9 + n].decode("utf-8", "replace")
                         # Not an error to show: Linux asks whether a name exists
                         # all the time (cp before it creates, a desktop's .Trash).
                         if why != "file does not exist":
                             say("the board says: %s" % why)
+    finally:
+        if conn:
+            conn.close()
 
 
 def main():
@@ -207,7 +710,8 @@ def main():
     listener.bind(sock_path)
     listener.listen(1)
 
-    stats = {"to_board": 0, "to_linux": 0, "bad": 0}
+    server = Server()
+    stats = {"to_board": 0, "to_linux": 0, "bad": 0, "requests": 0}
     waiting_said = False
     try:
         while True:
@@ -220,17 +724,10 @@ def main():
                 time.sleep(1)
                 continue
             waiting_said = False
-            say("%s open; mount %s now (on the board: serve /dev/usb9p)" % (port_path, sock_path))
+            say("%s open; mount %s now (on the board: serve /dev/usb9p); "
+                "the board can import the PC (import /dev/usb9p), files in %s" % (port_path, sock_path, FILES))
             try:
-                while True:
-                    conn, _ = listener.accept()
-                    say("Linux connected (a mount)")
-                    try:
-                        serve_one(conn, port, stats)
-                        say("connection closed (unmounted, or the mount failed; %d messages to the board, %d back, %d bad frames)" %
-                            (stats["to_board"], stats["to_linux"], stats["bad"]))
-                    finally:
-                        conn.close()
+                carry(listener, port, server, stats)
             except BoardGone as e:
                 say("%s: the board went away (%s); the mount gives errors now: "
                     "unmount it, and mount again when the board is back" % (port_path, e))

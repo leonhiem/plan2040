@@ -1761,6 +1761,43 @@ job): the two links don't disturb each other. No firmware change needed.
 - Step 5: beta on its own cable; step 6: the PC as a 9P server
   (`/n/pc`, `cpu pc`).
 
+### 7f. The PC's files on a board: `/n/pc`, `cpu pc` — built 2026-12-02 (branch `pcsrv`)
+
+Step 6, the last of the order (plan2040_ideas `IDEAS.md` 8.1).
+
+**Decided (Leon, 2026-12-02):**
+- `/n/pc`: `dev/sysname`, `proc` (the boards' own, so `cpu pc` works
+  unchanged), `files` = `~/plan2040-pc` on the PC.
+- Commands only from `~/.config/p9pc/allow` (empty by default); no
+  shell (`` ; & $ ` > < ( ) \ `` and quotes refused); 5 s, 4 KB; run as
+  the user; no background jobs on the PC yet.
+
+**Built:**
+- Board: `9p/mnt.cpp`: one import per link (state per import, the burst
+  machinery shared; a mount_t's functions per link pick the import);
+  `import /dev/eia0 | /dev/usb9p [/n/<name>]`; `/dev/9p` lists each import;
+  `cpu`'s hint for `/n/pc` says `/dev/usb9p`. Cost: +2.0 KB flash.
+- PC: `tools/p9pc` is also a 9P server for the board (requests from the
+  board answered, replies to Linux's mount): `Server`, `Proc` (jobs in a
+  thread, "starting" until done, as the boards: "running" means a
+  background job there), files under `~/plan2040-pc` (never outside it).
+  One loop for both directions; the board can use `/n/pc` without a
+  Linux mount.
+- Tests: `imptest` (two imports at once against the real server, over a
+  faked loop: import, use, a link cut and back, unmount); on the PC
+  `p9pc`'s server alone (23 checks), the Linux direction (13), and the
+  whole step-6 chain with the board's real client and `cpu`.
+
+**Board-tested 2026-12-02** (README test log): `import /dev/usb9p`,
+`cpu pc date`/`uptime`, refused `ls`, `cp` to `/n/pc/files`, `cpu pc`
+alone, both directions at once, `/n/pc` from `/fram/boot`. How to repeat
+steps 4-6: README, "Trying it: two boards and a PC".
+
+**Open:**
+- Background jobs on the PC (`cpu pc '... &'`).
+- A `/dev/sysstat` on the PC and the boards (how busy; section 3).
+- Hops (`/n/alpha/n/beta`) still not served.
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin

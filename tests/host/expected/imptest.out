@@ -1,0 +1,33 @@
+fram: no filesystem, run: mkfs /fram
+-- two imports
+0 /n/alpha
+-1 /n/alpha: already imported over /dev/eia0
+0 /n/pc
+-1 /dev/usb9p: already imported as /n/pc
+import: /n/alpha up (/dev/eia0)
+import: /n/pc up (/dev/usb9p)
+-- both in use
+/n/alpha/dev/sysname: alpha
+/n/pc/dev/sysname: alpha
+/n/alpha/fram/x: over usb
+  /n/pc/fram/x 9
+/n/pc/fram/x after rm: /n/pc/fram/x: 'x': file does not exist
+-- the PC switched off: /n/pc down, /n/alpha goes on
+/n/pc/dev/sysname: no answer from pc (300 ms); retrying every second
+/n/pc/dev/sysname: pc: no answer for 0 s; retrying every second
+/n/alpha/dev/sysname: alpha
+import: /n/alpha up (/dev/eia0)
+import: /n/pc down for 0 s, retrying every second (/dev/usb9p)
+/n/pc: ok again
+import: /n/alpha up (/dev/eia0)
+import: /n/pc up (/dev/usb9p)
+/n/pc/dev/sysname: alpha
+-- unmount one
+0 /n/pc unmounted
+-1 /n/pc: not imported; imported: /n/alpha
+import: /n/alpha up (/dev/eia0)
+0 /n/pc
+import: /n/alpha up (/dev/eia0)
+import: /n/pc up (/dev/usb9p)
+all ok
+exit 0

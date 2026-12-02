@@ -55,9 +55,10 @@ int  srv_fids(int link);                         // in use
 void srv_request(int link, uint8_t *msg, unsigned n);   // a T-message arrived
 
 // The client (9p/mnt.cpp).
-int  mnt_import(const char *mountpoint, char *msg, int msglen); // 0, or -1 (msg says why)
+// One import per link (2026-12-02): /n/beta over the UART, /n/pc over USB.
+int  mnt_import(int link, const char *mountpoint, char *msg, int msglen); // 0, or -1 (msg says why)
 int  mnt_unmount(const char *mountpoint, char *msg, int msglen);
-void mnt_reply(uint8_t *msg, unsigned n);        // an R-message arrived
+void mnt_reply(int link, uint8_t *msg, unsigned n); // an R-message arrived on link
 void mnt_tick(void);                             // retry a link that went quiet
 int  mnt_status(char *buf, int len);
 

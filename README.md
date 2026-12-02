@@ -636,7 +636,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `df` | `df` | Total, used and free space on every mount. |
 | `mkfs` | `mkfs /fram` | Format: every file on it is gone. Never happens on its own. |
 | `serve` | `serve [-r \| off] [/dev/eia0 \| /dev/usb9p]` | Answer 9P over a link: `/dev/eia0` (the other board; the default) or `/dev/usb9p` (the PC, `tools/p9pc`): all of this board's devices and `/fram` files, or read-only. Each link on its own: both can be served at once. Nothing is served until a `serve` line says so. Plan 9's `exportfs`. |
-| `import` | `import /dev/eia0 [/n/<name>]` | The other board's files here, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
+| `import` | `import /dev/eia0 \| /dev/usb9p [/n/<name>]` | The other board's files (`/dev/eia0`) or the PC's (`/dev/usb9p`, see [/n/pc](#the-pcs-files-on-a-board-npc)) here, one import per link, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
 | `cpu` | `cpu <board> <command line>`, `cpu <board> jobs`, `cpu <board> kill <n>` | Run a command line on another board (imported as `/n/<board>`), over its `/proc`; the output is `cpu`'s, so it pipes. A quoted `&` starts a background job there. See [cpu](#cpu-running-work-on-another-board). Plan 9's `cpu`. |
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
 | `hexdump` | `hexdump [-s off] [-n len] [path]` | Hex + ASCII, `hexdump -C` layout, of a path or piped input. Repeated lines become `*`. See [hexdump](#hexdump). |
@@ -741,6 +741,133 @@ $ sudo umount /mnt/alpha
   wstat of length 0 and a new time first: length 0 empties a `/fram`
   file (a device or a `/proc` file: taken as is), times are taken and
   ignored (none kept yet). Other lengths, permissions, owners: refused.
+
+### The PC's files on a board (`/n/pc`)
+
+Since 2026-12-02 (cpu_rp2040, step 6): the other direction over the same
+USB port. `tools/p9pc` is also a 9P server, and a board imports the PC as
+`/n/pc`, as it imports another board:
+
+| Path | What it is |
+|---|---|
+| `/n/pc/dev/sysname` | `pc` |
+| `/n/pc/proc` | the boards' own `/proc` (`clone`, `N/ctl`, `cmd`, `status`, `out`): `cpu pc ...` works unchanged |
+| `/n/pc/files` | the folder `~/plan2040-pc` on the PC (made if missing): backups, logs, files bigger than 1 KB |
+
+```
+alpha% import /dev/usb9p /n/pc
+/n/pc
+alpha% cpu pc date
+Wed Dec  2 23:36:23 +07 2026
+alpha% cpu pc ls
+cpu: pc: ls: not allowed on the PC (add it to ~/.config/p9pc/allow)
+alpha% cp /fram/boot /n/pc/files/alpha-boot
+```
+
+- **Commands run only from a list you write**, `~/.config/p9pc/allow`,
+  one command name per line (`#` comments). Empty or missing: none. It is
+  read at every run, so an edit counts at once.
+- **No shell**: plain words, and `|` between commands that are all on
+  the list. `` ; & $ ` > < ( ) \ `` and quotes are refused in words, so a
+  line from a board can't slip anything else in; so is a path as the
+  command (`/bin/ls`).
+- **At most 5 s and 4 KB of output** per run (as long as `cpu` waits; a
+  board's pipe buffer). A longer run is stopped: `failed: still running
+  after 5 s: stopped`. Commands run as you, in `~/plan2040-pc`.
+- **No background jobs (`&`) on the PC** yet.
+- **Both directions at once** on one port: requests from the board go to
+  `p9pc`'s server, replies to Linux's mount (9P requests have even type
+  numbers, replies odd).
+- **`import /dev/usb9p /n/pc` in `/fram/boot`**: with the name given it
+  mounts even when `p9pc` isn't running yet, and keeps trying (`/n/pc:
+  ok again`). Without a name it asks the PC its name, and gives up if
+  the PC doesn't answer.
+- A board has **one import per link**: `/n/beta` over the UART and
+  `/n/pc` over USB at the same time (`cat /dev/9p`).
+
+### Trying it: two boards and a PC (steps 4-6)
+
+To repeat the experiments of 2026-12-02 (README test log). Needed:
+
+- **Both boards** on firmware with step 6 (main after `pcsrv`):
+  `cat /dev/version`, `help` shows `cpu <board>`; `import /dev/usb9p`
+  must not say "only /dev/eia0".
+- **Each board straight into the PC**, no USB hub (TODO.md 7d), the UART
+  between them as before (TX 28, RX 29, CTS 18, RTS 19, crossed).
+- **The udev rule** `99-plan2040.rules` (plan2040_ideas) for `/dev/alpha`,
+  `/dev/alpha-9p`, `/dev/beta`, `/dev/beta-9p`.
+- **The allow-list** on the PC:
+  ```
+  mkdir -p ~/.config/p9pc
+  printf 'date\nuptime\necho\n' > ~/.config/p9pc/allow
+  ```
+
+**1. The boot scripts.** `/fram/boot` on alpha (beta the same with
+`/n/alpha` in its second import line):
+```
+date
+toggle /dev/buttons/lamp /dev/lamp &
+serve
+import /dev/eia0 /n/beta
+serve /dev/usb9p
+import /dev/usb9p /n/pc
+```
+(Add lines with `cat >> /fram/boot`, end with `.`.) After a reboot, each
+board serves the other board and the PC, and imports both.
+
+**2. On the PC: mount both boards.**
+```
+cd ~/pico/plan2040/          # or wherever the repo is
+tools/p9mount alpha beta     # /mnt/alpha, /mnt/beta; tools/p9mount -l lists them
+cat /mnt/alpha/dev/sysname /mnt/beta/dev/sysname
+ls -l /mnt/alpha/fram /mnt/beta/fram
+cp /mnt/alpha/fram/boot /mnt/beta/fram/alphaboot     # alpha -> beta, through the PC
+echo on > /mnt/alpha/dev/lamp                         # alpha's lamp, from the PC
+cat /mnt/beta/proc/clone                              # say 2: a job on beta, from the PC
+echo run cat /dev/uptime > /mnt/beta/proc/2/ctl
+cat /mnt/beta/proc/2/out
+echo kill > /mnt/beta/proc/2/ctl
+```
+`/tmp/p9pc-alpha.log` has `p9pc`'s messages (a board's error words, a
+board going away). `tools/p9mount -u alpha beta` unmounts and stops.
+
+**3. On alpha: beta over the UART, the PC over USB.**
+```
+cat /dev/9p                          # both links, both imports up
+cat /n/beta/dev/uptime               # beta, over the UART
+cpu beta date                        # runs on beta
+cpu pc date                          # runs on the PC
+cpu pc uptime
+cpu pc ls                            # refused: not on the list
+cp /fram/boot /n/pc/files/alpha-boot # a backup on the PC: ~/plan2040-pc/alpha-boot
+ls /n/pc/files
+cpu beta                             # beta% prompt: lines run on beta
+cat /dev/sysname
+exit
+cpu pc                               # pc% prompt: lines run on the PC
+date
+exit
+```
+
+**4. On beta: the same the other way round.**
+```
+cat /n/alpha/dev/uptime
+cpu alpha date
+cpu pc echo hello from beta
+cat /n/pc/files/alpha-boot           # alpha's backup, read on beta through the PC
+```
+
+**5. Everything at once.** On alpha a background job over the UART
+(`cat /n/beta/dev/uptime > /dev/cons &`, stop it with `kill %N`), while
+the PC copies between the boards and a board runs `cpu pc date`: the
+links don't disturb each other (`cat /dev/9p`: frames grow, `bad_crc` 0).
+
+**6. Something goes away.**
+- Stop `p9pc` (`tools/p9mount -u alpha`): on alpha `/n/pc` says `down
+  since ...` in words, `/n/beta` goes on; start it again: `/n/pc: ok
+  again`.
+- Reset beta: alpha's `/n/beta` goes down and comes back; on the PC
+  `/mnt/beta` gives errors at once (unmount, mount again).
 
 ### cpu: running work on another board
 
@@ -2550,6 +2677,22 @@ builds 1-3; alpha alone, straight into the PC; Slackware 15, Linux
 | `cat /dev/9p` on both | ok: alpha UART 2524 frames, USB 65; beta UART 730 (`bad_cobs 1`: one garbled frame since boot, dropped), USB 48; no CRC errors |
 | `tools/p9mount alpha beta`, `-l`, `-u alpha beta`, `-l` | ok: both mounted and listed; unmounted, `p9pc` stopped, `no boards` |
 | beta: `serve off /dev/usb9p`; PC: `tools/p9mount beta` | ok: fails in words: `beta doesn't serve (no serve line)`, the hint `serve /dev/usb9p`; after it, mounts |
+
+**2026-12-02, the PC's files on alpha: `/n/pc`** (step 6, branch `pcsrv`,
+build "pcsrv 1" on alpha; beta on `main` 6ecde71; each straight into the
+PC; allow-list `date uptime echo`):
+
+| Test | Result |
+|---|---|
+| alpha: `import /dev/usb9p` | ok: `/n/pc` |
+| `cat /dev/9p` | ok: both links; `import: /n/beta up (/dev/eia0)`, `import: /n/pc up (/dev/usb9p)` |
+| `ls /n/pc`, `cat /n/pc/dev/sysname` | ok: `dev/ proc/ files/`, `pc` |
+| `cpu pc date`, `cpu pc uptime` | ok: the PC's date and uptime |
+| `cpu pc ls` | ok: refused: `cpu: pc: ls: not allowed on the PC (add it to ~/.config/p9pc/allow)` |
+| `cp /fram/boot /n/pc/files/alpha-boot`, `ls /n/pc/files`; PC: `cat ~/plan2040-pc/alpha-boot` | ok: alpha's boot script, a real file on the PC |
+| `cpu pc`, `date`, `exit` | ok: `pc%` prompt, the PC's date, back to `alpha%` |
+| meanwhile PC: `cat /mnt/alpha/dev/sysname` | ok: `alpha`: both directions on one port |
+| `import /dev/usb9p /n/pc` in `/fram/boot`, reboot | ok: `/n/pc` at boot; `/n/beta` came a moment later (`/n/beta: ok again`) |
 
 ## `bringup` — board test
 

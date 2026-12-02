@@ -26,8 +26,11 @@
  * locally; `rm` is Tremove; `mv` within a directory is a wstat of the
  * name; `ls /n/beta/dev` reads the directory (its entries are Dirs,
  * stat(5)); reads at an offset go over as such (`hexdump -s 0x1000
- * /n/beta/dev/fram`); `unmount /n/beta` undoes the import. One link, one
- * import.
+ * /n/beta/dev/fram`); `unmount /n/beta` undoes the import.
+ *
+ * One import per link (2026-12-02, step 6): /n/beta over the UART and
+ * /n/pc over USB (import /dev/usb9p; the PC's tools/p9pc serves it) at
+ * the same time.
  */
 #include "9p/p9.h"
 #include "kernel/fs.h"
@@ -65,12 +68,26 @@ static uint32_t nextfid = 1;
 static uint8_t cbuf[P9_MSIZE];   // a request being sent
 static Fcall   t, rin;           // static: ~400 bytes each, kept off the stack
 
-static char prefix[20];          // "/n/beta"
-static char remote[16] = "the other board";
-static bool mounted, up;
-static uint32_t down_since, next_try;
-static int  ping;                // retrying: 1 waits for Rversion, 2 for Rattach
-static uint16_t ping_tag;
+// One import per link (2026-12-02, step 6): /n/beta over the UART and
+// /n/pc over USB at the same time. What belongs to one import is here;
+// the burst above (pend[], the buffers) is shared, as only one client
+// request runs at a time. I and L are the import (and its link) of the
+// request being made: set by use(), from each import's own mount_t
+// functions (at the end).
+typedef struct {
+    char prefix[20];             // "/n/beta"
+    char remote[16];             // its name, for messages
+    bool mounted, up;
+    uint32_t down_since, next_try;
+    int  ping;                   // retrying: 1 waits for Rversion, 2 for Rattach
+    uint16_t ping_tag;
+} Import;
+
+static Import imports[NLINK];
+static Import *I = &imports[0];
+static int L = LINK_EIA;
+
+static void use(int link) { L = link; I = &imports[link]; }
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -108,16 +125,16 @@ static bool send(char *dest, int destlen)
     p->destlen = destlen;
     unsigned n = convS2M(&t, cbuf, sizeof(cbuf));
     if (!n) { werrstr("can't make a 9P message (type %d)", t.type); return false; }
-    return link_send(LINK_EIA, cbuf, n);
+    return link_send(L, cbuf, n);
 }
 
 static void went_down(void)
 {
-    if (!up) return;
-    up = false;
-    down_since = now_ms();
-    next_try = down_since + MNT_RETRY_MS;
-    ping = 0;
+    if (!I->up) return;
+    I->up = false;
+    I->down_since = now_ms();
+    I->next_try = I->down_since + MNT_RETRY_MS;
+    I->ping = 0;
 }
 
 static bool wait_all(void)
@@ -132,7 +149,7 @@ static bool wait_all(void)
         if ((int32_t)(now_ms() - until) >= 0) {
             active = false;
             werrstr("no answer from %s (%d ms); retrying every second",
-                    remote, MNT_TIMEOUT_MS);
+                    I->remote, MNT_TIMEOUT_MS);
             went_down();
             return false;
         }
@@ -150,20 +167,42 @@ static bool send_failed(void)
 
 static bool usable(void)
 {
-    if (up) return true;
-    werrstr("%s: no answer for %lu s; retrying every second", remote,
-            (unsigned long)((now_ms() - down_since) / 1000));
+    if (I->up) return true;
+    werrstr("%s: no answer for %lu s; retrying every second", I->remote,
+            (unsigned long)((now_ms() - I->down_since) / 1000));
     return false;
 }
 
-void mnt_reply(uint8_t *msg, unsigned n)
+static void mnt_ping_reply(void);
+static void mnt_burst_reply(void);
+
+// A reply arrived on link `link`: for that import's background retry, or
+// for the burst being waited for (only if it is on the same link).
+void mnt_reply(int link, uint8_t *msg, unsigned n)
 {
+    if (link < 0 || link >= NLINK) return;
     if (convM2S(msg, n, &rin) != n) return;
-    if (ping && rin.tag == ping_tag) {               // the background retry
-        if (ping == 1 && rin.type == Rversion) {
+    Import *was = I;
+    int wasl = L;
+    Import *im = &imports[link];
+    if (im->ping && rin.tag == im->ping_tag) {         // the background retry
+        use(link);
+        mnt_ping_reply();
+        I = was; L = wasl;
+        return;
+    }
+    if (!active || link != L) return;                  // late, or not this burst's link
+    mnt_burst_reply();
+}
+
+// The background retry's reply (I is its import).
+static void mnt_ping_reply(void)
+{
+    {
+        if (I->ping == 1 && rin.type == Rversion) {
             memset(&t, 0, sizeof(t));
             t.type = Tattach;
-            t.tag = ping_tag = newtag();
+            t.tag = I->ping_tag = newtag();
             t.fid = ROOTFID;
             t.afid = NOFID;
             char me[16];
@@ -171,17 +210,20 @@ void mnt_reply(uint8_t *msg, unsigned n)
             t.uname = me;
             t.aname = "";
             unsigned m = convS2M(&t, cbuf, sizeof(cbuf));
-            ping = (m && link_send(LINK_EIA, cbuf, m)) ? 2 : 0;
-        } else if (ping == 2 && rin.type == Rattach) {
-            ping = 0;
-            up = true;
-            printf("%s: ok again\n", prefix);
+            I->ping = (m && link_send(L, cbuf, m)) ? 2 : 0;
+        } else if (I->ping == 2 && rin.type == Rattach) {
+            I->ping = 0;
+            I->up = true;
+            printf("%s: ok again\n", I->prefix);
         } else {
-            ping = 0;                                // try again in a second
+            I->ping = 0;                                // try again in a second
         }
-        return;
     }
-    if (!active) return;                             // late: its burst gave up
+}
+
+// A reply to the burst being waited for.
+static void mnt_burst_reply(void)
+{
     for (int i = 0; i < npend; i++) {
         Pend *p = &pend[i];
         if (p->done || p->tag != rin.tag) continue;
@@ -237,11 +279,11 @@ static bool attach(void)
     t.uname = me;
     t.aname = "";
     if (!send(0, 0)) return send_failed();
-    up = true;                       // so wait_all() can mark it down
+    I->up = true;                       // so wait_all() can mark it down
     if (!wait_all()) return false;
     if (is_error(0)) return false;
     if (strcmp(pend[0].version, P9_VERSION) != 0) {
-        werrstr("%s doesn't speak 9P2000 (says '%s')", remote, pend[0].version);
+        werrstr("%s doesn't speak 9P2000 (says '%s')", I->remote, pend[0].version);
         return false;
     }
     if (is_error(1)) return false;
@@ -591,12 +633,29 @@ static int mnt_df(int *free_bytes, int *total_bytes)
     return -1;
 }
 
-static const mount_t mnt = {
-    prefix, mnt_read, mnt_write, mnt_remove, mnt_list, mnt_format, mnt_df,
-    mnt_rename, 0, mnt_listdir, mnt_pread
+// Each import is a mount of its own (kernel/fs.h): its functions first
+// pick the import (use()), then do the work above. A mount_t's functions
+// get no pointer back to whose they are, hence one set per link.
+#define IMPORT_FUNCS(k) \
+    static int rd##k(const char *n, char *b, int l) { use(k); return mnt_read(n, b, l); } \
+    static int wr##k(const char *n, const char *b, int l, bool a) { use(k); return mnt_write(n, b, l, a); } \
+    static int rm##k(const char *n) { use(k); return mnt_remove(n); } \
+    static int ls##k(int i, char *n, int nl, int *sz) { use(k); return mnt_list(i, n, nl, sz); } \
+    static int mv##k(const char *f, const char *t2) { use(k); return mnt_rename(f, t2); } \
+    static int ld##k(const char *d, int i, char *n, int nl, int *sz) { use(k); return mnt_listdir(d, i, n, nl, sz); } \
+    static int pr##k(const char *n, char *b, int l, uint32_t o) { use(k); return mnt_pread(n, b, l, o); }
+IMPORT_FUNCS(0)
+IMPORT_FUNCS(1)
+static_assert(NLINK == 2, "one IMPORT_FUNCS() per link");
+
+static const mount_t mnts[NLINK] = {
+    { imports[0].prefix, rd0, wr0, rm0, ls0, mnt_format, mnt_df, mv0, 0, ld0, pr0 },
+    { imports[1].prefix, rd1, wr1, rm1, ls1, mnt_format, mnt_df, mv1, 0, ld1, pr1 },
 };
 
 /* ── import, the retry, status ─────────────────────────────────────── */
+
+static void mnt_tick_one(void);
 
 static bool valid_name(const char *s)
 {
@@ -606,12 +665,15 @@ static bool valid_name(const char *s)
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-'))
             return false;
     }
-    return n > 0 && n < (int)sizeof(remote);
+    return n > 0 && n < (int)sizeof(I->remote);
 }
 
-int mnt_import(const char *mountpoint, char *msg, int msglen)
+int mnt_import(int link, const char *mountpoint, char *msg, int msglen)
 {
-    if (mounted) { snprintf(msg, msglen, "already imported as %s", prefix); return -1; }
+    if (link < 0 || link >= NLINK) { snprintf(msg, msglen, "no such link"); return -1; }
+    use(link);
+    if (I->mounted) { snprintf(msg, msglen, "%s: already imported as %s", link_name(link), I->prefix); return -1; }
+    snprintf(I->remote, sizeof(I->remote), "%s", link == LINK_USB ? "the PC" : "the other board");
     const char *given = 0;
     if (mountpoint) {
         if (strncmp(mountpoint, "/n/", 3) != 0 || !valid_name(mountpoint + 3)) {
@@ -619,18 +681,18 @@ int mnt_import(const char *mountpoint, char *msg, int msglen)
             return -1;
         }
         given = mountpoint + 3;
-        snprintf(remote, sizeof(remote), "%s", given);
+        snprintf(I->remote, sizeof(I->remote), "%s", given);
     }
-    link_start(LINK_EIA);
+    if (!link_start(link)) { snprintf(msg, msglen, "%s", errstr()); return -1; }
     bool ok = attach();
     char name[16];
     if (given) {
         snprintf(name, sizeof(name), "%s", given);
     } else {
         if (!ok) {
-            if (!up) snprintf(msg, msglen, "no answer (%d ms): is the other board on, and does it run serve?", MNT_TIMEOUT_MS);
+            if (!I->up) snprintf(msg, msglen, "no answer (%d ms): is %s on, and does it serve? (the PC: tools/p9pc)", MNT_TIMEOUT_MS, I->remote);
             else     snprintf(msg, msglen, "%s", errstr());
-            up = false;
+            I->up = false;
             return -1;
         }
         char v[32];
@@ -644,61 +706,86 @@ int mnt_import(const char *mountpoint, char *msg, int msglen)
         while (k < n && v[k] != '\n' && v[k] != ' ' && k < (int)sizeof(name) - 1) { name[k] = v[k]; k++; }
         name[k] = '\0';
         if (!valid_name(name)) { snprintf(msg, msglen, "its name '%s' won't do for /n/", name); return -1; }
-        snprintf(remote, sizeof(remote), "%s", name);
+        snprintf(I->remote, sizeof(I->remote), "%s", name);
     }
-    snprintf(prefix, sizeof(prefix), "/n/%s", name);
-    fs_mount(&mnt);
-    mounted = true;
+    char want[20];
+    snprintf(want, sizeof(want), "/n/%s", name);
+    for (int k = 0; k < NLINK; k++)                 // two imports can't share a name
+        if (k != link && imports[k].mounted && !strcmp(want, imports[k].prefix)) {
+            snprintf(msg, msglen, "%s: already imported over %s", want, link_name(k));
+            return -1;
+        }
+    snprintf(I->prefix, sizeof(I->prefix), "%s", want);
+    fs_mount(&mnts[link]);
+    I->mounted = true;
     if (ok) {
-        snprintf(msg, msglen, "%s\n", prefix);
+        snprintf(msg, msglen, "%s\n", I->prefix);
     } else {
-        up = true;
+        I->up = true;
         went_down();
-        snprintf(msg, msglen, "%s: no answer yet; retrying every second\n", prefix);
+        snprintf(msg, msglen, "%s: no answer yet; retrying every second\n", I->prefix);
     }
     return 0;
 }
 
 void mnt_tick(void)
 {
-    if (!mounted || up) return;
+    for (int k = 0; k < NLINK; k++) {
+        use(k);
+        mnt_tick_one();
+    }
+}
+
+static void mnt_tick_one(void)
+{
+    if (!I->mounted || I->up) return;
     uint32_t now = now_ms();
-    if ((int32_t)(now - next_try) < 0) return;
-    next_try = now + MNT_RETRY_MS;
+    if ((int32_t)(now - I->next_try) < 0) return;
+    I->next_try = now + MNT_RETRY_MS;
     memset(&t, 0, sizeof(t));                  // Tversion, then Tattach in mnt_reply
     t.type = Tversion;
-    t.tag = ping_tag = NOTAG;
+    t.tag = I->ping_tag = NOTAG;
     t.msize = P9_MSIZE;
     t.version = P9_VERSION;
     unsigned m = convS2M(&t, cbuf, sizeof(cbuf));
-    ping = (m && link_send(LINK_EIA, cbuf, m)) ? 1 : 0;
+    I->ping = (m && link_send(L, cbuf, m)) ? 1 : 0;
 }
 
 int mnt_unmount(const char *mountpoint, char *msg, int msglen)
 {
-    if (!mounted || strcmp(mountpoint, prefix) != 0) {
-        snprintf(msg, msglen, "%s: not imported%s%s", mountpoint, mounted ? "; imported is " : "",
-                 mounted ? prefix : "");
+    int link = -1;
+    for (int k = 0; k < NLINK; k++)
+        if (imports[k].mounted && !strcmp(mountpoint, imports[k].prefix)) link = k;
+    if (link < 0) {
+        int n = snprintf(msg, msglen, "%s: not imported", mountpoint);
+        for (int k = 0; k < NLINK && n < msglen; k++)
+            if (imports[k].mounted) n += snprintf(msg + n, msglen - n, "; imported: %s", imports[k].prefix);
         return -1;
     }
-    if (up) {                                      // tell the server: the root fid goes
+    use(link);
+    if (I->up) {                                      // tell the server: the root fid goes
         memset(&t, 0, sizeof(t));
         t.type = Tclunk; t.fid = ROOTFID;
         one(0, 0);
     }
-    fs_unmount(prefix);
-    mounted = false;
-    up = false;
-    ping = 0;
-    snprintf(msg, msglen, "%s unmounted\n", prefix);
-    snprintf(remote, sizeof(remote), "the other board");
+    fs_unmount(I->prefix);
+    I->mounted = false;
+    I->up = false;
+    I->ping = 0;
+    snprintf(msg, msglen, "%s unmounted\n", I->prefix);
     return 0;
 }
 
 int mnt_status(char *buf, int len)
 {
-    if (!mounted) return snprintf(buf, len, "import: nothing imported\n");
-    if (up) return snprintf(buf, len, "import: %s up\n", prefix);
-    return snprintf(buf, len, "import: %s down for %lu s, retrying every second\n",
-                    prefix, (unsigned long)((now_ms() - down_since) / 1000));
+    int n = 0;
+    for (int k = 0; k < NLINK && n < len; k++) {
+        Import *im = &imports[k];
+        if (!im->mounted) continue;
+        if (im->up) n += snprintf(buf + n, len - n, "import: %s up (%s)\n", im->prefix, link_name(k));
+        else n += snprintf(buf + n, len - n, "import: %s down for %lu s, retrying every second (%s)\n",
+                           im->prefix, (unsigned long)((now_ms() - im->down_since) / 1000), link_name(k));
+    }
+    if (n == 0) n = snprintf(buf, len, "import: nothing imported\n");
+    return n < len ? n : len;
 }

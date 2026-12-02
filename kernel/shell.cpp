@@ -274,7 +274,7 @@ static void cpu_enter(const char *board)
     bool found = false;
     for (int i = 0; i < fs_mount_count(); i++)
         if (!strcmp(fs_mount_name(i), mnt)) found = true;
-    if (!found) { printf("cpu: %s: not imported (import /dev/eia0 %s)\n", mnt, mnt); return; }
+    if (!found) { printf("cpu: %s: not imported (import %s %s)\n", mnt, strcmp(board, "pc") ? "/dev/eia0" : "/dev/usb9p", mnt); return; }
     strcpy(remote, board);
     printf("(lines run on %s; exit or Ctrl-D: back %s%s)\n", board, me[0] ? "to " : "here", me);
 }

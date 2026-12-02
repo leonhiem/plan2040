@@ -236,7 +236,10 @@ static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, 
         bool found = false;
         for (int i = 0; i < fs_mount_count(); i++)
             if (!strcmp(fs_mount_name(i), mnt)) found = true;
-        if (!found) { werrstr("%s: not imported (import /dev/eia0 %s)", mnt, mnt); return -1; }
+        if (!found) {
+            werrstr("%s: not imported (import %s %s)", mnt, strcmp(board, "pc") ? "/dev/eia0" : "/dev/usb9p", mnt);
+            return -1;
+        }
         snprintf(root, sizeof(root), "%s/proc", mnt);
     }
 
