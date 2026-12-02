@@ -973,6 +973,38 @@ Order, one commit each, tested on the PC and then the board:
     Also to ask on the hardware side: does the heater have its own thermal
     cut-out (a thermal fuse or bimetal thermostat), independent of the
     electronics?
+    3. **An overseer that doesn't rely on the watchdog alone (Leon,
+       2026-12-02).** The watchdog only catches a stopped main loop; a
+       loop that keeps running but does the wrong thing (the guard task
+       not called any more, a corrupted state, the heater left on) isn't
+       caught. Idea to discuss: core 1, unused today, runs a small
+       independent supervisor, sharing nothing with the scheduler but a
+       heartbeat. It checks once a second that the guard has run (a
+       counter it increments), and reads the hardware itself: the skin
+       ADC value, the relay and SSR pins. On a stopped guard (a few
+       seconds), or an absolute skin limit in auto (e.g. 39-40 C), it
+       drops the relay itself and sounds the buzzer, whatever core 0
+       does. Kept minimal (no fs, no jobs), so it can be read and trusted
+       on one screen. Plus the hardware question above: a thermal cut-out
+       on the heater is the last net if both cores fail.
+    4. **The RTC after a long time unused (Leon, 2026-12-02).** The PCF8563
+       runs on a supercapacitor, which empties far sooner than a lithium
+       cell: after about a month without power the RTC loses its time (VL
+       set; the oscillator may need a kick). The warmer must then still run
+       normally. Today: /dev/rtc reports VL, and the resume takes the
+       defaults ("the RTC lost its time"), which is fine. To do:
+       - at boot, if VL is set (or the time is out of range), set the RTC
+         to a fixed start time (e.g. 2026-01-01 00:00), which clears VL
+         and restarts it, and say so once on the console ("rtc: had lost
+         its time, restarted at 2026-01-01; set it: echo ... > /dev/rtc").
+         A wrong date matters little; a running clock matters (the
+         resume's minutes off, the no-re-boost rule, cron, the hours).
+       - the no-re-boost rule must not depend on a valid clock: when the
+         resume can't tell how long the power was off (no valid time),
+         it should assume "just now" for the blind heat (safe at once,
+         no boost), not forget it. Today an unknown time means the
+         defaults, i.e. a new boost: the protection is lost exactly when
+         the RTC is empty.
 - **3f** the TFT: `drivers/st7735`, `apps/babywarmer/tft`, `/dev/tft`,
   tftwire, tftmon. **Built 2026-11-23**, board test pending. **Decided
   2026-11-23:** the whole `st7735` repo copy stays together, unmodified,
