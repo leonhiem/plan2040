@@ -61,6 +61,7 @@ int  mnt_unmount(const char *mountpoint, char *msg, int msglen);
 void mnt_reply(int link, uint8_t *msg, unsigned n); // an R-message arrived on link
 void mnt_tick(void);                             // retry a link that went quiet
 int  mnt_status(char *buf, int len);
+bool mnt_import_state(int link, const char **prefix, bool *up);   // false: no import on it
 
 // dev/sysname.cpp: this board's name.
 int sysname_get(char *buf, int len);

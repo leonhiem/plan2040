@@ -597,6 +597,8 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/9p` | read | 9P between boards and with the PC: for each link (`/dev/eia0`, `/dev/usb9p`) whether it's served (`serve`), the open files and the frame counters; what this board imported (`/n/beta up`, or down for how long). |
 | `/dev/usb9p` | read/write | The second serial port in the USB cable (cpu_rp2040, since 2026-12-02), for 9P with the PC: on Linux `/dev/<board>-9p` (the udev rule, interface 02). A byte pipe as `/dev/eia0`: read gives what has arrived, never waits; write sends, or says in words that no program on the PC has the port open. `serve /dev/usb9p` takes it for 9P (see [The board's files on the PC](#the-boards-files-on-the-pc-p9pc)). |
 | `/dev/usb9pctl` | read | `open yes waiting … rx … tx …`: whether a program on the PC has the 9P port open, the bytes arrived but not read yet, and the byte counters. |
+| `/dev/sysstat` | read | How busy the board is, one item per line: `jobs <in use> <of>`, `uptime`, `busy` (% of the last second in tasks), `slowest <us> <task>` (the longest task call in the last 10-20 s), `links`, `import ... up\|down`, `fram <free> <of>`. See [How busy a board is](#how-busy-a-board-is-devsysstat-devtasks). |
+| `/dev/tasks` | read | Every scheduler task: its period, how often it ran, its longest call since boot (us). |
 | `/proc/...` | read/write | The job slots as files (Plan 9's `/proc`): `clone`, and per job `N/ctl`, `cmd`, `status`, `out`. See [/proc](#proc-the-jobs-as-files). |
 | `/fram/<name>` | read/write | Files on the FRAM, see [Files on the FRAM](#files-on-the-fram-fram). |
 | `/dev/fram` | read | The raw FRAM chip, all 8 KB, filesystem structures included. Read-only. Use `hexdump`. |
@@ -741,6 +743,43 @@ $ sudo umount /mnt/alpha
   wstat of length 0 and a new time first: length 0 empties a `/fram`
   file (a device or a `/proc` file: taken as is), times are taken and
   ignored (none kept yet). Other lengths, permissions, owners: refused.
+
+### How busy a board is (`/dev/sysstat`, `/dev/tasks`)
+
+Since 2026-12-03 (cpu_rp2040): every task call is timed by the scheduler
+(`kernel/task.cpp`, in every build: two clock reads, about a
+microsecond). Plan 9's `/dev/sysstat` is a row of numbers per CPU; this
+one is one item per line, the name first, so `grep busy` picks a line:
+
+```
+alpha% cat /dev/sysstat
+jobs 1 20
+uptime 161
+busy 0
+slowest 25285 shell
+links eia0 usb9p
+import /n/beta up
+import /n/pc up
+fram 6720 7104
+alpha% cat /dev/tasks
+hours    1000 ms  runs 105  max 542 us
+9p          1 ms  runs 105353  max 730 us
+shell      30 ms  runs 3522  max 25285 us
+...
+```
+
+- `slowest` names the task that held the board up longest lately: what
+  to look at when a board feels slow (rule 1). It forgets a peak after
+  10-20 s; `/dev/tasks` keeps each task's longest since boot.
+- Another board's and the PC's: `cat /n/beta/dev/sysstat`,
+  `cat /n/pc/dev/sysstat` (the PC: `jobs`, `uptime`, `load`, `files`
+  free of total in `~/plan2040-pc`); on the PC `cat /mnt/alpha/dev/sysstat`.
+- What a supervisor will read from every board (plan2040_ideas
+  `IDEAS.md` section 3).
+- **First measurements** (alpha, 2026-12-03): a `cpu pc date` holds the
+  board up 25 ms (the whole round trip; every other task waits that
+  long), a read from beta over the UART ~6 ms, answering a 9P request
+  ~0.7 ms, background jobs under 0.1 ms; `busy 0`.
 
 ### The PC's files on a board (`/n/pc`)
 
@@ -2693,6 +2732,16 @@ PC; allow-list `date uptime echo`):
 | `cpu pc`, `date`, `exit` | ok: `pc%` prompt, the PC's date, back to `alpha%` |
 | meanwhile PC: `cat /mnt/alpha/dev/sysname` | ok: `alpha`: both directions on one port |
 | `import /dev/usb9p /n/pc` in `/fram/boot`, reboot | ok: `/n/pc` at boot; `/n/beta` came a moment later (`/n/beta: ok again`) |
+
+**2026-12-03, `/dev/sysstat` and `/dev/tasks`** (branch `sysstat`, build
+"sysstat 1" on both boards; `p9pc` with its own `/dev/sysstat`):
+
+| Test | Result |
+|---|---|
+| alpha: `cat /dev/sysstat`, `cat /dev/tasks` | ok: `jobs 1 20`, `busy 0`, both links, both imports up, `fram 6720 7104`; every task with its runs and longest call |
+| `cat /n/beta/dev/sysstat`, `cat /n/pc/dev/sysstat` | ok: beta's; the PC's `jobs 0 20`, `uptime 1073084`, `load 0.58`, `files 12604055552 154623348736` |
+| `cpu pc date`, then `cat /dev/sysstat` | ok: `slowest 25285 shell`: the round trip to the PC held alpha up 25 ms |
+| PC: `cat /mnt/alpha/dev/sysstat /mnt/beta/dev/sysstat`, `cat /mnt/alpha/dev/tasks` | ok: both boards; `9p` max 759 us, `shell` max 25285 us |
 
 ## `bringup` — board test
 

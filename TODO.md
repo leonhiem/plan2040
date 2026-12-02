@@ -1793,10 +1793,18 @@ Step 6, the last of the order (plan2040_ideas `IDEAS.md` 8.1).
 alone, both directions at once, `/n/pc` from `/fram/boot`. How to repeat
 steps 4-6: README, "Trying it: two boards and a PC".
 
+**`/dev/sysstat` and `/dev/tasks` — built 2026-12-03 (branch `sysstat`):**
+every task call timed in `kernel/task.cpp` (every build, the babywarmer
+too: about a microsecond per call; `task_stat()`, `task_busy_percent()`,
+`task_slowest()`); `dev/sysstat.cpp` (cpu_rp2040): `jobs`, `uptime`,
+`busy`, `slowest <us> <task>`, `links`, `import`, `fram`; `/dev/tasks` per
+task. `p9pc` serves the PC's (`jobs`, `uptime`, `load`, `files`). PC test
+`tasktest`. Board-tested: a `cpu pc date` holds alpha up 25 ms, a read
+from beta ~6 ms. Cost: +1.4 KB flash, +0.3 KB RAM.
+
 **Open:**
-- Background jobs on the PC (`cpu pc '... &'`).
-- A `/dev/sysstat` on the PC and the boards (how busy; section 3).
-- Hops (`/n/alpha/n/beta`) still not served.
+- Background jobs on the PC (`cpu pc '... &'`): only when there's a use.
+- Hops (`/n/alpha/n/beta`) still not served: a wait inside a wait.
 
 ## Known open items
 

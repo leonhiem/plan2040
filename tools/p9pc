@@ -21,6 +21,10 @@ Both directions on one port, as 9P between two boards on a UART:
                       cp /fram/boot /n/pc/files/alpha-boot
      p9pc is the 9P server here:
        /dev/sysname   "pc"
+       /dev/sysstat   how busy the PC is, the boards' names where they fit:
+                      jobs (its 20 slots), uptime, load (Linux's load
+                      average, for the boards' busy), files (bytes free in
+                      ~/plan2040-pc, of)
        /proc          clone, N/ctl, N/cmd, N/status, N/out: the boards' own
                       /proc, so `cpu pc ...` works unchanged
        /files         the folder ~/plan2040-pc (made if missing)
@@ -321,7 +325,7 @@ class Server:
     def kind(self, path):
         if path in ("", "dev", "proc", "files"):
             return "dir"
-        if path == "dev/sysname" or path == "proc/clone":
+        if path in ("dev/sysname", "dev/sysstat", "proc/clone"):
             return "file"
         parts = path.split("/")
         if parts[0] == "proc" and len(parts) >= 2:
@@ -352,7 +356,7 @@ class Server:
         if path == "":
             return ["dev", "proc", "files"]
         if path == "dev":
-            return ["sysname"]
+            return ["sysname", "sysstat"]
         if path == "proc":
             with self.proc.lock:
                 self.proc.tidy()
@@ -376,11 +380,31 @@ class Server:
         writable = path.endswith("/ctl")
         return dirent(path, name, k == "dir", 0, None if k == "dir" else (0o664 if writable else 0o444))
 
+    def sysstat(self):
+        """As a board's /dev/sysstat (dev/sysstat.cpp): one item per line."""
+        with self.proc.lock:
+            self.proc.tidy()
+            used = len(self.proc.jobs)
+        try:
+            with open("/proc/uptime") as fh:
+                up = int(float(fh.read().split()[0]))
+        except (OSError, ValueError, IndexError):
+            up = 0
+        lines = ["jobs %d 20" % used, "uptime %d" % up, "load %.2f" % os.getloadavg()[0]]
+        try:
+            v = os.statvfs(FILES)
+            lines.append("files %d %d" % (v.f_bavail * v.f_frsize, v.f_blocks * v.f_frsize))
+        except OSError:
+            pass
+        return "\n".join(lines) + "\n"
+
     def value(self, f):
         """A short file's whole value, made at its first read."""
         p = f.path
         if p == "dev/sysname":
             return (self.name + "\n").encode()
+        if p == "dev/sysstat":
+            return self.sysstat().encode()
         if p == "proc/clone":
             return ("%d\n" % self.proc.clone()).encode()
         jid, what = int(p.split("/")[1]), p.split("/")[2]

@@ -13,6 +13,7 @@ static inline absolute_time_t make_timeout_time_us(uint64_t us){ return fake_now
 static inline int64_t absolute_time_diff_us(absolute_time_t a, absolute_time_t b){ return (int64_t)(b-a); }
 static inline bool time_reached(absolute_time_t t){ return fake_now >= t; }
 static inline uint32_t to_ms_since_boot(absolute_time_t t){ return (uint32_t)(t / 1000); }
+static inline uint64_t to_us_since_boot(absolute_time_t t){ return t; }
 int getchar_timeout_us(uint32_t us);
 // A repeating timer: the test calls fake_timer_cb itself (btntest).
 struct repeating_timer { int unused; };

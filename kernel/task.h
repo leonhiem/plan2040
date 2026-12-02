@@ -38,3 +38,15 @@ bool task_postpone(const char *name, uint32_t period_ms);
  * job started over 9P by `cpu` runs within a pass instead of waiting
  * up to its period.) False if no task with that name is registered. */
 bool task_wake(const char *name);
+
+/* How busy the board is (2026-12-03, /dev/sysstat, /dev/tasks): every
+ * task call is timed. */
+typedef struct {
+    const char *name;
+    uint32_t period_ms;
+    uint32_t runs;      // calls since boot
+    uint32_t max_us;    // its longest call since boot
+} task_info_t;
+bool task_stat(int i, task_info_t *info);      // the i-th task, false past the end
+int  task_busy_percent(void);                  // % of the last second spent in tasks
+uint32_t task_slowest(const char **name);      // the longest call in the last 10-20 s (us), and whose

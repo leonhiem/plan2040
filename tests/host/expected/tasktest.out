@@ -1,0 +1,21 @@
+quick: period 1 runs 2828 max 50
+slow: period 10 runs 297 max 300
+shell: period 30 runs 99 max 100
+busy 8%
+slowest 300 us slow
+-- one slow call of 4 ms: seen, then forgotten after 10-20 s
+slowest 4000 us slow
+after 12 s: slowest 4000 us
+after 22 s: slowest 300 us
+-- the files
+jobs 2 20
+uptime 25
+busy 8
+slowest 300 slow
+links eia0
+import /n/beta up
+quick       1 ms  runs 23579  max 50 us
+slow       10 ms  runs 2482  max 4000 us
+shell      30 ms  runs 827  max 100 us
+all ok
+exit 0

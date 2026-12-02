@@ -33,6 +33,7 @@ set(PLAN2040_DEVS
     eia          # /dev/eia0, /dev/eia0ctl: UART0, the link to another board
     p9           # /dev/9p: 9P between boards (serve, import); after eia
     usb9p        # /dev/usb9p: the second serial port in the USB cable (needs PLAN2040_USBDEV)
+    sysstat      # /dev/sysstat, /dev/tasks: how busy (jobs, busy %, the slowest task)
 )
 
 # Our own USB description (drivers/usbdev): two serial ports in one cable,

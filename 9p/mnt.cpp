@@ -776,6 +776,14 @@ int mnt_unmount(const char *mountpoint, char *msg, int msglen)
     return 0;
 }
 
+bool mnt_import_state(int link, const char **prefix, bool *up)
+{
+    if (link < 0 || link >= NLINK || !imports[link].mounted) return false;
+    *prefix = imports[link].prefix;
+    *up = imports[link].up;
+    return true;
+}
+
 int mnt_status(char *buf, int len)
 {
     int n = 0;
