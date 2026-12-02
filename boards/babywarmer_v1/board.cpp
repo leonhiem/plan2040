@@ -8,10 +8,10 @@
  * LEDs, the TFT backlight), so power-on is visible immediately: the
  * kernel then waits up to 3 s for a USB terminal before the devices
  * start, and the display stayed dark meanwhile (users took it for ONOFF
- * not pressed, 2026-11-30). The seg7 device's own 1 s lamp test follows
+ * not pressed). The seg7 device's own 1 s lamp test follows
  * and clears it; the TFT driver takes over the backlight.
  *
- * And a short beep with the alarm LED lit (Leon, 2026-12-01): a self-test
+ * And a short beep with the alarm LED lit: a self-test
  * of the buzzer, and a reboot loop (a fault at every start, the watchdog
  * resetting it) can't go unnoticed: it beeps every ~12 s. The alarm job
  * turns the LED off once it runs, unless there is an alarm.

@@ -377,27 +377,44 @@ user's intent (setpoint, auto/manual), never what a job computed.
 
 Back to `ok` by itself: 2 minutes after the skin is within 3 °C of the
 setpoint again (sensor causes), 5 s after a reading or the control is
-back (hardware causes); from `none`, back to auto. Manual mode (the
-nurse's choice): hardware safety only. The guard also owns what
-picoos's `alarmcheck` job did: the relay (off on overtemp, on when
-heating), the temperature alarms, the heater-current check, the stuck
-SSR; the **check timer in manual mode** (nothing watches the baby's
-temperature there, IEC 60601-2-21, as the GE Panda warmer): manual
-power above 25 % for 12 minutes sounds `/dev/alarm/check` ("check the
-baby, press MUTE"); 3 more minutes unanswered switch the heater off
-until MUTE, which also restarts the timer (lowering the power to 25 %
-or less, or auto mode, stop it); and it writes `/dev/alarm/sensor` ("warn" in safe: beeps; "on" in
-none: the buzzer) and `/dev/alarm/room` ("warn", CHK, no buzzer, when the
-room sensor is down in auto: the PID then runs on the last room seen).
-CHK lights for either. The temperature
-alarms follow the setpoint (IEC 60601-2-21, as the GE Panda warmer): in
-auto with a trusted reading, the skin 1 °C off lights LOW or HIGH and
-beeps every 5 s (since 2026-11-26), 2 °C off sounds the buzzer continuously (both clear 0.2 °C inside, so a reading on
-the border doesn't flicker); LOW is quiet during a warm-up (until the
-skin first comes within 1 °C) and for 10 minutes after the setpoint
-changed; in manual, the skin reading alarms nothing and cuts nothing (no HIGH, and the relay's +3 °C cut is auto only; since 2026-12-01: the sensor is often elsewhere in manual). Each change is said once on the
-console: `guard: safe: skin 24.0 C, more than 3 C below the setpoint for
-20 s (sensor off the baby?), heating 39 % from the room (24.0 C)`.
+back (hardware causes), then a new warm-up; from `none`, back to auto.
+The guard also owns the relay (off at 3 °C over in auto, on when
+heating), the heater-current check, the stuck SSR, the **check timer in
+manual mode** (nothing watches the baby's temperature there, IEC
+60601-2-21, as the GE Panda warmer: manual power above 25 % for 12
+minutes sounds `/dev/alarm/check`; 3 more minutes unanswered switch the
+heater off until MUTE) and the alarm files: `sensor` ("warn" in safe: one
+beep; "on" in none: the buzzer), `room` ("warn", CHK only), `temphigh` and
+`templow` (below). In manual the skin reading alarms nothing and cuts
+nothing: the sensor is often elsewhere there. Each change is said once
+on the console: `guard: safe: skin fell to 34.6 C in 3 s (sensor off the
+baby?), heating 41 % from the room (24.8 C)`.
+
+**Every threshold on the skin against the setpoint**, in one place
+(auto, a trusted reading, unless said otherwise):
+
+| Off the setpoint | What | Where |
+|---|---|---|
+| +0.5 °C (back at +0.3) | the big display blinks | `ledwire` |
+| ±1 °C (back 0.2 inside) | HIGH/LOW warn: LED, TFT, a beep every 5 s; the TFT face cold/hot (also during a warm-up) | guard; `tftwire` (face) |
+| ±2 °C (back 0.2 inside) | HIGH/LOW on: the buzzer | guard |
+| −0.8 °C | a warm-up counts as reached: LOW may sound from then on | guard |
+| −1 °C | the PID's integral only moves within 1 °C (`/dev/pid/band`) | `warmer` |
+| −2 °C, falling > 0.08 °C/s for 3 s | safe (sensor off the baby) | guard |
+| −3 °C | the boost ends (then 45 s coast); a setpoint raise further below boosts again; below it for 20 s: safe; within it for 2 min: back from safe | `warmer`, guard |
+| +3 °C | the relay drops | guard |
+
+**The words files use to talk to each other.** These words are what one
+part reads from another; changing one means changing its readers too:
+
+| File | Words | Read by |
+|---|---|---|
+| `/dev/guard` | `ok`, `safe: <why>`, `none: <why>` | `warmer` (`ok`), `ledwire`, `tftwire`, the resume (`none`) |
+| `/dev/resume` | `not yet ...`, `restored: ...`, `defaults: ...` | the guard (waits while `not yet`) |
+| `/dev/alarm/<name>` | `off`, `warn: <why>`, `on: <why>` | `alarm`, `ledwire`, `tftwire`, `monitor` |
+| `/dev/heaterauto` | `on`, `off` | nearly everything |
+| `/dev/state` | `idle`, `boost`, `coast`, `pid`, `safe` | `select` (the small display), `ledwire` (WARM), `monitor` |
+| `/dev/guard/blind` | seconds, or `none` | the resume (saves it, writes it back) |
 Deliberately no cleverer plausibility checks (Leon: too many false
 alarms, a ceiling fan already makes the heater work harder). Known
 limit: a sensor lying on the mattress under the heater warms up and
@@ -1680,7 +1697,7 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 **2026-12-01, the TFT: no face, APGAR pause and reset**
 (`build-babywarmer_v1/plan2040.uf2`; `tft/` = st7735 `5c562d7`, then
 `f51c4c8`: AUTO/MAN as words, the thermometer hidden with the face; from
-the st7735 chat's answer to `apps/babywarmer/TFT-CHANGES-WANTED.md`):
+the st7735 chat's answer to `apps/babywarmer/TFT-CHANGES-WANTED.md`, in git at `b19dbf1`):
 no face in manual, safe and none (the sensor is often elsewhere, or the
 reading isn't trusted); the APGAR clock: START starts, pauses (the time
 blinks), continues; START held 2 s resets to 00:00, stopped. The buttons
@@ -1740,6 +1757,31 @@ off.
 | Sensor out of the bed, auto: safe after 5 min; then off/on within a minute | pending: no boost; `guard: safe: auto again ... s after a boost or safe`, moderate heat, one beep |
 | The same with MANUAL twice | pending: the same |
 | Switch on, MANUAL at once (manual), auto 2 min later | pending: a normal warm-up (the 1-2 s of boost at power-on doesn't count) |
+
+**2026-12-02, a code review and clean-up** (no change in behaviour:
+`bwsim` byte-for-byte the same at every step, 30 tests ok). The guard's
+once-a-second function cut into named steps (`read_all`,
+`auto_switched_on`, `judge`, `watch_trusted`, `track_blind`,
+`hardware_safety`, `publish_alarms`), its header rewritten as a current
+description; the device read/write helpers copied into seven files
+replaced by `kernel/fsutil.{h,cpp}`; dated notes out of the comments (the
+why kept, the history is in git); the thresholds and the words files use
+to talk to each other in tables above; `/dev/seg7small/blink` (unused)
+and the done `TFT-CHANGES-WANTED.md` removed. The babywarmer firmware
+2.3 KB smaller. Two bugs found on the way:
+- **`fs_read` passed on a device's full text length**, longer than the
+  buffer when the text was cut (snprintf's return). The resume read
+  `/dev/guard` into 8 bytes and put its end marker at that length: in
+  safe (an ~80-character reason) a zero byte ~70 bytes past the buffer,
+  on the stack, once a second, in every firmware since the resume. Fixed
+  in `kernel/fs.cpp` (the length capped for every caller).
+- **`bwsim`'s device table overflowed** (64 on the PC, 96 in the
+  firmware's config): `/dev/tft/clear` was dropped. The simulator now has
+  the firmware's 96.
+
+| Test | Result |
+|---|---|
+| Everything as before, and safe for a while | pending: no visible change; the stack overflow in safe is gone |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
 0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2

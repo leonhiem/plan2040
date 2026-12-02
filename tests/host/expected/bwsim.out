@@ -1,4 +1,3 @@
-fs_register: table full (64), dropped /dev/tft/clear
 
 plan2040 on babywarmer_v1
   ls            list /dev and bin/

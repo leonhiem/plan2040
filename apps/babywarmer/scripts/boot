@@ -12,10 +12,10 @@
 date
 toggle /dev/buttons/lamp /dev/lamp &
 
-# The buttons: MANUAL switches auto/manual; UP/DOWN step the setpoint by
-# .0 .2 .4 .5 .6 .8 (auto: at most 0.2 C a step, IEC 60601-2-21, with 36.5
-# reachable; users wanted 0.5, fewer clicks, 2026-12-01) or the manual power
-# by 5 % (manual), and repeat while held.
+# The buttons: MANUAL switches auto/manual; UP/DOWN move the setpoint to
+# the next of .0 .2 .4 .5 .6 .8 (auto: at most 0.2 C a step, as IEC
+# 60601-2-21 wants, with 36.5 reachable) or the manual power by 5 %
+# (manual), and repeat while held.
 toggle /dev/buttons/manual /dev/heaterauto &
 adjust /dev/heaterauto /dev/setpoint /dev/percent 0,.2,.4,.5,.6,.8 5 &
 
@@ -25,11 +25,12 @@ adjust /dev/heaterauto /dev/setpoint /dev/percent 0,.2,.4,.5,.6,.8 5 &
 warmer > /dev/autopower &
 follow /dev/heaterauto /dev/autopower /dev/percent /dev/heater &
 
-# What the nurse sees: the skin temperature; the setpoint (auto, also in
-# safe: the bargraph shows the power) or the manual %; the buzzer: continuous for an
-# alarm, a beep every 5 s for a warning after -w (the skin 1 C off the
-# setpoint), one beep after -1 (safe mode; MUTE: quiet for a minute); the LEDs;
-# the TFT (START: APGAR clock).
+# What the nurse sees: the big display, the skin temperature; the small
+# one, the setpoint in auto (the bargraph shows the power) or the manual %;
+# the buzzer: continuous for an alarm ("on"), a beep every 5 s for a
+# warning after -w (the skin 1 C off), one beep for one after -1 (safe);
+# MUTE: quiet for a minute; the LEDs and the big display's blinking; the
+# TFT (START: the APGAR clock).
 cat /dev/skintemp > /dev/seg7big &
 select /dev/state idle=/dev/percent boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
 alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh /dev/alarm/templow -1 /dev/alarm/sensor &

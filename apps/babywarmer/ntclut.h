@@ -2,7 +2,7 @@
  * apps/babywarmer/ntclut.h — the NTC lookup table: ADS1115 code to
  * temperature, from a calibration text (TODO.md idea 3, step 3g)
  *
- * Decided with Leon 2026-11-24. The table is agnostic to the circuit
+ * The table is agnostic to the circuit
  * and the sensor: one temperature per 32 ADC codes over the whole 16-bit
  * range (2048 entries, 0.01 C each), linear in between (~0.07 C per step
  * on the babywarmer's bridge), and a marker where nothing is calibrated:

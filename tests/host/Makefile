@@ -14,7 +14,7 @@
 P   ?= ../..
 CXX ?= g++
 FS  = $(P)/fs/framfs.cpp $(P)/kernel/errstr.cpp
-K   = $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/kernel/fs.cpp $(P)/kernel/prog.cpp conf_scripts.cpp faketask.cpp
+K   = $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/prog.cpp conf_scripts.cpp faketask.cpp
 SIM = fakefram.cpp $(K) $(P)/dev/fram.cpp $(FS)
 pr  = $(foreach n,$(1),$(P)/prog/$(n).cpp)
 
@@ -33,21 +33,21 @@ hourstest: hourstest.cpp $(P)/fs/hours.cpp $(FS) fakefram2.cpp
 fscktest:  fscktest.cpp  $(FS) fakefram2.cpp
 mvcut:     mvcut.cpp     $(FS) fakefram.cpp
 p9test:    p9test.cpp    $(P)/9p/fcall.cpp $(P)/9p/frame.cpp
-srvtest:   srvtest.cpp   $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
+srvtest:   srvtest.cpp   $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 luttest:   luttest.cpp   $(P)/apps/babywarmer/ntclut.cpp $(P)/kernel/errstr.cpp
 $(UNIT):
 	$(CXX) -Wall -I fake -I $(P) -I $(P)/apps/babywarmer -o $@ $^
 
 BW  = $(P)/apps/babywarmer
-outtest:  outtest.cpp  $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp $(BW)/heater.cpp $(BW)/seg7.cpp $(BW)/dev/heater.cpp $(BW)/dev/relay.cpp $(BW)/dev/alarm.cpp $(BW)/dev/seg7.cpp
+outtest:  outtest.cpp  $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp $(BW)/heater.cpp $(BW)/seg7.cpp $(BW)/dev/heater.cpp $(BW)/dev/relay.cpp $(BW)/dev/alarm.cpp $(BW)/dev/seg7.cpp
 	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
 eetest:   eetest.cpp $(BW)/dev/ntc.cpp $(BW)/ntclut.cpp $(P)/drivers/at24c.cpp $(P)/drivers/pcf8563.cpp \
-          $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+          $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
 adctest:  adctest.cpp $(P)/drivers/ads1115.cpp $(BW)/ntcadc.cpp ntcstub.cpp $(BW)/ntclut.cpp $(BW)/dev/skintemp.cpp $(BW)/dev/ambient.cpp \
-          $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+          $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
-BWSRC = $(P)/kernel/task.cpp $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/kernel/fs.cpp $(P)/kernel/prog.cpp $(P)/kernel/errstr.cpp conf_scripts_bw.cpp \
+BWSRC = $(P)/kernel/task.cpp $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/prog.cpp $(P)/kernel/errstr.cpp conf_scripts_bw.cpp \
         $(P)/dev/lamp.cpp $(P)/dev/buttons.cpp $(call pr,cat echo follow toggle adjust select) \
         $(BW)/heater.cpp $(BW)/seg7.cpp $(foreach n,heater relay alarm seg7 setpoint heaterauto percent warmer guard tft,$(BW)/dev/$(n).cpp) \
         $(foreach n,warmer alarm ledwire monitor tftwire,$(BW)/prog/$(n).cpp) $(P)/prog/label.cpp
@@ -57,20 +57,20 @@ TFTC  = st7735 gfx icons baby heat_indicator apgar_timer text_console cue_icons 
 TFTO  = $(foreach n,$(TFTC),tft_$(n).o)
 tft_%.o: $(BW)/tft/%.c
 	$(CC) -w -I fake_bw -I fake -c -o $@ $<
-sptest:   sptest.cpp $(BW)/dev/setpoint.cpp $(P)/prog/adjust.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+sptest:   sptest.cpp $(BW)/dev/setpoint.cpp $(P)/prog/adjust.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
 resumetest: resumetest.cpp $(foreach n,resume setpoint heaterauto percent,$(BW)/dev/$(n).cpp) $(P)/dev/fram.cpp \
-          $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/fs/framfs.cpp $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+          $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/fs/framfs.cpp $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
-alarmtest: alarmtest.cpp $(BW)/prog/alarm.cpp $(BW)/dev/alarm.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+alarmtest: alarmtest.cpp $(BW)/prog/alarm.cpp $(BW)/dev/alarm.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
 btntest:  btntest.cpp $(P)/drivers/buttons.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -o $@ $^
 drvtest:  drvtest.cpp $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/dev/rtc.cpp $(P)/dev/fram.cpp \
-          $(P)/fs/framfs.cpp $(P)/kernel/fs.cpp $(P)/kernel/errstr.cpp
+          $(P)/fs/framfs.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -o $@ $^
 bwsim:    bwsim.cpp $(BWSRC) $(TFTO)
-	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer_v1"' -o $@ $^
+	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer_v1"' -DFS_MAX_DEVICES=96 -o $@ $^
 sim:      sim.cpp      $(SIM) $(call pr,cat echo ls grep wc headtail tee rm mkfs df)
 bootsim:  bootsim.cpp  $(SIM) $(call pr,cat echo)
 	$(CXX) -w -DFRAM_BOOT=0 -I fake -I $(P) -o $@ $^

@@ -1,84 +1,76 @@
 /**
  * apps/babywarmer/dev/guard.cpp — the guard: all of the heater's safety in
- * one kernel task, and /dev/guard
+ * one kernel task, and /dev/guard, /dev/guard/blind
  *
- * The control (phases, PID, which power goes to the heater) is jobs:
- * visible, adjustable, replaceable from /fram/boot. The safety is this
- * kernel task, once a second, registered by the device itself: `kill`
- * can't stop it and no boot script can leave it out. It trusts only
- * hardware facts and the user's intent (/dev/skintemp, ambient, current,
- * heater/ssr, relay, setpoint, heaterauto, percent), never what a job
- * computed (/dev/state, /dev/autopower): that is what it guards.
+ * The control (warmer, follow: phases, PID, which power) is jobs: visible,
+ * adjustable, replaceable. The safety is this kernel task, once a second,
+ * registered by the device itself: `kill` can't stop it and no boot script
+ * can leave it out. It goes by hardware facts and the user's intent only
+ * (/dev/skintemp, ambient, current, heater/ssr, relay, setpoint,
+ * heaterauto, percent), never by what a job computed (/dev/state,
+ * /dev/autopower): that is what it guards.
  *
- * /dev/guard, how far the skin reading can be trusted, with the reason:
+ * The level, /dev/guard: how far the skin reading can be trusted.
  *
- *   ok           the jobs' power, at most AUTO_CAP (100 %) in auto
- *   safe: <why>  auto mode, the skin reading not usable: the guard heats
- *                by itself, SAFE_FRACTION (90 %) of the feed-forward for the
- *                setpoint and the last room seen (feedforward.h), at most
- *                SAFE_CAP (55 %): a little under what holds the setpoint
- *   none: <why>  skin and room unreadable: manual at that same power
- *                (else 10 %), UP/DOWN adjust it;
- *                back to auto by itself when the sensors answer
+ *   ok           the jobs' power goes to the heater
+ *   safe: <why>  auto, the reading not usable: the guard heats by itself,
+ *                SAFE_FRACTION of the feed-forward for the setpoint and
+ *                the last room seen (feedforward.h), at most SAFE_CAP: a
+ *                little under what holds the setpoint
+ *   none: <why>  skin and room unreadable: manual at that power (else 10 %),
+ *                UP/DOWN adjust it; back to auto when the sensors answer
  *
- * Why safe (the field warmer's watchdogs and numbers, plus the hardware):
- *   - the sensor falls off a warm baby: the skin falls > 0.08 C/s for 3 s
- *     while more than 2 C below the setpoint, or stays more than 3 C below
- *     it for 20 s (not during the boost and the coast after it, 0 % on
- *     purpose, WARMUP_COAST_S, nor while the setpoint is being changed);
- *   - the sensor is out from the start: less than 0.3 C rise in 5 minutes
- *     of warm-up (auto switched on, or the setpoint raised with
- *     the skin more than 3 C below it). The April 2026 field logs: the
- *     0.3 C came after 2.5-3 min at 100 %; a longer window means more heat
- *     with nothing watching the baby;
+ * Safe when, in auto:
+ *   - the sensor falls off a warm baby: the skin falls faster than
+ *     DROP_RATE for DROP_S while more than DROP_DELTA below the setpoint,
+ *     or stays more than LOW_MARGIN below it for LOW_S (not in the boost
+ *     and the coast after it, and not while the setpoint is being changed);
+ *   - the sensor is off from the start: less than NO_RISE_MIN_DELTA rise in
+ *     NO_RISE_S of warm-up (auto on, or a setpoint raise with the skin more
+ *     than 3 C below);
  *   - the skin reading fails (ADS1115 or NTC);
- *   - the control jobs are gone: nothing wrote /dev/heater for 10 s.
- * No cleverer plausibility checks: too many false alarms (a ceiling fan
- * makes the heater work harder). Known limit: a sensor on the mattress
- * under the heater warms up and isn't caught.
- * No new boost within 5 minutes of the last (Leon, 2026-12-02): "blind"
- * heat, the warm-up's boost or safe/none in auto, lasting a minute or more,
- * may not start again at once: a power cycle (the resume keeps the time,
- * /dev/guard/blind) or MANUAL twice within NO_REBOOST_S of it starts auto
- * in safe (heating moderately) instead of a new warm-up. Otherwise a nurse
- * switching off and on, with the sensor out of the bed, would start one
- * 80 % boost after another and the heat would pile up.
- * Back to ok by itself: 2 minutes with the skin within 3 C of the setpoint
- * (sensor causes), 5 s after the reading or the control is back (others);
- * then a new warm-up (LOW quiet until the skin is within 0.8 C).
+ *   - the control jobs are gone: nothing wrote /dev/heater for CONTROL_DEAD_S;
+ *   - auto starts again (a power cycle, MANUAL twice) within NO_REBOOST_S of
+ *     blind heat (a boost, or safe, that lasted BLIND_MIN_S): no new boost,
+ *     or a nurse switching off and on with the sensor out of the bed would
+ *     pile one boost on another. The resume keeps the time across a power
+ *     cut (/dev/guard/blind).
+ * No cleverer plausibility checks: they false-alarm (a ceiling fan makes
+ * the heater work harder). Known limit: a sensor on the mattress under the
+ * heater warms up, and one only 1-2 C off the baby isn't caught.
+ * Back to ok: RECOVER_S with the skin within RECOVER_MARGIN of the setpoint
+ * (sensor causes), HW_RECOVER_S after the reading or the control is back
+ * (others); then a new warm-up, so LOW stays quiet until near again.
  *
- * The decision acts at the heater: heater_guard() (heater.h), applied by
- * tpo_apply() within 100 ms. Manual mode is the nurse's choice: hardware
- * safety, and the check timer: nothing watches the baby's temperature in
- * manual, so above CHECK_POWER (25 %) for CHECK_S (12 min) the alarm
- * /dev/alarm/check asks the nurse to check the baby; unanswered for
- * CHECK_OFF_S (3 more minutes), the heater goes off until answered. MUTE
- * answers (and restarts the timer); so does lowering the power to 25 % or
- * less, or auto mode. As the GE Panda warmer (IEC 60601-2-21).
+ * The alarm files, shown by the jobs alarm, ledwire and tftwire:
+ *   temphigh, templow  auto with a trusted reading: "warn" at DEV_WARN_C off
+ *                      the setpoint, "on" at DEV_ALARM_C. LOW is quiet in a
+ *                      warm-up (until the skin is within 0.8 C), in the
+ *                      coast, and for LOW_QUIET_S after a setpoint change
+ *   sensor             "warn" in safe, "on" in none, with the reason
+ *   room               the room sensor down in auto: "warn" (the PID runs
+ *                      on the last room seen)
+ *   heater             no current while switched on; current while switched
+ *                      off (a stuck SSR: the relay held off until `echo off
+ *                      > /dev/alarm/heater` or a reboot)
+ *   check              manual above CHECK_POWER for CHECK_S: "check the
+ *                      baby"; unanswered CHECK_OFF_S more, the heater off
+ *                      until MUTE (MUTE answers; so do 25 % or less, or auto)
  *
- * The hardware safety: the relay (off when the skin is more than 3 C above
- * the setpoint, in auto only; on when heating); in any mode the heater current against
- * the SSR's real state; a stuck SSR (relay held off until `echo off >
- * /dev/alarm/heater` or a reboot). And the alarm files the jobs alarm,
- * ledwire, tftwire show: heater; sensor (the level's reason: "warn" in
- * safe, beeps; "on" in none, the buzzer); room (auto, the room sensor
- * down: "warn", CHK only; the PID runs on the last room seen, then 24 C);
- * check (manual's timer); and the deviation from the setpoint (IEC
- * 60601-2-21, as the GE Panda warmer), in auto with a trusted reading:
- * temphigh / templow "warn" at 1 C off (LED, beeps), "on" at 2 C off (buzzer).
- * templow is quiet during a warm-up (until the skin first comes within
- * 1 C of the setpoint) and for 10 minutes after the setpoint was changed,
- * while the skin climbs. In manual the skin reading alarms nothing and cuts
- * nothing (users, 2026-12-01: the sensor is often elsewhere there; the
- * setpoint means nothing): manual's safety is the check timer and the
- * heater-current checks.
+ * The relay: off when the skin is more than OVERTEMP_MARGIN above the
+ * setpoint (auto), on when heating. In manual (the nurse's choice; the
+ * sensor is often elsewhere and the setpoint means nothing) the skin
+ * reading alarms nothing and cuts nothing: manual's safety is the check
+ * timer and the heater current. The decision acts at the heater:
+ * heater_guard() (heater.h), applied by tpo_apply() within 100 ms.
  *
  * Each change of level is said once on the console:
- *   guard: safe: skin fell 2.4 C in 3 s (sensor off the baby?), heating 39 % from the room (24.0 C)
+ *   guard: safe: skin fell to 34.6 C in 3 s (sensor off the baby?), heating 41 % from the room (24.8 C)
  *   guard: ok: skin 35.2 C, plausible for 2 minutes
  */
 #include "board.h"
 #include "kernel/fs.h"
+#include "kernel/fsutil.h"
 #include "kernel/task.h"
 #include "kernel/errstr.h"
 #include "heater.h"
@@ -105,15 +97,15 @@
 #define LOW_MARGIN            3.0f   // more than this below the setpoint ...
 #define LOW_S                 20     // ... for this long, the setpoint unchanged for
 #define SP_SETTLE_S           6      // this long (a raise counts 5 s after the last press)
-#define RECOVER_MARGIN        3.0f   // back: within this of the setpoint ... (was 2: blind heating
-                                     // at 90 % of the estimate sat 2.7 C under, 2026-11-26)
+#define RECOVER_MARGIN        3.0f   // back: within this of the setpoint ... (blind heating at
+                                     // SAFE_FRACTION settles 1-3 C under: 2 never recovered)
 #define RECOVER_S             120    // ... for 2 minutes
 #define HW_RECOVER_S          5      // a reading or the control back this long
 #define CONTROL_DEAD_S        10     // auto mode, nobody writes /dev/heater
 #define NONE_DEFAULT_PERCENT  10.0f  // no room temperature ever seen
 #define SAFE_FRACTION         0.9f   // safe: this much of the feed-forward ...
 #define SAFE_CAP              55.0f  // ... at most this (the field warmer's DUTY_SAFE_CAP)
-#define AUTO_CAP              100.0f // the backstop in auto: the most auto asks (Leon, 2026-11-26)
+#define AUTO_CAP              100.0f // the backstop in auto: the most auto asks
 
 // Manual mode's check timer.
 #define CHECK_POWER           25.0f  // manual above this ...
@@ -165,44 +157,12 @@ static bool  nocurrent, stuck;
 
 // ---- files ------------------------------------------------------------
 
-static bool read_float(const char *path, float *v)
-{
-    char b[24];
-    int fd = fs_open(path);
-    if (fd < 0) return false;
-    int n = fs_read(fd, b, sizeof(b) - 1);
-    fs_close(fd);
-    if (n <= 0) return false;
-    b[n] = '\0';
-    char *end;
-    *v = strtof(b, &end);
-    return end != b;
-}
-
-static bool read_on(const char *path)
-{
-    char b[8];
-    int fd = fs_open(path);
-    if (fd < 0) return false;
-    int n = fs_read(fd, b, sizeof(b) - 1);
-    fs_close(fd);
-    return n >= 2 && strncmp(b, "on", 2) == 0;
-}
-
-static void write_str(const char *path, const char *v)
-{
-    int fd = fs_open(path);
-    if (fd < 0) return;
-    fs_write(fd, v, strlen(v));
-    fs_close(fd);
-}
-
 // Writes an alarm file only when its text changes (cheap, and no churn).
 static void alarm_set(const char *path, char *last, int lastlen, const char *text)
 {
     if (strcmp(last, text) == 0) return;
     snprintf(last, lastlen, "%s", text);
-    write_str(path, text);
+    fs_put(path, text);
 }
 
 // ---- the level --------------------------------------------------------
@@ -212,7 +172,7 @@ static float safe_power(void)
 {
     if (!have_room) return NONE_DEFAULT_PERCENT;
     float sp = 35.0f;
-    read_float("/dev/setpoint", &sp);
+    fs_get_float("/dev/setpoint", &sp);
     float p = SAFE_FRACTION * feedforward_power(sp, last_room);
     return p > SAFE_CAP ? SAFE_CAP : p;
 }
@@ -264,7 +224,7 @@ static void power(void)
     if (check_off) {
         heater_guard(HEATER_GUARD_SET, 0.0f);
     } else if (level == G_NONE && forced_manual) {
-        if (!read_float("/dev/percent", &pct)) pct = NONE_DEFAULT_PERCENT;
+        if (!fs_get_float("/dev/percent", &pct)) pct = NONE_DEFAULT_PERCENT;
         heater_guard(HEATER_GUARD_SET, pct);
     } else if (level == G_SAFE && last_auto) {
         heater_guard(HEATER_GUARD_SET, safe_power());
@@ -305,35 +265,33 @@ static int dev_level(float over, int was)
     return 0;
 }
 
-static void deviation(bool autom, bool skin_ok, float skin, float sp, char *s, int slen,
-                      char *a_high, int hlen, char *a_low, int llen)
+static void deviation(bool watch, bool skin_ok, float skin, float sp)
 {
     if (sp != last_sp) { last_sp = sp; sp_same_s = 0; }
     else if (sp_same_s < LOW_QUIET_S) sp_same_s++;
     float d = skin - sp;
     // Reached: well inside the LOW threshold (by its hysteresis), so the
-    // noise of a skin just arriving at 1 C below can't blip LOW on and
-    // off (it did on the board, 2026-11-26: 14 s of LOW at 36.0 of 37.0).
+    // noise of a skin just arriving at 1 C below can't blip LOW on and off.
     if (skin_ok && d >= -(DEV_WARN_C - DEV_HYST_C)) reached = true;
 
-    // HIGH: in auto with a trusted reading, 1 C over warns, 2 C alarms
-    // (manual: nothing, since 2026-12-01). LOW: auto, a trusted
-    // reading, the skin once within 1 C since the warm-up began (the boost
-    // ends 3 C below; the last degrees take minutes), not in the coast
-    // (0 % on purpose), the setpoint steady for 10 minutes. A level clears DEV_HYST_C inside its threshold, so
-    // a reading on the border doesn't flicker.
-    bool trusted = autom && level == G_OK && skin_ok;
+    // HIGH: auto with a trusted reading. LOW: the same, once the skin was
+    // within 0.8 C since the warm-up began (the boost ends 3 C below; the
+    // last degrees take minutes), not in the coast (0 % on purpose), the
+    // setpoint steady for LOW_QUIET_S. A level clears DEV_HYST_C inside its
+    // threshold, so a reading on the border doesn't flicker.
+    bool trusted = watch && level == G_OK && skin_ok;
     high_lv = trusted ? dev_level(d, high_lv) : 0;
     bool quiet = !trusted || !reached || coast_left > 0 || sp_same_s < LOW_QUIET_S;
     low_lv = quiet ? 0 : dev_level(-d, low_lv);
 
-    if (high_lv)                                  snprintf(s, slen, "%s: skin %.1f C, %.1f C above the setpoint", high_lv == 2 ? "on" : "warn", skin, d);
-    else                                          snprintf(s, slen, "off");
-    alarm_set("/dev/alarm/temphigh", a_high, hlen, s);
-
-    if (low_lv) snprintf(s, slen, "%s: skin %.1f C, %.1f C below the setpoint", low_lv == 2 ? "on" : "warn", skin, -d);
-    else        snprintf(s, slen, "off");
-    alarm_set("/dev/alarm/templow", a_low, llen, s);
+    static char a_high[100] = "off", a_low[100] = "off";
+    char s[100];
+    if (high_lv) snprintf(s, sizeof(s), "%s: skin %.1f C, %.1f C above the setpoint", high_lv == 2 ? "on" : "warn", skin, d);
+    else         snprintf(s, sizeof(s), "off");
+    alarm_set("/dev/alarm/temphigh", a_high, sizeof(a_high), s);
+    if (low_lv)  snprintf(s, sizeof(s), "%s: skin %.1f C, %.1f C below the setpoint", low_lv == 2 ? "on" : "warn", skin, -d);
+    else         snprintf(s, sizeof(s), "off");
+    alarm_set("/dev/alarm/templow", a_low, sizeof(a_low), s);
 }
 
 // ---- the heater current ------------------------------------------------
@@ -342,17 +300,16 @@ static void current_check(bool overtemp)
 {
     if (stuck) {
         // Latched; `echo off > /dev/alarm/heater` releases it (to try again).
-        if (!read_on("/dev/alarm/heater")) { stuck = false; stuck_s = 0; }
-        else { write_str("/dev/relay", "off"); return; }
+        if (!fs_is("/dev/alarm/heater", "on")) { stuck = false; stuck_s = 0; }
+        else { fs_put("/dev/relay", "off"); return; }
     }
-    char ssr[16] = "";
-    int fd = fs_open("/dev/heater/ssr");
-    if (fd >= 0) { int n = fs_read(fd, ssr, sizeof(ssr) - 1); fs_close(fd); ssr[n < 0 ? 0 : n] = '\0'; }
+    char ssr[16];
+    fs_get("/dev/heater/ssr", ssr, sizeof(ssr));
     bool on = strncmp(ssr, "on ", 3) == 0;
     long ms = strtol(ssr + (on ? 3 : 4), 0, 10);
-    bool relay = read_on("/dev/relay");
+    bool relay = fs_is("/dev/relay", "on");
     float curr = 0.0f;
-    bool have_curr = read_float("/dev/current", &curr);
+    bool have_curr = fs_get_float("/dev/current", &curr);
 
     if (!ssr[0] || !have_curr || !relay || overtemp || ms < SETTLE_MS) {
         // nothing to judge right now
@@ -362,172 +319,209 @@ static void current_check(bool overtemp)
         stuck_s = 0;
     } else {
         if (curr > CURRENT_FAIL_THRESHOLD) {
-            if (++stuck_s >= CONFIRM_S) { stuck = true; write_str("/dev/relay", "off"); }
+            if (++stuck_s >= CONFIRM_S) { stuck = true; fs_put("/dev/relay", "off"); }
         } else stuck_s = 0;
     }
 }
 
 // ---- once a second ----------------------------------------------------
 
-static void guard_task(void)
-{
-    float skin = 0.0f, room = 0.0f, sp = 35.0f;
-    char skin_err[ERRMAX] = "";
-    bool skin_ok = read_float("/dev/skintemp", &skin);
-    if (!skin_ok) snprintf(skin_err, sizeof(skin_err), "%s", errstr()[0] ? errstr() : "/dev/skintemp: no reading");
-    char room_err[ERRMAX] = "";
-    bool room_ok = read_float("/dev/ambient", &room);
+// What the guard goes by this second (hardware facts and the user's intent).
+struct reading {
+    float skin, room, sp;
+    bool  skin_ok, room_ok, autom, reboost;
+    char  skin_err[ERRMAX], room_err[ERRMAX];
+    uint64_t now_ms;
+};
 
-    // The first tick can come before the first readings (the lamp test
-    // blocks at boot): judged then, auto at power-up would look like "no
-    // sensors". Wait a moment; the relay stays off meanwhile, so no heat.
+// Reads everything; false while the guard should still wait: at boot for
+// the first readings (the lamp test blocks: judged too early, auto at
+// power-up would look like "no sensors"; the relay stays off meanwhile),
+// and for the resume's first run (after a power cut it restores
+// /dev/guard/blind before auto starts).
+static bool read_all(reading &r)
+{
+    r.skin = r.room = 0.0f;
+    r.sp = 35.0f;
+    r.skin_err[0] = r.room_err[0] = '\0';
+    r.skin_ok = fs_get_float("/dev/skintemp", &r.skin);
+    if (!r.skin_ok) snprintf(r.skin_err, sizeof(r.skin_err), "%s", errstr()[0] ? errstr() : "/dev/skintemp: no reading");
+    r.room_ok = fs_get_float("/dev/ambient", &r.room);
+
     static int boot_s;
-    if (boot_s < BOOT_WAIT_S && (!skin_ok || !room_ok)) { boot_s++; return; }
+    if (boot_s < BOOT_WAIT_S && (!r.skin_ok || !r.room_ok)) { boot_s++; return false; }
     boot_s = BOOT_WAIT_S;
-    // And for the resume's first run (dev/resume.cpp): after a power cut it
-    // tells /dev/guard/blind when the last blind heat was, before auto starts.
     static bool resumed;
     if (!resumed) {
-        char b[8];
-        int fd = fs_open("/dev/resume");
-        int n = fd >= 0 ? fs_read(fd, b, sizeof(b) - 1) : -1;
-        if (fd >= 0) fs_close(fd);
-        if (n >= 7 && strncmp(b, "not yet", 7) == 0) return;
+        if (fs_is("/dev/resume", "not yet")) return false;
         resumed = true;
     }
-    uint64_t now_ms = to_ms_since_boot(get_absolute_time());
-    if (room_ok) { last_room = room; have_room = true; }
-    else snprintf(room_err, sizeof(room_err), "%s", errstr()[0] ? errstr() : "/dev/ambient: no reading");
-    read_float("/dev/setpoint", &sp);
-    bool autom = read_on("/dev/heaterauto");
-    float r;
-    int raised = read_float("/dev/setpoint/raised", &r) ? (int)r : 0;
-    bool reboost = raised_seen >= 0 && raised != raised_seen;
-    raised_seen = raised;
 
-    if (autom && !last_auto && !forced_manual) {        // auto just switched on
+    r.now_ms = to_ms_since_boot(get_absolute_time());
+    if (r.room_ok) { last_room = r.room; have_room = true; }
+    else snprintf(r.room_err, sizeof(r.room_err), "%s", errstr()[0] ? errstr() : "/dev/ambient: no reading");
+    fs_get_float("/dev/setpoint", &r.sp);
+    r.autom = fs_is("/dev/heaterauto", "on");
+    float raised_f;
+    int raised = fs_get_float("/dev/setpoint/raised", &raised_f) ? (int)raised_f : 0;
+    r.reboost = raised_seen >= 0 && raised != raised_seen;
+    raised_seen = raised;
+    return true;
+}
+
+// Auto just switched on: a warm-up, unless blind heat (a boost, or safe)
+// lasting BLIND_MIN_S ended less than NO_REBOOST_S ago: then safe at once.
+static void auto_switched_on(const reading &r)
+{
+    if (r.autom && !last_auto && !forced_manual) {
         last_auto = true;
-        if (have_blind && now_ms - last_blind_ms < (uint64_t)NO_REBOOST_S * 1000) {
-            warming = false;                             // no new boost: heat moderately
+        if (have_blind && r.now_ms - last_blind_ms < (uint64_t)NO_REBOOST_S * 1000) {
+            warming = false;
             set_level(G_SAFE, C_SENSOR, "auto again %lu s after a boost or safe (no new boost within 5 min)",
-                      (unsigned long)((now_ms - last_blind_ms) / 1000));
+                      (unsigned long)((r.now_ms - last_blind_ms) / 1000));
         } else {
-            start_warmup(skin);
-            if (level != G_OK && skin_ok) set_level(G_OK, C_SENSOR, "auto mode on");
+            start_warmup(r.skin);
+            if (level != G_OK && r.skin_ok) set_level(G_OK, C_SENSOR, "auto mode on");
         }
     }
-    last_auto = autom;
+    last_auto = r.autom;
+}
 
-    // -- how far the skin reading can be trusted --
-    if (forced_manual) {
-        if (skin_ok && room_ok) {
+// Auto, the reading trusted: the warm-up's no-rise watch, the coast, then
+// the fall and stays-low watchdogs (a sensor off the baby).
+static void watch_trusted(const reading &r)
+{
+    float skin = r.skin, sp = r.sp;
+    if (r.reboost && !warming && skin < sp - WARMUP_EXIT_C) start_warmup(skin);   // warmer boosts again
+    if (warming) {
+        warm_s++;
+        if (skin >= sp - WARMUP_EXIT_C) { warming = false; coast_left = WARMUP_COAST_S; }
+        else if (warm_s >= NO_RISE_S) {
+            float d = skin - warm_start_skin;
+            if (d < NO_RISE_MIN_DELTA) {
+                if (d < 0.0f) set_level(G_SAFE, C_SENSOR, "skin fell %.1f C in 5 min of warm-up (sensor off the baby?)", -d);
+                else set_level(G_SAFE, C_SENSOR, "skin rose only %.1f C in 5 min of warm-up (sensor off the baby?)", d);
+            } else { warm_start_skin = skin; warm_s = 0; }
+        }
+    } else if (coast_left > 0) {
+        coast_left--;                                // 0 % on purpose: the skin may fall
+        drop_s = low_s = 0;
+    } else {
+        if (have_prev && prev_skin - skin > DROP_RATE && skin < sp - DROP_DELTA) {
+            if (++drop_s >= DROP_S)
+                set_level(G_SAFE, C_SENSOR, "skin fell to %.1f C in %d s (sensor off the baby?)", skin, DROP_S);
+        } else drop_s = 0;
+        if (level == G_OK && skin < sp - LOW_MARGIN && sp_same_s >= SP_SETTLE_S) {
+            if (++low_s >= LOW_S)
+                set_level(G_SAFE, C_SENSOR, "skin %.1f C, more than 3 C below the setpoint for 20 s (sensor off the baby?)", skin);
+        } else low_s = 0;
+    }
+}
+
+// How far the skin reading can be trusted: the level (ok, safe, none) and
+// the way back.
+static void judge(const reading &r)
+{
+    if (forced_manual) {                             // none: back to auto when both sensors answer
+        if (r.skin_ok && r.room_ok) {
             if (++back_s >= HW_RECOVER_S) {
                 forced_manual = false;
-                write_str("/dev/heaterauto", "on");
+                fs_put("/dev/heaterauto", "on");
                 last_auto = true;
-                start_warmup(skin);
+                start_warmup(r.skin);
                 set_level(G_OK, C_SENSOR, "sensors answer again, back to auto");
             }
         } else back_s = 0;
-    } else if (autom) {
-        if (!skin_ok && !room_ok) {
+    } else if (r.autom) {
+        if (!r.skin_ok && !r.room_ok) {
             char pct[16];
             snprintf(pct, sizeof(pct), "%.0f", safe_power());
-            write_str("/dev/heaterauto", "off");     // first: switching to manual resets /dev/percent to 10
-            write_str("/dev/percent", pct);
+            fs_put("/dev/heaterauto", "off");     // first: switching to manual resets /dev/percent to 10
+            fs_put("/dev/percent", pct);
             forced_manual = true;
-            set_level(G_NONE, C_HARDWARE, "no temperature sensors (%s)", skin_err);
-        } else if (!skin_ok) {
-            if (level != G_SAFE || cause != C_HARDWARE) set_level(G_SAFE, C_HARDWARE, "%s", skin_err);
+            set_level(G_NONE, C_HARDWARE, "no temperature sensors (%s)", r.skin_err);
+        } else if (!r.skin_ok) {
+            if (level != G_SAFE || cause != C_HARDWARE) set_level(G_SAFE, C_HARDWARE, "%s", r.skin_err);
         } else if (level == G_SAFE && cause == C_HARDWARE) {
-            if (++back_s >= HW_RECOVER_S) { start_warmup(skin); set_level(G_OK, C_SENSOR, "skin sensor answers again"); }
+            if (++back_s >= HW_RECOVER_S) { start_warmup(r.skin); set_level(G_OK, C_SENSOR, "skin sensor answers again"); }
         } else if (heater_ms_since_asked() > CONTROL_DEAD_S * 1000) {
             if (level != G_SAFE || cause != C_CONTROL)
                 set_level(G_SAFE, C_CONTROL, "control jobs not running (nothing writes /dev/heater)");
         } else if (level == G_SAFE && cause == C_CONTROL) {
             if (++back_s >= HW_RECOVER_S) set_level(G_OK, C_SENSOR, "control jobs running again");
         } else if (level == G_OK) {
-            if (reboost && !warming && skin < sp - WARMUP_EXIT_C) start_warmup(skin);   // warmer boosts again
-            if (warming) {
-                warm_s++;
-                if (skin >= sp - WARMUP_EXIT_C) { warming = false; coast_left = WARMUP_COAST_S; }
-                else if (warm_s >= NO_RISE_S) {
-                    if (skin - warm_start_skin < NO_RISE_MIN_DELTA) {
-                        float d = skin - warm_start_skin;
-                        if (d < 0.0f) set_level(G_SAFE, C_SENSOR, "skin fell %.1f C in 5 min of warm-up (sensor off the baby?)", -d);
-                        else set_level(G_SAFE, C_SENSOR, "skin rose only %.1f C in 5 min of warm-up (sensor off the baby?)", d);
-                    }
-                    else { warm_start_skin = skin; warm_s = 0; }
-                }
-            } else if (coast_left > 0) {
-                coast_left--;                                // 0 % on purpose: the skin may fall
-                drop_s = low_s = 0;
-            } else {
-                if (have_prev && prev_skin - skin > DROP_RATE && skin < sp - DROP_DELTA) {
-                    if (++drop_s >= DROP_S)
-                        set_level(G_SAFE, C_SENSOR, "skin fell to %.1f C in %d s (sensor off the baby?)", skin, DROP_S);
-                } else drop_s = 0;
-                if (level == G_OK && skin < sp - LOW_MARGIN && sp_same_s >= SP_SETTLE_S) {
-                    if (++low_s >= LOW_S)
-                        set_level(G_SAFE, C_SENSOR, "skin %.1f C, more than 3 C below the setpoint for 20 s (sensor off the baby?)", skin);
-                } else low_s = 0;
-            }
+            watch_trusted(r);
         } else if (level == G_SAFE && cause == C_SENSOR) {
-            if (skin >= sp - RECOVER_MARGIN) {
+            if (r.skin >= r.sp - RECOVER_MARGIN) {
                 if (++recover_s >= RECOVER_S) {
-                    // A new warm-up (Leon, 2026-11-26): LOW quiet until the skin is
-                    // within 0.8 C again; it isn't there yet and nobody can hurry it.
-                    start_warmup(skin);
-                    set_level(G_OK, C_SENSOR, "skin %.1f C, plausible for 2 minutes", skin);
+                    start_warmup(r.skin);                // a new warm-up: LOW quiet until near again
+                    set_level(G_OK, C_SENSOR, "skin %.1f C, plausible for 2 minutes", r.skin);
                 }
             } else recover_s = 0;
         }
     } else {
-        // Manual, the nurse's choice: no power of the guard's own; the level
-        // says what's readable, for the alarms and the display.
-        if (!skin_ok && !room_ok) { if (level != G_NONE) set_level(G_NONE, C_HARDWARE, "no temperature sensors (%s)", skin_err); }
-        else if (!skin_ok)        { if (level != G_SAFE) set_level(G_SAFE, C_HARDWARE, "%s", skin_err); }
-        else if (level != G_OK)   set_level(G_OK, C_SENSOR, "manual mode");
+        // Manual, the nurse's choice: the level only says what's readable.
+        if (!r.skin_ok && !r.room_ok) { if (level != G_NONE) set_level(G_NONE, C_HARDWARE, "no temperature sensors (%s)", r.skin_err); }
+        else if (!r.skin_ok)        { if (level != G_SAFE) set_level(G_SAFE, C_HARDWARE, "%s", r.skin_err); }
+        else if (level != G_OK)     set_level(G_OK, C_SENSOR, "manual mode");
     }
-    prev_skin = skin;
-    have_prev = skin_ok;
-    manual_check(!autom);
-    power();                                              // e.g. /dev/percent changed in none
+}
 
-    // Blind heat (the boost, or safe/none in auto): its last moment, once it
-    // has lasted BLIND_MIN_S, for the no-re-boost rule above.
-    if (autom && (warming || level != G_OK)) {
-        if (!blind_on) { blind_on = true; blind_start_ms = now_ms; }
-        if (now_ms - blind_start_ms >= (uint64_t)BLIND_MIN_S * 1000) { last_blind_ms = now_ms; have_blind = true; }
+// Blind heat (the boost, or safe/none in auto): its last moment, once it
+// has lasted BLIND_MIN_S, for auto_switched_on().
+static void track_blind(const reading &r)
+{
+    if (r.autom && (warming || level != G_OK)) {
+        if (!blind_on) { blind_on = true; blind_start_ms = r.now_ms; }
+        if (r.now_ms - blind_start_ms >= (uint64_t)BLIND_MIN_S * 1000) { last_blind_ms = r.now_ms; have_blind = true; }
     } else blind_on = false;
+}
 
-    // -- hardware safety --
-    bool overtemp = autom && skin_ok && skin > sp + OVERTEMP_MARGIN;   // auto only
-    if (overtemp) write_str("/dev/relay", "off");
-    else if (heater_get_power() > 0.0f && !stuck) write_str("/dev/relay", "on");
+// The relay (off when the skin is far above the setpoint, in auto; on when
+// heating) and the heater current against the SSR's real state.
+static void hardware_safety(const reading &r)
+{
+    bool overtemp = r.autom && r.skin_ok && r.skin > r.sp + OVERTEMP_MARGIN;
+    if (overtemp) fs_put("/dev/relay", "off");
+    else if (heater_get_power() > 0.0f && !stuck) fs_put("/dev/relay", "on");
     current_check(overtemp);
+}
 
-    static char a_heater[100] = "off", a_high[100] = "off", a_low[100] = "off", a_sensor[128] = "off", a_room[128] = "off";
+// The alarm files the jobs alarm, ledwire and tftwire show.
+static void publish_alarms(const reading &r)
+{
+    static char a_heater[100] = "off", a_sensor[128] = "off", a_room[128] = "off", a_check[100] = "off";
+    char s[128];
     alarm_set("/dev/alarm/heater", a_heater, sizeof(a_heater),
               stuck ? "on: current while switched off (SSR stuck on?), relay held off"
               : nocurrent ? "on: no current while switched on (element, fuse or SSR?)" : "off");
-    char s[sizeof(a_sensor)];
-    deviation(autom && !forced_manual, skin_ok, skin, sp, s, sizeof(s), a_high, sizeof(a_high), a_low, sizeof(a_low));
-    // The skin reading: safe "warn" (the guard heats by itself; beeps, CHK),
-    // none "on" (no sensors at all; the buzzer). The room sensor on its own
-    // (auto): "warn" in /dev/alarm/room (CHK only: the skin control goes on).
-    if (level == G_SAFE)      snprintf(s, sizeof(s), "warn: %s", why);
-    else if (level == G_NONE) snprintf(s, sizeof(s), "on: %s", why);
+    deviation(r.autom && !forced_manual, r.skin_ok, r.skin, r.sp);
+    if (level == G_SAFE)      snprintf(s, sizeof(s), "warn: %s", why);   // the guard heats by itself
+    else if (level == G_NONE) snprintf(s, sizeof(s), "on: %s", why);     // no sensors at all
     else                      snprintf(s, sizeof(s), "off");
     alarm_set("/dev/alarm/sensor", a_sensor, sizeof(a_sensor), s);
-    if (!room_ok && autom && level != G_NONE) snprintf(s, sizeof(s), "warn: %.100s", room_err);
+    if (!r.room_ok && r.autom && level != G_NONE) snprintf(s, sizeof(s), "warn: %.100s", r.room_err);
     else snprintf(s, sizeof(s), "off");
     alarm_set("/dev/alarm/room", a_room, sizeof(a_room), s);
-    static char a_check[100] = "off";
-    if (check_off)              snprintf(s, sizeof(s), "on: manual %.0f %%, not answered: heater off, check the baby, press MUTE", check_power);
+    if (check_off)               snprintf(s, sizeof(s), "on: manual %.0f %%, not answered: heater off, check the baby, press MUTE", check_power);
     else if (check_s >= CHECK_S) snprintf(s, sizeof(s), "on: manual %.0f %% for 12 min: check the baby, press MUTE", check_power);
-    else                        snprintf(s, sizeof(s), "off");
+    else                         snprintf(s, sizeof(s), "off");
     alarm_set("/dev/alarm/check", a_check, sizeof(a_check), s);
+}
+
+static void guard_task(void)
+{
+    reading r;
+    if (!read_all(r)) return;
+    auto_switched_on(r);
+    judge(r);
+    prev_skin = r.skin;
+    have_prev = r.skin_ok;
+    manual_check(!r.autom);
+    power();                                     // e.g. /dev/percent changed in none
+    track_blind(r);
+    hardware_safety(r);
+    publish_alarms(r);
 }
 
 // ---- /dev/guard ---------------------------------------------------------

@@ -7,12 +7,13 @@
  * setp skin amb heat low high curr fail warn pid_i pid_pm), with ff (the
  * feed-forward) added at the end, so logs compare side by side with the
  * April 2026 field logs. low and high: 0 off, 1 warning (LED, face,
- * beeps), 2 alarm (2026-11-26; the field warmer's were 0/1). warn is the guard not ok; pid_pm (warmer.cpp's
+ * beeps), 2 alarm (the field warmer's were 0/1). warn is the guard not ok; pid_pm (warmer.cpp's
  * last measurement) is the skin now. The header line
  * repeats every 10 lines, as warmer.cpp's did.
  */
 #include "kernel/prog.h"
 #include "kernel/fs.h"
+#include "kernel/fsutil.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,14 +22,9 @@ static int line_idx = 0;
 
 static float read_dev(const char *path)
 {
-    int fd = fs_open(path);
-    if (fd < 0) return 0.0f;
-    char buf[16];
-    int n = fs_read(fd, buf, sizeof(buf) - 1);
-    fs_close(fd);
-    if (n < 0) return 0.0f;
-    buf[n] = '\0';
-    return strtof(buf, 0);
+    float v = 0.0f;
+    fs_get_float(path, &v);
+    return v;
 }
 
 // For short text devices (/dev/heaterauto, /dev/state) -- copies at
@@ -36,31 +32,17 @@ static float read_dev(const char *path)
 // always nul-terminates. Falls back to "?" if the device is missing.
 static void read_dev_str(const char *path, char *out, int outlen)
 {
-    int fd = fs_open(path);
-    if (fd < 0) { snprintf(out, outlen, "?"); return; }
-    char buf[16];
-    int n = fs_read(fd, buf, sizeof(buf) - 1);
-    fs_close(fd);
+    int n = fs_get(path, out, outlen);
     if (n < 0) { snprintf(out, outlen, "?"); return; }
-    if (n > 0 && buf[n - 1] == '\n') n--;
-    int m = n < outlen - 1 ? n : outlen - 1;
-    for (int i = 0; i < m; i++) out[i] = buf[i];
-    out[m] = '\0';
+    if (n > 0 && out[n - 1] == '\n') out[n - 1] = '\0';
 }
 
-static bool is_on(const char *path)
-{
-    char b[8];
-    read_dev_str(path, b, sizeof(b));
-    return strncmp(b, "on", 2) == 0;
-}
+static bool is_on(const char *path) { return fs_is(path, "on"); }
 
 // An alarm condition's level: 0 off, 1 warn (LED, face, beeps), 2 on.
 static int level_of(const char *path)
 {
-    char b[8];
-    read_dev_str(path, b, sizeof(b));
-    return strncmp(b, "on", 2) == 0 ? 2 : strncmp(b, "warn", 4) == 0 ? 1 : 0;
+    return fs_is(path, "on") ? 2 : fs_is(path, "warn") ? 1 : 0;
 }
 
 // The field warmer's state names (warmer.cpp's state_str).

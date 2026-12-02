@@ -25,7 +25,7 @@
  *          within 3 C the PID climbs itself.
  *   safe   while the guard doesn't trust the skin reading (it heats by
  *          itself then): asks what the guard heats with. When the guard
- *          says ok again: a new warm-up (Leon, 2026-11-26): boost if the
+ *          says ok again: a new warm-up: boost if the
  *          skin is more than 3 C below, else the PID fresh from the
  *          feed-forward (integral 0). It used to continue from the safe
  *          power (bumpless), which climbed far too slowly: the integral
@@ -40,6 +40,7 @@
  */
 #include "kernel/prog.h"
 #include "kernel/fs.h"
+#include "kernel/fsutil.h"
 #include "feedforward.h"
 #include "warmup.h"
 #include "pico/stdlib.h"
@@ -48,9 +49,8 @@
 #include <cmath>
 #include <cstring>
 
-#define COAST_SEED        0.0f      // the integral after coast, on top of ff (was 3: with the
-                                    // feed-forward from setpoint and room it overshot, +1.3 C
-                                    // in warm-up 4, 2026-11-26)
+#define COAST_SEED        0.0f      // the integral after coast, on top of ff (the feed-forward
+                                    // carries the load: a start above it overshot)
 #define DT                1.0f      // seconds per step
 #define ROOM_FRESH_S      600       // the room sensor down: the last room seen this long ...
 #define ROOM_FALLBACK     24.0f     // ... then this
@@ -70,53 +70,24 @@ static int   raised_seen = -1;
 
 // ---- devices ------------------------------------------------------------
 
-static bool read_float(const char *path, float *v)
-{
-    char b[24];
-    int fd = fs_open(path);
-    if (fd < 0) return false;
-    int n = fs_read(fd, b, sizeof(b) - 1);
-    fs_close(fd);
-    if (n <= 0) return false;
-    b[n] = '\0';
-    char *end;
-    *v = strtof(b, &end);
-    return end != b;
-}
-
 static float get(const char *path, float fallback)
 {
-    float v;
-    return read_float(path, &v) ? v : fallback;
-}
-
-static bool starts_with(const char *path, const char *word)
-{
-    char b[8];
-    int fd = fs_open(path);
-    if (fd < 0) return false;
-    int n = fs_read(fd, b, sizeof(b) - 1);
-    fs_close(fd);
-    return n >= (int)strlen(word) && strncmp(b, word, strlen(word)) == 0;
+    float v = fallback;
+    fs_get_float(path, &v);
+    return v;
 }
 
 static void put(const char *path, const char *fmt, float v)
 {
     char b[16];
-    int n = snprintf(b, sizeof(b), fmt, v);
-    int fd = fs_open(path);
-    if (fd < 0) return;
-    fs_write(fd, b, n);
-    fs_close(fd);
+    snprintf(b, sizeof(b), fmt, v);
+    fs_put(path, b);
 }
 
 static void set_state(int s)
 {
     state = s;
-    int fd = fs_open("/dev/state");
-    if (fd < 0) return;
-    fs_write(fd, NAMES[s], strlen(NAMES[s]));
-    fs_close(fd);
+    fs_put("/dev/state", NAMES[s]);
 }
 
 // ---- the PID --------------------------------------------------------------
@@ -144,13 +115,13 @@ static float pid_step(float sp, float skin, float lo, float hi, float outmax)
 
 static void step(void)
 {
-    bool  autom   = starts_with("/dev/heaterauto", "on");
-    bool  trusted = starts_with("/dev/guard", "ok");
+    bool  autom   = fs_is("/dev/heaterauto", "on");
+    bool  trusted = fs_is("/dev/guard", "ok");
     float sp      = get("/dev/setpoint", 35.0f);
     float skin;
-    bool  skin_ok = read_float("/dev/skintemp", &skin);
+    bool  skin_ok = fs_get_float("/dev/skintemp", &skin);
     float r;
-    if (read_float("/dev/ambient", &r))   { room = r; room_age_s = 0; }
+    if (fs_get_float("/dev/ambient", &r))   { room = r; room_age_s = 0; }
     else if (++room_age_s >= ROOM_FRESH_S) { room = ROOM_FALLBACK; room_age_s = ROOM_FRESH_S; }
     ff = feedforward_power(sp, room);
     float lo = get("/dev/pid/min", -35.0f), hi = get("/dev/pid/max", 50.0f);

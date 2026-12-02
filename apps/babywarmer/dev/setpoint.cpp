@@ -2,9 +2,7 @@
  * apps/babywarmer/dev/setpoint.cpp — /dev/setpoint, /dev/setpoint/raised
  *
  *   cat /dev/setpoint          the skin setpoint, e.g. "35.0"
- *   echo 36.5 > /dev/setpoint  set it, within 30.0-37.0 C (users' feedback,
- *                              2026-12-01: at most 37.0; the 3 s hold of UP
- *                              that allowed up to 39.0 is gone)
+ *   echo 36.5 > /dev/setpoint  set it, within 30.0-37.0 C
  *   cat /dev/setpoint/raised   how many times it was raised (by RAISE_C,
  *                              0.1 C, or more)
  *
@@ -20,12 +18,12 @@
 #include <cstdlib>
 #include <cstring>
 
-#define SETPOINT_MIN     30.0f   // Leon, 2026-11-26 (was 34.0, the GE Panda warmer's)
-#define SETPOINT_MAX     37.0f   // users, 2026-12-01 (was 37.5, up to 39.0 on purpose)
+#define SETPOINT_MIN     30.0f
+#define SETPOINT_MAX     37.0f
 #define SETPOINT_DEF     35.0f   // the field warmer's
 
-#define RAISE_C          0.1f    // any raise (was 2 C: a raise of 1.5 C with the skin far
-                                 // below looked like a sensor off the baby, 2026-11-26)
+#define RAISE_C          0.1f    // any raise (a small raise with the skin far below would
+                                 // otherwise look like a sensor off the baby)
 #define EDIT_SETTLE_MS   5000
 
 static float setpoint = SETPOINT_DEF;

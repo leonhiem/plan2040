@@ -140,7 +140,12 @@ int fs_read(int fd, char *buf, int len)
     if (fd < 0 || fd >= device_count) { werrstr("not open"); return -1; }
     if (!devices[fd]->read) return failed(devices[fd]->name, "can't be read (write-only)");
     int n = devices[fd]->read(buf, len);
-    return n < 0 ? failed(devices[fd]->name, "read failed") : n;
+    if (n < 0) return failed(devices[fd]->name, "read failed");
+    // Devices build their text with snprintf, which returns the length the
+    // whole text would have had: longer than len when it was cut. What's in
+    // buf is at most len - 1 bytes (and a nul): say that, so no caller
+    // writes past its buffer (a long "safe: <why>" read into 8 bytes did).
+    return n >= len ? (len > 0 ? len - 1 : 0) : n;
 }
 
 int fs_write(int fd, const char *buf, int len)

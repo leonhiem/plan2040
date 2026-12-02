@@ -8,8 +8,8 @@
  *   - a condition after -w reading "warn" (the skin 1 C off the setpoint)
  *     beeps: BEEP_MS every BEEP_EVERY_MS;
  *   - a condition after -1 reading "warn" (safe mode) beeps once, ONCE_MS,
- *     when it becomes "warn", then stays quiet (users, 2026-12-01: the
- *     beeps every 5 s in safe annoyed; the blinking skin display says it);
+ *     when it becomes "warn", then stays quiet (safe: the blinking skin
+ *     display says it; beeps every 5 s there annoyed);
  *   - conditions before -w, or not listed (/dev/alarm/room: CHK only),
  *     are quiet at "warn".
  * The alarm LED is lit for all of them (/dev/alarm on, or muted between beeps).
@@ -21,6 +21,7 @@
  */
 #include "kernel/prog.h"
 #include "kernel/fs.h"
+#include "kernel/fsutil.h"
 #include "drivers/buttons.h"
 #include "pico/stdlib.h"
 #include <cstdio>
@@ -40,22 +41,14 @@ static absolute_time_t beep_start;
 // 2 "on", 1 "warn", 0 otherwise (or unreadable).
 static int level_of(const char *path)
 {
-    int fd = fs_open(path);
-    if (fd < 0) return 0;
-    char buf[8];
-    int n = fs_read(fd, buf, sizeof(buf) - 1);
-    fs_close(fd);
-    if (n >= 2 && strncmp(buf, "on", 2) == 0) return 2;
-    if (n >= 4 && strncmp(buf, "warn", 4) == 0) return 1;
-    return 0;
+    char b[8];
+    fs_get(path, b, sizeof(b));
+    return strncmp(b, "on", 2) == 0 ? 2 : strncmp(b, "warn", 4) == 0 ? 1 : 0;
 }
 
 static void write_alarm(const char *v)
 {
-    int fd = fs_open("/dev/alarm");
-    if (fd < 0) return;
-    fs_write(fd, v, strlen(v));
-    fs_close(fd);
+    fs_put("/dev/alarm", v);
 }
 
 static int alarmctl_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)

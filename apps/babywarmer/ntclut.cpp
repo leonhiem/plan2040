@@ -1,4 +1,4 @@
-// apps/babywarmer/ntclut.cpp — see ntclut.h. Written 2026-11-24 for plan2040
+// apps/babywarmer/ntclut.cpp — see ntclut.h. Written for plan2040
 // (step 3g), replacing picoos's ntc.cpp + ntc_lut.h.
 #include "ntclut.h"
 #include "kernel/errstr.h"

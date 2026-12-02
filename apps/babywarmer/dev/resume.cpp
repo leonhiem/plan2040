@@ -27,13 +27,14 @@
  * the manual % saved before stay, the time is still saved.
  *
  * It also keeps the guard's "blind heat" clock (/dev/guard/blind: seconds
- * since the last boost or safe), appended as " blind <s>" (2026-12-02): a
+ * since the last boost or safe), appended as " blind <s>": a
  * power cycle within 5 minutes of a boost then starts in safe, not in a
  * new boost (dev/guard.cpp). The guard waits for this task's first run.
  *
  * framfs replaces a file safely: a cut during a save leaves the old one.
  */
 #include "kernel/fs.h"
+#include "kernel/fsutil.h"
 #include "kernel/task.h"
 #include "kernel/errstr.h"
 #include "fs/framfs.h"
@@ -54,24 +55,6 @@ static settings saved;          // what /fram/resume holds now
 static int  since_save_s;
 
 // ---- small helpers ----------------------------------------------------------
-
-static int read_dev(const char *path, char *b, int len)
-{
-    int fd = fs_open(path);
-    if (fd < 0) return -1;
-    int n = fs_read(fd, b, len - 1);
-    fs_close(fd);
-    b[n < 0 ? 0 : n] = '\0';
-    return n;
-}
-
-static void write_dev(const char *path, const char *v)
-{
-    int fd = fs_open(path);
-    if (fd < 0) return;
-    fs_write(fd, v, strlen(v));
-    fs_close(fd);
-}
 
 // Seconds since an arbitrary day: only differences are used.
 static long seconds(const rtc_time &t)
@@ -95,9 +78,9 @@ static settings current(void)
 {
     char b[24];
     settings s;
-    s.autom    = read_dev("/dev/heaterauto", b, sizeof(b)) > 0 && strncmp(b, "on", 2) == 0;
-    s.setpoint = read_dev("/dev/setpoint", b, sizeof(b)) > 0 ? strtof(b, 0) : 35.0f;
-    s.percent  = read_dev("/dev/percent", b, sizeof(b)) > 0 ? strtof(b, 0) : 10.0f;
+    s.autom    = fs_get("/dev/heaterauto", b, sizeof(b)) > 0 && strncmp(b, "on", 2) == 0;
+    s.setpoint = fs_get("/dev/setpoint", b, sizeof(b)) > 0 ? strtof(b, 0) : 35.0f;
+    s.percent  = fs_get("/dev/percent", b, sizeof(b)) > 0 ? strtof(b, 0) : 10.0f;
     return s;
 }
 
@@ -139,13 +122,13 @@ static void restore(void)
     // manual resets the %), then the %.
     char v[16];
     snprintf(v, sizeof(v), "%.1f", s.setpoint);
-    write_dev("/dev/setpoint", v);
-    write_dev("/dev/heaterauto", s.autom ? "on" : "off");
+    fs_put("/dev/setpoint", v);
+    fs_put("/dev/heaterauto", s.autom ? "on" : "off");
     snprintf(v, sizeof(v), "%.0f", s.percent);
-    write_dev("/dev/percent", v);
+    fs_put("/dev/percent", v);
     if (blind >= 0) {                  // the last blind heat, seconds ago now
         snprintf(v, sizeof(v), "%ld", blind + off);
-        write_dev("/dev/guard/blind", v);
+        fs_put("/dev/guard/blind", v);
     }
 
     settings now_s = current();
@@ -163,7 +146,7 @@ static void save(const settings &s)
     char date[24], line[80], blind[16] = "";
     rtc_format(date, sizeof(date), &t);
     char b[16];
-    if (read_dev("/dev/guard/blind", b, sizeof(b)) > 0 && b[0] >= '0' && b[0] <= '9')
+    if (fs_get("/dev/guard/blind", b, sizeof(b)) > 0 && b[0] >= '0' && b[0] <= '9')
         snprintf(blind, sizeof(blind), " blind %ld", strtol(b, 0, 10));
     int n = snprintf(line, sizeof(line), "%s %.1f %.0f %s%s\n", s.autom ? "auto" : "manual", s.setpoint, s.percent, date, blind);
     if (framfs_write(FILE_NAME, line, n, false) == n) { saved = s; since_save_s = 0; }
@@ -180,7 +163,7 @@ static void resume_task(void)
     }
     settings s = current();
     char g[8];
-    if (read_dev("/dev/guard", g, sizeof(g)) > 0 && strncmp(g, "none", 4) == 0) {
+    if (fs_get("/dev/guard", g, sizeof(g)) > 0 && strncmp(g, "none", 4) == 0) {
         s.autom = saved.autom;         // the guard's manual, not the nurse's
         s.percent = saved.percent;
     }

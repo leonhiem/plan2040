@@ -9,11 +9,11 @@
  *   /dev/pid/kp, ti, td        the PID's tuning: 3.0 %/C, 200 s, 5 s (the
  *                              field warmer's, tuned on its logs)
  *   /dev/pid/min, max          the PID's part around the feed-forward:
- *                              -35..+50 % (+25 until 2026-11-26: too little
- *                              for a strong draught)
+ *                              -35..+50 %
  *   /dev/pid/outmax            feed-forward + PID at most 100 %
  *   /dev/pid/band              the integral only moves within this of the
- *                              setpoint: 1.0 C (2026-11-26)
+ *                              setpoint: 1.0 C (far off, it built a reserve
+ *                              that overshot later)
  *   /dev/pid/integral, ff      what warmer uses, published every second
  *                              (for cat and monitor; a write is overwritten)
  *

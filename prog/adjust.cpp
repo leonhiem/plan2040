@@ -12,7 +12,7 @@
  * A step can also be a list of stops within each whole number, with
  * commas: `0,.2,.4,.5,.6,.8` moves 35.0 -> 35.2 -> 35.4 -> 35.5 -> 35.6
  * -> 35.8 -> 36.0 (the babywarmer's setpoint: at most 0.2 C a step, as
- * IEC 60601-2-21 wants, with 36.5 reachable; 2026-12-01). UP goes to the
+ * IEC 60601-2-21 wants, with 36.5 reachable). UP goes to the
  * next stop above the current value, DOWN to the next below, so a value
  * between stops (set from the shell) lands on the nearest one that way.
  *
@@ -88,7 +88,7 @@ static int adjust_run(const char *in, int inlen, int argc, char **argv, char *ou
     bool gate_on = (gn >= 2 && strncmp(gbuf, "on", 2) == 0);
     const char *target = gate_on ? argv[1] : argv[2];
 
-    // A step of its own for the off-target (2026-11-24): the babywarmer's
+    // A step of its own for the off-target: the babywarmer's
     // setpoint goes by its stops, its manual power by 5 %.
     const char *step = argv[(!gate_on && argc >= 5) ? 4 : 3];
 
