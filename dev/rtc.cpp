@@ -13,6 +13,11 @@
  * VL is its own device rather than a suffix on the time: one file, one
  * value, so `cat /dev/rtc` always parses the same way.
  *
+ * A clock that lost its time (VL, or an impossible time: the backup
+ * supercap empties after about a month without power) is restarted at boot
+ * at RESTART_TIME, said once on the console. A wrong date matters little;
+ * a running clock matters (the resume's minutes off, cron, the hours).
+ *
  * Failures say why (2026-11-24, the driver's errstr): `cat: /dev/rtc: RTC
  * (0x51, local bus) not answering`, or for a write that isn't a date
  * `/dev/rtc: not a date and time: want YYYY-MM-DD HH:MM:SS`.
@@ -54,10 +59,20 @@ static int vl_read(char *buf, int len)
 static const device_t dev_rtc    = {"/dev/rtc",    0, 0, rtc_dev_read, rtc_dev_write};
 static const device_t dev_rtc_vl = {"/dev/rtc/vl", 0, 0, vl_read,      0};
 
+#define RESTART_TIME "2026-01-01 00:00:00"
+
 void dev_rtc_register(void)
 {
     if (!rtc_init())
         printf("rtc: %s\n", errstr());
+    rtc_time t;
+    if (rtc_get(&t) && (t.vl || !rtc_valid(&t))) {
+        rtc_time start;
+        if (rtc_parse(RESTART_TIME, &start) && rtc_set(&start))
+            printf("rtc: had lost its time, restarted at %s; set it: echo YYYY-MM-DD HH:MM:SS > /dev/rtc\n", RESTART_TIME);
+        else
+            printf("rtc: had lost its time, and couldn't restart it: %s\n", errstr());
+    }
     fs_register(&dev_rtc);
     fs_register(&dev_rtc_vl);
 }

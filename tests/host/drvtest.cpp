@@ -2,7 +2,8 @@
 // 2026-11-24). The real drivers/fm24cl64.cpp and drivers/pcf8563.cpp,
 // dev/rtc.cpp, dev/fram.cpp, fs/framfs.cpp and kernel/fs.cpp, on a fake
 // I2C bus with an FM24CL64B (0x50) and a PCF8563 (0x51) that can stop
-// answering. What a user reads: `cat: /dev/rtc: RTC (0x51, local bus) not
+// answering, and one whose backup ran flat (VL: restarted at a fixed
+// time). What a user reads: `cat: /dev/rtc: RTC (0x51, local bus) not
 // answering`, not "read failed".
 #include <cstdio>
 #include <cstring>
@@ -75,6 +76,15 @@ void dev_fram_register(void);
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "--vl") == 0) {
+        // A boot of its own: the RTC's backup ran flat (VL set, a stale time).
+        printf("--- a boot with the RTC's time lost (VL)\n");
+        rtc[2] |= 0x80;
+        dev_rtc_register();                          // restarts it at a fixed time
+        cat("/dev/rtc");
+        cat("/dev/rtc/vl");
+        return 0;
+    }
     if (argc > 1 && strcmp(argv[1], "--silent") == 0) {
         // A boot of its own (a fresh process): both chips silent.
         framfs_mkfs();                               // the FRAM as the first boot left it
@@ -128,5 +138,7 @@ int main(int argc, char **argv)
     fflush(stdout);
     char cmd[256];
     snprintf(cmd, sizeof cmd, "%s --silent", argv[0]);
+    if (system(cmd) != 0) return 1;
+    snprintf(cmd, sizeof cmd, "%s --vl", argv[0]);
     return system(cmd) == 0 ? 0 : 1;
 }

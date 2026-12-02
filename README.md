@@ -585,7 +585,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/lamp` | read/write | The lamp output (GPIO6, babywarmer's baby-light). `on`/`off`. Active-low for now (`PIN_LAMP_ON` in `boards/cpu_rp2040/board.h`). |
 | `/dev/buttons` | read | Names of all buttons pressed since the last read, read-and-clear. |
 | `/dev/buttons/<name>` | read | One button (`up`, `down`, `mute`, `manual`, `start`, `lamp`): `1` if pressed since the last read, else `0`. |
-| `/dev/rtc` | read/write | The RTC: `YYYY-MM-DD HH:MM:SS`. Write the same format to set it. |
+| `/dev/rtc` | read/write | The RTC: `YYYY-MM-DD HH:MM:SS`. Write the same format to set it. A clock that lost its time (VL: its backup supercap ran flat, after about a month without power) is restarted at boot at 2026-01-01 00:00:00, said once on the console: a wrong date matters little, a running clock matters. |
 | `/dev/rtc/vl` | read | `on` if the RTC time can't be trusted (backup ran flat), else `off`. |
 | `/dev/uptime` | read | Seconds since boot. |
 | `/dev/version` | read | The firmware version, e.g. `LH20261130-c574748`: LH, the date of the last commit and its short hash, `+` when built with uncommitted changes (`cmake/version.cmake`, at every build). The boot banner shows it too: `plan2040 on babywarmer_v1, LH20261130-c574748`. |
@@ -1782,6 +1782,25 @@ and the done `TFT-CHANGES-WANTED.md` removed. The babywarmer firmware
 | Test | Result |
 |---|---|
 | Everything as before, and safe for a while | pending: no visible change; the stack overflow in safe is gone |
+
+**2026-12-02, the RTC after a long time unused** (TODO safety net item 4;
+the RTC's backup is a supercap, flat after about a month without power):
+- a clock that lost its time (VL, or an impossible time) is restarted at
+  boot at 2026-01-01 00:00:00 (`dev/rtc.cpp`), said once:
+  `rtc: had lost its time, restarted at 2026-01-01 00:00:00; set it: ...`;
+- the no-re-boost rule no longer depends on the clock: when the resume
+  can't know how long the power was off (no valid time, or a clock earlier
+  than the last save), the settings go to the defaults as before, but the
+  last boost or safe counts as just now, so within 5 minutes of one auto
+  starts in safe, not in a new boost (before, the protection was lost
+  exactly when the RTC was empty). With the RTC dead for good, every start
+  is then in safe: slower warm-ups, never a boost on a guess.
+On the PC: `drvtest` boots with VL set (restarted, VL off); `resumetest`
+with the RTC not answering after a boost (`counted as just now`).
+
+| Test | Result |
+|---|---|
+| `echo 2026-12-02 12:00:00 > /dev/rtc`, then it runs on | pending: as before (the restart only acts on a lost time; seen on the PC) |
 
 **2026-12-01, the setpoint by the stops .0 .2 .4 .5 .6 .8** (users wanted
 0.5 °C steps: fewer clicks, less wear, faster; IEC 60601-2-21 201.7.4.2

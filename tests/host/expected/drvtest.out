@@ -50,4 +50,10 @@ cat: /fram/setpoint: FRAM (0x50, local bus) not answering
 fram: the FRAM answers again, /fram mounted
 % cat /fram/setpoint
 36.5
+--- a boot with the RTC's time lost (VL)
+rtc: had lost its time, restarted at 2026-01-01 00:00:00; set it: echo YYYY-MM-DD HH:MM:SS > /dev/rtc
+% cat /dev/rtc
+2026-01-01 00:00:00
+% cat /dev/rtc/vl
+off
 exit 0

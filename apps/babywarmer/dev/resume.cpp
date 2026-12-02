@@ -30,6 +30,9 @@
  * since the last boost or safe), appended as " blind <s>": a
  * power cycle within 5 minutes of a boost then starts in safe, not in a
  * new boost (dev/guard.cpp). The guard waits for this task's first run.
+ * When the time off can't be known (no valid time, or a clock earlier than
+ * the last save), the settings go to the defaults but the blind heat
+ * counts as if the power had just gone off: no new boost on a guess.
  *
  * framfs replaces a file safely: a cut during a save leaves the old one.
  */
@@ -49,7 +52,7 @@
 
 struct settings { bool autom; float setpoint, percent; };
 
-static char why[120] = "not yet (the resume task runs 1 s after boot)";
+static char why[160] = "not yet (the resume task runs 1 s after boot)";
 static bool restored_once;
 static settings saved;          // what /fram/resume holds now
 static int  since_save_s;
@@ -110,9 +113,23 @@ static void restore(void)
 
     rtc_time t;
     const char *err;
-    if (!now(&t, &err)) { snprintf(why, sizeof(why), "defaults: %s", err); return; }
-    long off = seconds(t) - seconds(then);
-    if (off < 0) { snprintf(why, sizeof(why), "defaults: the clock is earlier than the last save"); return; }
+    long off = 0;
+    bool known = now(&t, &err);
+    if (known) {
+        off = seconds(t) - seconds(then);
+        if (off < 0) { known = false; err = "the clock is earlier than the last save"; }
+    }
+    if (!known) {
+        snprintf(why, sizeof(why), "defaults: %s", err);
+        if (blind >= 0) {              // the time off unknown: as if the power had just gone off
+            char v[16];
+            snprintf(v, sizeof(v), "%ld", blind);
+            fs_put("/dev/guard/blind", v);
+            size_t l = strlen(why);
+            snprintf(why + l, sizeof(why) - l, "; the last boost or safe counted as just now");
+        }
+        return;
+    }
     if (off >= RESUME_MAX_S) {
         snprintf(why, sizeof(why), "defaults: power was off %ld min (more than %d)", off / 60, RESUME_MAX_S / 60);
         return;

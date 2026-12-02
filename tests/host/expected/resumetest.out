@@ -112,8 +112,9 @@ resume: restored: auto, 37.0 C, manual 10 %; power was off 2 min
 -- power off 1 min
 
 == 1 min later, the RTC not answering
-resume: defaults: RTC (0x51, local bus) not answering
+  (resume -> /dev/guard/blind: 165)
+resume: defaults: RTC (0x51, local bus) not answering; the last boost or safe counted as just now
   % cat /dev/resume
-  defaults: RTC (0x51, local bus) not answering
+  defaults: RTC (0x51, local bus) not answering; the last boost or safe counted as just now
   -> heaterauto on setpoint 35.0 percent 10.0
 exit 0

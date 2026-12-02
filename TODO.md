@@ -1005,6 +1005,9 @@ Order, one commit each, tested on the PC and then the board:
          no boost), not forget it. Today an unknown time means the
          defaults, i.e. a new boost: the protection is lost exactly when
          the RTC is empty.
+       **Done 2026-12-02:** both (dev/rtc.cpp restarts a lost clock at
+       2026-01-01; dev/resume.cpp counts the blind heat as just now when
+       the time off is unknown). drvtest, resumetest.
 - **3f** the TFT: `drivers/st7735`, `apps/babywarmer/tft`, `/dev/tft`,
   tftwire, tftmon. **Built 2026-11-23**, board test pending. **Decided
   2026-11-23:** the whole `st7735` repo copy stays together, unmodified,
