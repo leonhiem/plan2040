@@ -1802,9 +1802,24 @@ task. `p9pc` serves the PC's (`jobs`, `uptime`, `load`, `files`). PC test
 `tasktest`. Board-tested: a `cpu pc date` holds alpha up 25 ms, a read
 from beta ~6 ms. Cost: +1.4 KB flash, +0.3 KB RAM.
 
+**Hops — built 2026-12-04 (branch `hops`):** a board serves its own
+imports (`/mnt/alpha/n/beta/...` from the PC, `/n/beta/n/pc/...` on
+alpha). `9p/link.cpp`: a nested `link_poll()` (a client wait inside the
+server) reads only the link it waits on; requests arriving meanwhile, and
+a hop while the client waits itself, are put aside (one per link, ~1 KB
+each) and served after; a second is dropped and counted (`/dev/9p`).
+`9p/srv.cpp`: no hop straight back over the link a request came in on
+(no loops); the import's own name isn't a hop; directories inside an
+import writable, files can be made there. Board-tested; PC: a fake alpha
+with the real link loop between `p9pc` and a fake beta (12 checks).
+Measured: serving a hop holds alpha up to 31 ms. The limit: two boards
+hopping through each other at the same moment both give up after
+300 ms (rare; threads would lift it). Cost: +1 KB flash (the compiler
+made `srv_request` 1.6 KB smaller, so the total went down), +2.1 KB RAM.
+
 **Open:**
 - Background jobs on the PC (`cpu pc '... &'`): only when there's a use.
-- Hops (`/n/alpha/n/beta`) still not served: a wait inside a wait.
+- A quicker "does this name exist" for the client, if hops get slow.
 
 ## Known open items
 

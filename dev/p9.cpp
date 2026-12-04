@@ -23,10 +23,11 @@ static int p9_read(char *buf, int len)
             continue;
         }
         const Framer *f = link_framer(l);
-        n += snprintf(buf + n, len - n, "%s: serve %s, %d fids in use; frames %lu bad_crc %lu bad_cobs %lu too_long %lu\n",
+        n += snprintf(buf + n, len - n, "%s: serve %s, %d fids in use; frames %lu bad_crc %lu bad_cobs %lu too_long %lu dropped %lu\n",
                       link_name(l), how[srv_serving(l)], srv_fids(l),
                       (unsigned long)f->frames, (unsigned long)f->bad_crc,
-                      (unsigned long)f->bad_cobs, (unsigned long)f->too_long);
+                      (unsigned long)f->bad_cobs, (unsigned long)f->too_long,
+                      (unsigned long)link_dropped(l));
     }
     if (n < len) n += mnt_status(buf + n, len - n);
     return n < len ? n : len;

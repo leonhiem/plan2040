@@ -34,8 +34,12 @@
  *
  * Renaming (wstat with a new name) works for files on a mount (mv).
  *
- * Not yet: walking into this board's own /n mounts (hops through a
- * board), serving only part of the tree (serve -r /dev).
+ * Hops (2026-12-04): this board's own imports are served too, so the PC
+ * reads /n/beta/dev/rtc through alpha: the server asks beta itself, a
+ * client wait inside link_poll() (see 9p/link.cpp for what it does with
+ * the other requests meanwhile). Not straight back: a request doesn't
+ * hop out over the link it came in on (no loops: alpha -> beta -> alpha).
+ * Not yet: serving only part of the tree (serve -r /dev).
  */
 #include "9p/p9.h"
 #include "kernel/fs.h"
@@ -165,7 +169,6 @@ static int mount_entry(const char *path, uint32_t *size)
 static int kind(const char *path)
 {
     if (path[0] == '\0') return 2;
-    if (!strcmp(path, "/n") || starts_dir(path, "/n")) return 0;   // hops: not yet
     if (is_device(path)) return 1;
     if (is_mount(path) || has_below(path)) return 2;
     return mount_entry(path, 0);
@@ -210,7 +213,6 @@ static bool child(const char *dir, int k, char *name, int namelen)
         if (!starts_dir(full, dir)) continue;
         int len;
         const char *c = below(full, dir, &len);
-        if (dir[0] == '\0' && len == 1 && c[0] == 'n') continue;   // /n: hops, not yet
         bool seen = false;
         for (int j = 0; j < i && !seen; j++) {
             const char *f2 = j < nd ? fs_name(j) : fs_mount_name(j - nd);
@@ -250,7 +252,10 @@ static void dirof(const char *path, const char *name, Dir *d)
     // be made in and removed from: Linux checks these bits itself before
     // it asks (2026-12-02, step 4: `rm` said "Permission denied").
     int f, n;
-    bool writable = dir && S->serving != SRV_RO && is_mount(path) && fs_df(path, &f, &n) == 0;
+    // Inside an import (/n/beta/fram, 2026-12-04) too: the board there
+    // decides, and says why in words if it can't.
+    bool writable = dir && S->serving != SRV_RO &&
+                    ((is_mount(path) && fs_df(path, &f, &n) == 0) || mnt_link_of(path) >= 0);
     d->mode = dir ? (DMDIR | (writable ? 0775 : 0555)) : (S->serving == SRV_RO ? 0444 : 0664);
     d->length = dir ? 0 : file_size(path);
     d->name = name;
@@ -367,11 +372,7 @@ static void s_walk(Fcall *t)
             if (snprintf(next, sizeof(next), "%s/%s", path, w) >= (int)sizeof(next)) { why = "name too long"; break; }
         }
         int k = kind(next);
-        if (k == 0) {
-            if (!strcmp(next, "/n") || starts_dir(next, "/n"))
-                why = "not served (hops through a board: not yet)";
-            break;
-        }
+        if (k == 0) break;
         strcpy(path, next);
         dir = (k == 2);
         r.wqid[r.nwqid++] = qidof(path, dir);
@@ -509,7 +510,7 @@ static void s_create(Fcall *t)
     if (!f) { rerror(t->tag, "unknown fid"); return; }
     if (f->open) { rerror(t->tag, "already open"); return; }
     if (S->serving == SRV_RO) { rerror(t->tag, "read-only (serve -r)"); return; }
-    if (!is_mount(f->path)) { rerror(t->tag, "files can only be made on a mount (/fram)"); return; }
+    if (!is_mount(f->path) && mnt_link_of(f->path) < 0) { rerror(t->tag, "files can only be made on a mount (/fram) or inside an import"); return; }
     if (t->perm & DMDIR) { rerror(t->tag, "no directories on a mount yet"); return; }
     const char *nm = t->name;
     if (!nm[0] || !strcmp(nm, ".") || !strcmp(nm, "..") || strchr(nm, '/')) { rerror(t->tag, "not a valid name"); return; }
@@ -654,19 +655,51 @@ static void s_clunk(Fcall *t)
     reply(&r);
 }
 
-void srv_request(int link, uint8_t *msg, unsigned n)
+// The import (its link) a request reaches, or -1: a walk's end, or the
+// fid's path for what reads, writes or lists it.
+// The link of the import a path is inside of, or -1. The import's own
+// name (/n/pc itself: ls asks its details) is this board's, not a hop.
+static int hop_of(const char *path)
 {
-    if (link < 0 || link >= NLINK) return;
+    int k = mnt_link_of(path);
+    const char *prefix;
+    bool up;
+    if (k < 0 || !mnt_import_state(k, &prefix, &up)) return -1;
+    return path[strlen(prefix)] == '/' ? k : -1;
+}
+
+static int hop_link(Fcall *t)
+{
+    if (t->type == Tversion || t->type == Tauth || t->type == Tattach ||
+        t->type == Tflush || t->type == Tclunk) return -1;
+    Sfid *f = findfid(t->fid);
+    if (!f) return -1;
+    if (t->type != Twalk) return hop_of(f->path);
+    char path[SRV_PATH];
+    int n = snprintf(path, sizeof(path), "%s", f->path);
+    for (int i = 0; i < t->nwname && n < (int)sizeof(path); i++)
+        n += snprintf(path + n, sizeof(path) - n, "/%s", t->wname[i]);
+    return hop_of(path);
+}
+
+bool srv_request(int link, uint8_t *msg, unsigned n)
+{
+    if (link < 0 || link >= NLINK) return true;
     cur = link;
     S = &sess[link];
     Fcall *t = &t_in;
-    if (convM2S(msg, n, t) != n) return;   // not a valid message: no tag to answer
+    if (convM2S(msg, n, t) != n) return true;   // not a valid message: no tag to answer
+    int via = S->serving != SRV_OFF ? hop_link(t) : -1;
+    if (via >= 0) {
+        if (via == link) { rerror(t->tag, "not served: back over the link it came in on (a loop)"); return true; }
+        if (mnt_wait_link() >= 0) return false;   // the client waits itself: put it aside
+    }
     if (S->serving == SRV_OFF) {
         char name[16], why[ERRMAX];
         sysname_get(name, sizeof(name));
         snprintf(why, sizeof(why), "%s doesn't serve (no serve line)", name);
         rerror(t->tag, why);
-        return;
+        return true;
     }
     switch (t->type) {
     case Tversion: s_version(t); break;
@@ -690,4 +723,5 @@ void srv_request(int link, uint8_t *msg, unsigned n)
     case Twstat:   s_wstat(t); break;
     default:       rerror(t->tag, "not a request"); break;
     }
+    return true;
 }

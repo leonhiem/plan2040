@@ -908,6 +908,67 @@ links don't disturb each other (`cat /dev/9p`: frames grow, `bad_crc` 0).
 - Reset beta: alpha's `/n/beta` goes down and comes back; on the PC
   `/mnt/beta` gives errors at once (unmount, mount again).
 
+**7. Hops: through one board to the next** (see [Hops](#hops-nbetanpc-through-a-board)).
+```
+# on the PC: beta through alpha (only alpha's USB cable needed for this)
+ls /mnt/alpha/n                                   # beta/ pc/
+cat /mnt/alpha/n/beta/dev/sysname                 # beta
+cat /mnt/alpha/n/beta/dev/sysstat
+ls /mnt/alpha/n/beta/fram
+cp /tmp/notes.txt /mnt/alpha/n/beta/fram/notes    # a file onto beta, through alpha
+cat /mnt/beta/fram/notes                          # the same file, straight from beta
+rm /mnt/alpha/n/beta/fram/notes
+cat /mnt/alpha/n/pc/dev/sysname                   # refused: back to the PC (a loop)
+
+# on alpha: the PC through beta
+cat /n/beta/n/pc/dev/sysname                      # pc
+cat /dev/tasks | grep 9p                          # what serving hops cost alpha
+cat /dev/sysstat | grep slowest
+```
+
+### Hops: `/n/beta/n/pc`, through a board
+
+Since 2026-12-04: a board serves its own imports too, so a file is
+reached through a board: the PC reads beta's files through alpha
+(`/mnt/alpha/n/beta/...`), alpha reads the PC's through beta
+(`/n/beta/n/pc/...`). The board in the middle answers by asking the next
+one itself: a client wait inside its server.
+
+```
+$ cat /mnt/alpha/n/beta/dev/sysname
+beta
+$ cp notes.txt /mnt/alpha/n/beta/fram/notes
+alpha% cat /n/beta/n/pc/dev/sysname
+pc
+```
+
+- **Not straight back**: a request doesn't hop out over the link it came
+  in on, so no loops (alpha -> beta -> alpha). The PC can't reach
+  `/n/pc` through alpha (Linux: "Unknown error 526"; `p9pc`'s log:
+  `not served: back over the link it came in on (a loop)`); alpha can,
+  through beta. `ls /mnt/alpha/n` still shows `pc/`: the import's own
+  name is the board's, only going into it is a hop.
+- **While a board waits for the next one**, it listens only for that
+  answer; requests arriving meanwhile on its other link are put aside,
+  one per link, and served right after (`cat /dev/9p`: `dropped` counts
+  any second one, its sender times out and retries). A hop that comes
+  in while the board's own client is waiting (the shell in `cat
+  /n/beta/...`) is put aside the same way.
+- **Directories inside an import** show as writable (`rwxrwxr-x`) when
+  served read-write, and files can be made there: the board at the far
+  end decides, and says why in words if it can't.
+- **What it costs**: every step of a path is a directory listing on the
+  next board, so a `cat` through alpha is a few round trips to beta;
+  alpha's other tasks wait meanwhile. Measured (2026-12-04): `9p` max
+  31 ms on alpha while serving the PC's reads of beta (`cat /dev/tasks |
+  grep 9p`); beta waiting 20 ms on the PC for alpha's `/n/beta/n/pc`.
+- **The limit (the cooperative scheduler's)**: two boards hopping through
+  each other at the same moment (alpha through beta while beta through
+  alpha) each put the other's request aside and wait: both give up after
+  300 ms, with an error in words, and retry. Rare; cooperative threads
+  with their own stacks would lift it (plan2040_ideas `IDEAS.md` section
+  4).
+
 ### cpu: running work on another board
 
 Since 2026-12-02 (cpu_rp2040): `cpu` is a small program over the other
@@ -2742,6 +2803,20 @@ PC; allow-list `date uptime echo`):
 | `cat /n/beta/dev/sysstat`, `cat /n/pc/dev/sysstat` | ok: beta's; the PC's `jobs 0 20`, `uptime 1073084`, `load 0.58`, `files 12604055552 154623348736` |
 | `cpu pc date`, then `cat /dev/sysstat` | ok: `slowest 25285 shell`: the round trip to the PC held alpha up 25 ms |
 | PC: `cat /mnt/alpha/dev/sysstat /mnt/beta/dev/sysstat`, `cat /mnt/alpha/dev/tasks` | ok: both boards; `9p` max 759 us, `shell` max 25285 us |
+
+**2026-12-04, hops: through one board to the next** (branch `hops`,
+builds "hops 1" on beta, "hops 2" on alpha; both straight into the PC):
+
+| Test | Result |
+|---|---|
+| PC (hops 1): `ls /mnt/alpha/n/beta`, `cat /mnt/alpha/n/beta/dev/sysname` | first empty, "No such file": a loose UART wire; with it back: ok |
+| PC: `cat /mnt/alpha/n/beta/dev/sysname`, `.../dev/sysstat`, `ls /mnt/alpha/n/beta/fram` | ok: `beta`, beta's sysstat, beta's files: through alpha |
+| alpha: `ls /n/beta`, `cat /n/beta/n/pc/dev/sysname` | ok: `pc`: the PC through beta |
+| PC (hops 1): `ls /mnt/alpha/n` | `beta/ pc/` but "Unknown error 526" for `pc`: the loop rule refused even its details. Hops 2: the import's own name isn't a hop: ok |
+| PC (hops 1): `cp ... /mnt/alpha/n/beta/fram/viaalpha` | "Permission denied": a directory inside an import showed `r-xr-xr-x`, and making files there was refused. Hops 2: writable, files can be made there: ok, `cat /mnt/beta/fram/viaalpha` shows it, `rm` through alpha |
+| PC: `cat /mnt/alpha/n/pc/dev/sysname` | ok: refused (a loop) |
+| alpha: `/dev/9p` | ok: `dropped 0` on both links |
+| alpha: `cat /dev/tasks \| grep 9p`; beta: `/dev/sysstat` | `9p` max 30854 us on alpha (serving the PC's hops); beta `slowest 20541 9p` (alpha's hop to the PC) |
 
 ## `bringup` — board test
 

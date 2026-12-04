@@ -38,7 +38,46 @@ typedef struct {
 } Link;
 
 static Link links[NLINK] = { { "/dev/eia0", {}, false }, { "/dev/usb9p", {}, false } };
-static bool polling;   // link_poll() is running: don't enter it twice
+// Hops (2026-12-04): the server may answer a request by asking another
+// board itself (/n/beta/... asked by the PC): a client wait inside
+// link_poll(). That nested link_poll() reads only the link the client
+// waits on and hands it its replies; requests arriving meanwhile can't be
+// served (the server is in the middle of one) and are put aside, one per
+// link, to be served once the outer request is done. So is a hop that
+// comes in while the client is already waiting (srv_request() says so).
+// A second one on the same link is dropped and counted: its sender's own
+// timeout and retry cover it (rule 2).
+static int depth;      // link_poll() calls running, one inside another
+
+typedef struct {
+    bool     used;
+    unsigned n;
+    uint8_t  m[P9_MSIZE];
+    uint32_t dropped;
+} Aside;
+static Aside aside[NLINK];
+
+static void put_aside(int l, const uint8_t *m, unsigned n)
+{
+    if (aside[l].used || n > sizeof(aside[l].m)) { aside[l].dropped++; return; }
+    memcpy(aside[l].m, m, n);
+    aside[l].n = n;
+    aside[l].used = true;
+}
+
+// The requests put aside, now that the server is free. One the server
+// still can't take (a hop while the client waits) stays.
+static void serve_aside(void)
+{
+    for (int l = 0; l < NLINK; l++)
+        if (aside[l].used && srv_request(l, aside[l].m, aside[l].n))
+            aside[l].used = false;
+}
+
+uint32_t link_dropped(int link)
+{
+    return (link >= 0 && link < NLINK) ? aside[link].dropped : 0;
+}
 
 // What we send is at most P9_MSIZE on every link (see p9.h).
 static uint8_t txframe[FRAME_MAX(P9_MSIZE)];
@@ -133,23 +172,30 @@ bool link_send(int link, const uint8_t *msg, unsigned n)
 
 void link_poll(void)
 {
-    if (polling) return;
-    polling = true;
-    static char b[64];
+    bool nested = depth > 0;                     // a hop: the server waits for an import
+    int only = nested ? mnt_wait_link() : -1;    // ...on this link
+    depth++;
+    if (!nested) serve_aside();
+    char b[64];                                  // not static: link_poll() nests
     for (int l = 0; l < NLINK; l++) {
         if (!links[l].started) continue;
+        if (nested && only >= 0 && l != only) continue;   // the others wait (flow control)
         Framer *rx = &links[l].rx;
         int n;
         while ((n = link_read(l, b, sizeof(b))) > 0) {
             for (int i = 0; i < n; i++) {
                 unsigned m = frame_rx(rx, (uint8_t)b[i]);
                 if (m < 7) continue;            // nothing yet, or too short for 9P
-                if ((rx->buf[4] & 1) == 0) srv_request(l, rx->buf, m);
-                else                       mnt_reply(l, rx->buf, m);
+                if ((rx->buf[4] & 1) == 0) {
+                    if (nested || !srv_request(l, rx->buf, m)) put_aside(l, rx->buf, m);
+                } else {
+                    mnt_reply(l, rx->buf, m);
+                }
             }
         }
     }
-    polling = false;
+    if (!nested) serve_aside();
+    depth--;
 }
 
 static void task_9p(void)

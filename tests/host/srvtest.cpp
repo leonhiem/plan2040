@@ -21,6 +21,9 @@ static int sent_link = -1;   // which link the reply went to
 bool link_send(int link, const uint8_t *msg, unsigned n) { memcpy(sent, msg, n); nsent = n; sent_link = link; return true; }
 bool link_start(int) { return true; }
 unsigned link_msize(int link) { return link == LINK_USB ? P9_MSIZE_PC : P9_MSIZE; }
+int mnt_link_of(const char *) { return -1; }     // no imports here
+int mnt_wait_link(void) { return -1; }
+bool mnt_import_state(int, const char **, bool *) { return false; }
 int sysname_get(char *buf, int len) { return snprintf(buf, len, "beta"); }
 
 // Fake devices.

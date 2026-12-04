@@ -776,6 +776,22 @@ int mnt_unmount(const char *mountpoint, char *msg, int msglen)
     return 0;
 }
 
+int mnt_link_of(const char *path)
+{
+    for (int k = 0; k < NLINK; k++) {
+        const Import *im = &imports[k];
+        if (!im->mounted) continue;
+        int n = strlen(im->prefix);
+        if (!strncmp(path, im->prefix, n) && (path[n] == '\0' || path[n] == '/')) return k;
+    }
+    return -1;
+}
+
+int mnt_wait_link(void)
+{
+    return active ? L : -1;
+}
+
 bool mnt_import_state(int link, const char **prefix, bool *up)
 {
     if (link < 0 || link >= NLINK || !imports[link].mounted) return false;

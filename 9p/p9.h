@@ -44,6 +44,7 @@ unsigned link_msize(int link);                  // the largest message it takes 
 void link_poll(void);                           // frames in -> server / client, every link
 bool link_send(int link, const uint8_t *msg, unsigned n); // false, reason in errstr
 const Framer *link_framer(int link);            // counters for /dev/9p
+uint32_t link_dropped(int link);                // requests dropped: one already put aside (hops)
 
 // The server (9p/srv.cpp): a session per link.
 #define SRV_OFF 0
@@ -52,7 +53,9 @@ const Framer *link_framer(int link);            // counters for /dev/9p
 bool srv_serve(int link, int how);               // false: the link can't (errstr)
 int  srv_serving(int link);
 int  srv_fids(int link);                         // in use
-void srv_request(int link, uint8_t *msg, unsigned n);   // a T-message arrived
+// A T-message arrived. False: not now (a hop while the client waits for
+// an answer itself): the link puts it aside and offers it again later.
+bool srv_request(int link, uint8_t *msg, unsigned n);
 
 // The client (9p/mnt.cpp).
 // One import per link (2026-12-02): /n/beta over the UART, /n/pc over USB.
@@ -62,6 +65,8 @@ void mnt_reply(int link, uint8_t *msg, unsigned n); // an R-message arrived on l
 void mnt_tick(void);                             // retry a link that went quiet
 int  mnt_status(char *buf, int len);
 bool mnt_import_state(int link, const char **prefix, bool *up);   // false: no import on it
+int  mnt_link_of(const char *path);             // the link of the import path is in, or -1
+int  mnt_wait_link(void);                       // the link a client request waits on, or -1
 
 // dev/sysname.cpp: this board's name.
 int sysname_get(char *buf, int len);

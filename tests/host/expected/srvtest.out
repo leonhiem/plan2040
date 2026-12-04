@@ -13,7 +13,7 @@ Rerror tag 14 ename 'unknown fid'
 Rerror tag 10 ename 'file does not exist'
 Rwalk tag 10 nwqid 3 (be3699c9bd6bd65 0 80) (a725c2824923e949 0 00) (2ec882a5af156bc0 0 00)
 Rwalk tag 10 nwqid 2 (586f0e0b50cb4150 0 80) (ca5e5b63b298ccfd 0 00)
-Rerror tag 10 ename 'not served (hops through a board: not yet)'
+Rerror tag 10 ename 'file does not exist'
 Rwalk tag 10 nwqid 1 (be3699c9bd6bd65 0 80)
 Rwalk tag 10 nwqid 1 (a725c2824923e949 0 00)
 Rerror tag 10 ename 'fid in use'
@@ -48,7 +48,7 @@ Rwrite tag 13 count 14
 /fram/leon: 'leon hiemstra
 '
 Rcreate tag 15 qid (db536af1b69a293b 0 00) iounit 1024
-Rerror tag 15 ename 'files can only be made on a mount (/fram)'
+Rerror tag 15 ename 'files can only be made on a mount (/fram) or inside an import'
 Rerror tag 15 ename 'not a valid name'
 -- stat, directories, remove
 Rstat tag 30 nstat 62
