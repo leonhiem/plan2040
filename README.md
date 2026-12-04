@@ -157,7 +157,9 @@ Two firmwares come out of one build:
 - `build/bringup.uf2`: the board's test (further below)
 
 The PC tests: `make -C tests/host check` (see
-[`tests/host/README.md`](tests/host/README.md)).
+[`tests/host/README.md`](tests/host/README.md)), and for 9P with the PC
+(`tools/p9pc` and the board's 9P code together, on pseudo-terminals;
+Linux, Python 3): `make -C tests/pc check` (see `tests/pc/Makefile`).
 
 ### Several boards on one PC: fixed names for their consoles
 
@@ -209,6 +211,7 @@ One tree for every board and every firmware (TODO.md idea 3, restructured
 | `configs/<name>.cmake` | one firmware: board, devices, programs, sizes: `cpu_rp2040`, `babywarmer_v1` | one per firmware |
 | `apps/<app>/` | an application's own `dev/`, `prog/`, `scripts/` and other sources: babywarmer (step 3), gateway (later) | per application |
 | `tests/host/` | PC tests | |
+| `tests/pc/` | PC tests of 9P with the PC: `p9pc`, mounts, `/n/pc`, hops (a fake board on pseudo-terminals) | |
 | `tools/` | programs for the PC: `ntclut` (check an NTC calibration text before it goes to the board) | |
 
 A config is a short list, Plan 9 kernel-config style. From
@@ -957,11 +960,15 @@ pc
 - **Directories inside an import** show as writable (`rwxrwxr-x`) when
   served read-write, and files can be made there: the board at the far
   end decides, and says why in words if it can't.
-- **What it costs**: every step of a path is a directory listing on the
-  next board, so a `cat` through alpha is a few round trips to beta;
-  alpha's other tasks wait meanwhile. Measured (2026-12-04): `9p` max
-  31 ms on alpha while serving the PC's reads of beta (`cat /dev/tasks |
-  grep 9p`); beta waiting 20 ms on the PC for alpha's `/n/beta/n/pc`.
+- **What it costs**: to describe a name, the board in the middle needs
+  the listing of its directory on the next board, so a hop is a few
+  round trips; alpha's other tasks wait meanwhile. The client keeps its
+  last two listings for 500 ms (`ls -l` asks about every file within
+  milliseconds), so a change made through it shows at once, one made on
+  the other board itself within half a second. Measured (2026-12-04):
+  `ls -l /mnt/alpha/n/beta/dev` (21 entries) 0.67 s, alpha held up at
+  most 57 ms in one go (`cat /dev/tasks | grep 9p`); beta waiting 20 ms
+  on the PC for alpha's `/n/beta/n/pc`.
 - **The limit (the cooperative scheduler's)**: two boards hopping through
   each other at the same moment (alpha through beta while beta through
   alpha) each put the other's request aside and wait: both give up after
@@ -2817,6 +2824,17 @@ builds "hops 1" on beta, "hops 2" on alpha; both straight into the PC):
 | PC: `cat /mnt/alpha/n/pc/dev/sysname` | ok: refused (a loop) |
 | alpha: `/dev/9p` | ok: `dropped 0` on both links |
 | alpha: `cat /dev/tasks \| grep 9p`; beta: `/dev/sysstat` | `9p` max 30854 us on alpha (serving the PC's hops); beta `slowest 20541 9p` (alpha's hop to the PC) |
+
+**2026-12-04, after the review: hops 3 and 4** (both boards):
+
+| Test | Result |
+|---|---|
+| hops 3 (the review's fixes): `ls /mnt/alpha/dev /mnt/alpha/n/beta/dev`, `cat`, `cp`, `rm` through alpha | worked, but **slow**: `9p` max 1878997 us on alpha: one request held it 1.9 s. For every name it describes, alpha listed the whole directory on beta again (an old weakness of hops, first seen with a big directory, beta's `/dev`); and the review's "the board's name once per request" read the FRAM for each of the hundreds of small requests a hop makes |
+| hops 4: the name read only by a request that describes files; the client keeps its last two listings 500 ms (PC test: 1257 requests to beta for `ls -l` of 26 files, now 11; 2.4 s, now 95 ms) | |
+| `time ls -l /mnt/alpha/n/beta/dev` (21 entries) | ok: 0.67 s |
+| `time ls /mnt/alpha/dev /mnt/alpha/n/beta/dev` | ok: 0.67 s |
+| `cp ... /mnt/alpha/n/beta/fram/viaalpha`, `ls`, `rm` | ok: shows at once |
+| alpha: `cat /dev/tasks \| grep 9p` | ok: max 56756 us |
 
 ## `bringup` — board test
 

@@ -1817,9 +1817,29 @@ hopping through each other at the same moment both give up after
 300 ms (rare; threads would lift it). Cost: +1 KB flash (the compiler
 made `srv_request` 1.6 KB smaller, so the total went down), +2.1 KB RAM.
 
+**Review (2026-12-04), before calling 9P done:** the PC-side tests moved
+into the repo, `tests/pc/` (`make -C tests/pc check`: framing against
+the boards', `p9pc`'s server, a Linux mount, a board importing the PC,
+hops; one fake board with the real link loop on pseudo-terminals; 63
+checks). Comments that had gone wrong corrected (the server no longer
+says link_poll() never nests; `p9.h` describes two links). The server
+reads the board's name only for a request that describes files, once
+(an FRAM read; a listing describes dozens, a hop sends hundreds of
+requests that describe none). Replies start with one helper, `answer()`.
+On the boards the first try of these was slow: `ls` of beta's `/dev`
+through alpha held alpha 1.9 s, because for every name it describes the
+server listed the whole directory on beta again. Now the client keeps
+its last two listings for 500 ms (forgotten on any change made through
+it): `ls -l` of 26 files through a hop went from 1257 requests to beta to
+11 (PC test in `tests/pc/hops.py`); on the boards `ls -l` of beta's
+`/dev` through alpha takes 0.67 s, alpha held up at most 57 ms. +2.1 KB
+RAM.
+
 **Open:**
 - Background jobs on the PC (`cpu pc '... &'`): only when there's a use.
-- A quicker "does this name exist" for the client, if hops get slow.
+- The client's "retry once if the other side restarted" is written out
+  five times (read, write, remove, list, rename): one helper, if it can
+  stay as readable.
 
 ## Known open items
 

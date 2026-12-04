@@ -1,5 +1,6 @@
 /**
- * 9p/srv.cpp — the 9P server: this board's files, for the other board
+ * 9p/srv.cpp — the 9P server: this board's files, for another board (over
+ * the UART) and for the PC (over USB), each link a session of its own
  *
  * plan2040's namespace is flat: devices are whole names ("/dev/rtc",
  * "/dev/buttons/lamp"), mounts are prefixes ("/fram") with files below.
@@ -18,27 +19,30 @@
  *
  * Writing a file on /fram: opened with OTRUNC (`>`), the first write
  * replaces the file and later ones add to it; without OTRUNC (`>>`) every
- * write adds. A 1 KB file arrives in one Twrite (S->msize 1048), so /fram's
- * "old or new, never half" holds across the link.
+ * write adds. A 1 KB file arrives in one Twrite (msize 1048 between
+ * boards; the PC's is bigger but data stays at most 1 KB, the iounit), so
+ * /fram's "old or new, never half" holds across the link.
  *
  * Errors in words: an Rerror carries the local errstr, without its own
  * path in front (the client puts the remote path there):
  *   cat: /n/beta/dev/rtc: RTC (0x51, local bus) not answering
+ * "Does not exist" is Plan 9's exact "file does not exist": Linux's 9P
+ * client turns only known texts into errors of its own.
  *
  * Creating (Tcreate) and removing (Tremove) work for files on a mount
- * (/fram). A mount can have directories of its own (/proc/7/): its
- * listing names them with a trailing '/' (kernel/fs.h, listdir). A directory read returns its entries as Dirs (stat(5)): the
+ * (/fram) and inside an import. A mount can have directories of its own
+ * (/proc/7/): its listing names them with a trailing '/' (kernel/fs.h,
+ * listdir). A directory read returns its entries as Dirs (stat(5)): the
  * made-up directories, then a mount's files; Tstat describes one file.
  * Every file belongs to this board's name; devices have length 0, as in
- * Plan 9; no times yet.
- *
- * Renaming (wstat with a new name) works for files on a mount (mv).
+ * Plan 9; no times yet. wstat renames a file on a mount (mv), and takes
+ * what Linux sends before `>` (length 0, a new time).
  *
  * Hops (2026-12-04): this board's own imports are served too, so the PC
  * reads /n/beta/dev/rtc through alpha: the server asks beta itself, a
- * client wait inside link_poll() (see 9p/link.cpp for what it does with
- * the other requests meanwhile). Not straight back: a request doesn't
- * hop out over the link it came in on (no loops: alpha -> beta -> alpha).
+ * client wait inside link_poll() (9p/link.cpp: while it waits, other
+ * requests are put aside). Not straight back: a request doesn't hop out
+ * over the link it came in on (no loops: alpha -> beta -> alpha).
  * Not yet: serving only part of the tree (serve -r /dev).
  */
 #include "9p/p9.h"
@@ -82,7 +86,9 @@ static int cur;                     // and its link
 static uint8_t rbuf[P9_MSIZE];      // the reply
 // The request and the reply being made, static: an Fcall is ~400 bytes,
 // and the server can run deep in the stack (inside a client's wait, see
-// 9p/link.cpp). One request at a time: link_poll() never runs twice.
+// 9p/link.cpp). One request at a time: during a hop link_poll() runs
+// inside the server, but then it only takes replies for the client and
+// puts new requests aside (9p/link.cpp), so the server never nests.
 static Fcall t_in, r;
 static char    data[SRV_IOUNIT];    // a value read for a Tread
 
@@ -239,21 +245,26 @@ static bool child(const char *dir, int k, char *name, int namelen)
     return false;
 }
 
-static char owner[16];          // this board's name: uid, gid, muid of every file
+// This board's name: uid, gid, muid of every file. It is a file on the
+// FRAM, so it's read once per request, and only by a request that
+// describes files (a listing describes dozens): a hop sends hundreds of
+// small requests that describe nothing (2026-12-04).
+static char owner[16];
+static bool owner_read;          // in this request
 
 // The Dir of path ("" is the root), named name.
 static void dirof(const char *path, const char *name, Dir *d)
 {
     bool dir = kind(path) == 2;
-    sysname_get(owner, sizeof(owner));
+    if (!owner_read) { sysname_get(owner, sizeof(owner)); owner_read = true; }
     memset(d, 0, sizeof(*d));
     d->qid = qidof(path, dir);
     // A storage mount (/fram) served read-write is a directory files can
     // be made in and removed from: Linux checks these bits itself before
-    // it asks (2026-12-02, step 4: `rm` said "Permission denied").
+    // it asks (2026-12-02, step 4: `rm` said "Permission denied"). So is
+    // one inside an import (/n/beta/fram): the board there decides, and
+    // says why in words if it can't.
     int f, n;
-    // Inside an import (/n/beta/fram, 2026-12-04) too: the board there
-    // decides, and says why in words if it can't.
     bool writable = dir && S->serving != SRV_RO &&
                     ((is_mount(path) && fs_df(path, &f, &n) == 0) || mnt_link_of(path) >= 0);
     d->mode = dir ? (DMDIR | (writable ? 0775 : 0555)) : (S->serving == SRV_RO ? 0444 : 0664);
@@ -264,6 +275,16 @@ static void dirof(const char *path, const char *name, Dir *d)
 
 /* ── replies ───────────────────────────────────────────────────────── */
 
+// A reply begins: r emptied, its type and tag set; the caller fills in
+// the rest and sends it with reply().
+static Fcall *answer(uint8_t type, uint16_t tag)
+{
+    memset(&r, 0, sizeof(r));
+    r.type = type;
+    r.tag = tag;
+    return &r;
+}
+
 static void reply(Fcall *f)
 {
     unsigned n = convS2M(f, rbuf, sizeof(rbuf));
@@ -272,10 +293,7 @@ static void reply(Fcall *f)
 
 static void rerror(uint16_t tag, const char *why)
 {
-    memset(&r, 0, sizeof(r));
-    r.type = Rerror;
-    r.tag = tag;
-    r.ename = why;
+    answer(Rerror, tag)->ename = why;
     reply(&r);
 }
 
@@ -315,9 +333,7 @@ static Sfid *newfid(uint32_t fid)
 static void s_version(Fcall *t)
 {
     memset(S->fids, 0, sizeof(S->fids));                    // a new session
-    memset(&r, 0, sizeof(r));
-    r.type = Rversion;
-    r.tag = t->tag;
+    answer(Rversion, t->tag);
     // The client's msize, at most what this link takes in: P9_MSIZE from
     // another board, more from the PC (Linux wants at least 4096; we
     // still send at most iounit, 1 KB, of data: see link.cpp).
@@ -336,9 +352,7 @@ static void s_attach(Fcall *t)
     if (!f) { rerror(t->tag, "too many open files (8)"); return; }
     f->path[0] = '\0';
     f->isdir = true;
-    memset(&r, 0, sizeof(r));
-    r.type = Rattach;
-    r.tag = t->tag;
+    answer(Rattach, t->tag);
     r.qid = qidof("", true);
     reply(&r);
 }
@@ -356,9 +370,7 @@ static void s_walk(Fcall *t)
     char path[SRV_PATH];
     strcpy(path, f->path);
     bool dir = f->isdir;
-    memset(&r, 0, sizeof(r));
-    r.type = Rwalk;
-    r.tag = t->tag;
+    answer(Rwalk, t->tag);
     const char *why = "file does not exist";
     for (int i = 0; i < t->nwname; i++) {
         const char *w = t->wname[i];
@@ -408,9 +420,7 @@ static void s_open(Fcall *t)
     f->wrote = false;
     f->vlen = 0;
     f->complete = false;
-    memset(&r, 0, sizeof(r));
-    r.type = Ropen;
-    r.tag = t->tag;
+    answer(Ropen, t->tag);
     r.qid = qidof(f->path, f->isdir);
     r.iounit = SRV_IOUNIT;
     reply(&r);
@@ -445,9 +455,7 @@ static void s_read(Fcall *t)
             return;
         }
         f->diroff += used;
-        memset(&r, 0, sizeof(r));
-        r.type = Rread;
-        r.tag = t->tag;
+        answer(Rread, t->tag);
         r.count = used;
         r.data = data;
         reply(&r);
@@ -472,9 +480,7 @@ static void s_read(Fcall *t)
         if (n < 0) { rerror_errstr(t->tag, "read failed"); return; }
         if (t->offset == 0) { f->vlen = n; f->complete = (uint32_t)n < max; }
     }
-    memset(&r, 0, sizeof(r));
-    r.type = Rread;
-    r.tag = t->tag;
+    answer(Rread, t->tag);
     r.count = n;
     r.data = data;
     reply(&r);
@@ -495,9 +501,7 @@ static void s_write(Fcall *t)
     fs_close(fd);
     if (n < 0) { rerror_errstr(t->tag, "write failed"); return; }
     f->wrote = true;
-    memset(&r, 0, sizeof(r));
-    r.type = Rwrite;
-    r.tag = t->tag;
+    answer(Rwrite, t->tag);
     r.count = n;
     reply(&r);
 }
@@ -528,9 +532,7 @@ static void s_create(Fcall *t)
     f->wrote = false;
     f->vlen = 0;
     f->complete = false;
-    memset(&r, 0, sizeof(r));
-    r.type = Rcreate;
-    r.tag = t->tag;
+    answer(Rcreate, t->tag);
     r.qid = qidof(path, false);
     r.iounit = SRV_IOUNIT;
     reply(&r);
@@ -547,9 +549,7 @@ static void s_stat(Fcall *t)
     static uint8_t st[STATFIXLEN + 3 * 16 + SRV_PATH];
     unsigned n = convD2M(&d, st, sizeof(st));
     if (!n) { rerror(t->tag, "stat too big"); return; }
-    memset(&r, 0, sizeof(r));
-    r.type = Rstat;
-    r.tag = t->tag;
+    answer(Rstat, t->tag);
     r.nstat = n;
     r.stat = st;
     reply(&r);
@@ -567,16 +567,10 @@ static void s_remove(Fcall *t)
         return;
     }
     if (fs_remove(f->path) < 0) { rerror_errstr(t->tag, "remove failed"); return; }
-    memset(&r, 0, sizeof(r));
-    r.type = Rremove;
-    r.tag = t->tag;
+    answer(Rremove, t->tag);
     reply(&r);
 }
 
-// wstat: only a new name, for a file on a mount (mv). The other fields
-// must say "don't touch" (~0, or "" for strings), as Plan 9's nulldir;
-// times and the mode are ignored, a new length is refused. 9P renames
-// within a directory, so the new name has no '/'.
 // A file on a mount that stores files (/fram: it has free space to
 // report), not /proc's job files.
 static bool storage_file(const char *path)
@@ -590,6 +584,10 @@ static bool storage_file(const char *path)
     return false;
 }
 
+// wstat: a new name for a file on a mount (mv; 9P renames within a
+// directory, so the name has no '/'), and what Linux sends before `>` on
+// an existing file (see below). Other fields must say "don't touch" (~0,
+// or "" for strings), as Plan 9's nulldir.
 static void s_wstat(Fcall *t)
 {
     Sfid *f = findfid(t->fid);
@@ -618,9 +616,7 @@ static void s_wstat(Fcall *t)
         }
     }
     if (!d.name[0]) {                                      // nothing to rename
-        memset(&r, 0, sizeof(r));
-        r.type = Rwstat;
-        r.tag = t->tag;
+        answer(Rwstat, t->tag);
         reply(&r);
         return;
     }
@@ -638,9 +634,7 @@ static void s_wstat(Fcall *t)
     if (snprintf(to, sizeof(to), "%.*s/%s", dirlen, f->path, d.name) >= (int)sizeof(to)) { rerror(t->tag, "name too long"); return; }
     if (fs_rename(f->path, to) < 0) { rerror_errstr(t->tag, "rename failed"); return; }
     strcpy(f->path, to);
-    memset(&r, 0, sizeof(r));
-    r.type = Rwstat;
-    r.tag = t->tag;
+    answer(Rwstat, t->tag);
     reply(&r);
 }
 
@@ -649,14 +643,10 @@ static void s_clunk(Fcall *t)
     Sfid *f = findfid(t->fid);
     if (!f) { rerror(t->tag, "unknown fid"); return; }
     f->used = false;
-    memset(&r, 0, sizeof(r));
-    r.type = Rclunk;
-    r.tag = t->tag;
+    answer(Rclunk, t->tag);
     reply(&r);
 }
 
-// The import (its link) a request reaches, or -1: a walk's end, or the
-// fid's path for what reads, writes or lists it.
 // The link of the import a path is inside of, or -1. The import's own
 // name (/n/pc itself: ls asks its details) is this board's, not a hop.
 static int hop_of(const char *path)
@@ -668,6 +658,8 @@ static int hop_of(const char *path)
     return path[strlen(prefix)] == '/' ? k : -1;
 }
 
+// The import (its link) a request reaches, or -1: a walk's end, or the
+// fid's path for what reads, writes or lists it.
 static int hop_link(Fcall *t)
 {
     if (t->type == Tversion || t->type == Tauth || t->type == Tattach ||
@@ -694,6 +686,7 @@ bool srv_request(int link, uint8_t *msg, unsigned n)
         if (via == link) { rerror(t->tag, "not served: back over the link it came in on (a loop)"); return true; }
         if (mnt_wait_link() >= 0) return false;   // the client waits itself: put it aside
     }
+    owner_read = false;
     if (S->serving == SRV_OFF) {
         char name[16], why[ERRMAX];
         sysname_get(name, sizeof(name));
@@ -705,13 +698,10 @@ bool srv_request(int link, uint8_t *msg, unsigned n)
     case Tversion: s_version(t); break;
     case Tauth:    rerror(t->tag, "no authentication required"); break;
     case Tattach:  s_attach(t); break;
-    case Tflush: {
-        memset(&r, 0, sizeof(r));
-        r.type = Rflush;
-        r.tag = t->tag;
-        reply(&r);                       // every request is answered at once
+    case Tflush:                         // every request is answered at once
+        answer(Rflush, t->tag);
+        reply(&r);
         break;
-    }
     case Twalk:    s_walk(t); break;
     case Topen:    s_open(t); break;
     case Tread:    s_read(t); break;

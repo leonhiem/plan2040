@@ -1,8 +1,10 @@
 /**
- * 9p/mnt.cpp — the 9P client: the other board's files as /n/<name>
+ * 9p/mnt.cpp — the 9P client: another board's files, or the PC's, as
+ * /n/<name>; one import per link
  *
  *   import /dev/eia0            asks the other board its name: /n/beta
  *   import /dev/eia0 /n/bench   or a name of your own
+ *   import /dev/usb9p /n/pc     the PC (tools/p9pc serves it)
  *   cat /n/beta/dev/rtc         walk + open + read + clunk, one burst
  *   echo on > /n/beta/dev/lamp  walk + open + write + clunk, one burst
  *
@@ -10,7 +12,9 @@
  * client picks the fids itself, so it sends all requests of an operation
  * at once and waits for all replies together: one round trip per `cat`,
  * ~2 ms at 1 Mbaud. While it waits it keeps answering the other board
- * (link_poll() runs the server too).
+ * (link_poll() runs the server too), except a request that would itself
+ * need the client (a hop): that one is put aside until the wait is over
+ * (9p/link.cpp).
  *
  * When the other board doesn't answer within MNT_TIMEOUT_MS, the link is
  * "down": reads and writes fail at once, in words, instead of each
@@ -90,6 +94,7 @@ static int L = LINK_EIA;
 static void use(int link) { L = link; I = &imports[link]; }
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
+static void listings_forget(void);   // the kept directory listings (below)
 
 static uint16_t newtag(void)
 {
@@ -130,6 +135,7 @@ static bool send(char *dest, int destlen)
 
 static void went_down(void)
 {
+    listings_forget();
     if (!I->up) return;
     I->up = false;
     I->down_since = now_ms();
@@ -198,26 +204,24 @@ void mnt_reply(int link, uint8_t *msg, unsigned n)
 // The background retry's reply (I is its import).
 static void mnt_ping_reply(void)
 {
-    {
-        if (I->ping == 1 && rin.type == Rversion) {
-            memset(&t, 0, sizeof(t));
-            t.type = Tattach;
-            t.tag = I->ping_tag = newtag();
-            t.fid = ROOTFID;
-            t.afid = NOFID;
-            char me[16];
-            sysname_get(me, sizeof(me));
-            t.uname = me;
-            t.aname = "";
-            unsigned m = convS2M(&t, cbuf, sizeof(cbuf));
-            I->ping = (m && link_send(L, cbuf, m)) ? 2 : 0;
-        } else if (I->ping == 2 && rin.type == Rattach) {
-            I->ping = 0;
-            I->up = true;
-            printf("%s: ok again\n", I->prefix);
-        } else {
-            I->ping = 0;                                // try again in a second
-        }
+    if (I->ping == 1 && rin.type == Rversion) {
+        memset(&t, 0, sizeof(t));
+        t.type = Tattach;
+        t.tag = I->ping_tag = newtag();
+        t.fid = ROOTFID;
+        t.afid = NOFID;
+        char me[16];
+        sysname_get(me, sizeof(me));
+        t.uname = me;
+        t.aname = "";
+        unsigned m = convS2M(&t, cbuf, sizeof(cbuf));
+        I->ping = (m && link_send(L, cbuf, m)) ? 2 : 0;
+    } else if (I->ping == 2 && rin.type == Rattach) {
+        I->ping = 0;
+        I->up = true;
+        printf("%s: ok again\n", I->prefix);
+    } else {
+        I->ping = 0;                                // try again in a second
     }
 }
 
@@ -429,6 +433,7 @@ static int write_total(int nwrites)
 // created (Tcreate) in the directory above it, as `>` does locally.
 static int mnt_write(const char *name, const char *buf, int len, bool append)
 {
+    listings_forget();                             // a new file shows at once
     if (len > MNT_MAXWRITE) { werrstr("more than %d bytes in one write", MNT_MAXWRITE); return -1; }
     for (int attempt = 0; attempt < 2; attempt++) {
         if (!usable()) return -1;
@@ -458,6 +463,7 @@ static int mnt_write(const char *name, const char *buf, int len, bool append)
 // rm: walk + remove in one burst (a remove also ends the fid).
 static int mnt_remove(const char *name)
 {
+    listings_forget();
     for (int attempt = 0; attempt < 2; attempt++) {
         if (!usable()) return -1;
         char tmp[FS_NAME_MAX];
@@ -488,9 +494,43 @@ static int mnt_remove(const char *name)
 /* ── listing a directory ───────────────────────────────────────────── */
 
 // The whole directory is read at index 0 (walk, open, reads until an
-// empty one, clunk) and kept here; ls then asks for entry 1, 2, ...
-static uint8_t dirbuf[2048];
-static unsigned dirlen;
+// empty one, clunk) and kept; ls then asks for entry 1, 2, ...
+//
+// The last two listings are kept for MNT_DIR_KEEP_MS (2026-12-04): the
+// server serving a hop asks for them over and over, a listing of the
+// parent to find each name it describes. Without this, `ls -l` of a
+// 26-file directory through alpha made 1257 requests to beta (2.4 s on
+// the PC, 1.9 s on the boards). Two, because a path inside an import
+// needs its directory and that directory's parent, in turns. Any change
+// made through the client (write, create, remove, rename) forgets them;
+// a change made on the other board itself shows within half a second.
+#define MNT_DIR_KEEP_MS 500    // ls sends its requests within milliseconds
+
+typedef struct {
+    int      link;               // whose listing (-1: none)
+    char     dir[FS_NAME_MAX];   // of which directory ("" its top)
+    uint32_t at;                 // fetched then (ms)
+    unsigned len;
+    uint8_t  buf[2048];
+} Listing;
+
+static Listing listings[2];
+static int     listing_next;      // the slot a new listing goes to
+static Listing *D;                // the one mnt_listdir() reads from
+
+static void listings_forget(void)
+{
+    for (int i = 0; i < 2; i++) listings[i].link = -1;
+}
+
+static Listing *listing_kept(const char *dir)
+{
+    for (int i = 0; i < 2; i++) {
+        Listing *l = &listings[i];
+        if (l->link == L && !strcmp(l->dir, dir) && now_ms() - l->at < MNT_DIR_KEEP_MS) return l;
+    }
+    return 0;
+}
 
 // One request on its own, waited for.
 static bool one(char *dest, int destlen)
@@ -500,7 +540,7 @@ static bool one(char *dest, int destlen)
     return wait_all();
 }
 
-static int fetch_dir(const char *dir)
+static int fetch_dir(const char *dir, Listing *ls)
 {
     char tmp[FS_NAME_MAX];
     const char *w[MAXWELEM];
@@ -509,7 +549,7 @@ static int fetch_dir(const char *dir)
     for (int attempt = 0; attempt < 2; attempt++) {
         if (!usable()) return -1;
         uint32_t fid = newfid();
-        dirlen = 0;
+        ls->len = 0;
         begin();
         memset(&t, 0, sizeof(t));
         t.type = Twalk; t.fid = ROOTFID; t.newfid = fid; t.nwname = nw;
@@ -526,15 +566,15 @@ static int fetch_dir(const char *dir)
         if (!walk_ok(nw, w) || is_error(1)) return -1;
         bool ok = true;
         for (;;) {
-            unsigned room = sizeof(dirbuf) - dirlen;
+            unsigned room = sizeof(ls->buf) - ls->len;
             if (room < STATFIXLEN) break;          // full: list what fits
             memset(&t, 0, sizeof(t));
-            t.type = Tread; t.fid = fid; t.offset = dirlen;
+            t.type = Tread; t.fid = fid; t.offset = ls->len;
             t.count = room < MNT_IOUNIT ? room : MNT_IOUNIT;
-            if (!one((char *)dirbuf + dirlen, room)) return -1;
+            if (!one((char *)ls->buf + ls->len, room)) return -1;
             if (is_error(0)) { ok = false; break; }
             if (pend[0].count == 0) break;
-            dirlen += pend[0].count;
+            ls->len += pend[0].count;
         }
         char why[ERRMAX];
         snprintf(why, sizeof(why), "%s", errstr());
@@ -549,12 +589,24 @@ static int fetch_dir(const char *dir)
 
 static int mnt_listdir(const char *dir, int index, char *name, int namelen, int *size)
 {
-    if (index == 0 && fetch_dir(dir) < 0) return -1;
+    if (index == 0) {
+        D = listing_kept(dir);
+        if (!D) {
+            D = &listings[listing_next];
+            listing_next ^= 1;
+            D->link = -1;
+            if (strlen(dir) >= sizeof(D->dir) || fetch_dir(dir, D) < 0) { D = 0; return -1; }
+            D->link = L;
+            strcpy(D->dir, dir);
+            D->at = now_ms();
+        }
+    }
+    if (!D) return -1;
     unsigned off = 0;
-    for (int i = 0; off < dirlen; i++) {
+    for (int i = 0; off < D->len; i++) {
         Dir d;
         char strs[96];
-        unsigned n = convM2D(dirbuf + off, dirlen - off, &d, strs, sizeof(strs));
+        unsigned n = convM2D(D->buf + off, D->len - off, &d, strs, sizeof(strs));
         if (n == 0) return -1;
         if (i == index) {
             snprintf(name, namelen, "%s%s", d.name, (d.mode & DMDIR) ? "/" : "");
@@ -575,6 +627,7 @@ static int mnt_list(int index, char *name, int namelen, int *size)
 // directory: walk + wstat + clunk in one burst.
 static int mnt_rename(const char *from, const char *to)
 {
+    listings_forget();
     const char *fs = strrchr(from, '/'), *ts = strrchr(to, '/');
     int fd = fs ? (int)(fs - from) : 0, td = ts ? (int)(ts - to) : 0;
     if (fd != td || strncmp(from, to, fd) != 0) {
@@ -670,6 +723,7 @@ static bool valid_name(const char *s)
 
 int mnt_import(int link, const char *mountpoint, char *msg, int msglen)
 {
+    listings_forget();
     if (link < 0 || link >= NLINK) { snprintf(msg, msglen, "no such link"); return -1; }
     use(link);
     if (I->mounted) { snprintf(msg, msglen, "%s: already imported as %s", link_name(link), I->prefix); return -1; }

@@ -1,20 +1,27 @@
 /**
- * 9p/p9.h — 9P between boards: the link, the server, the client
+ * 9p/p9.h — 9P between boards and with the PC: the links, the server, the
+ * client
  *
- * One link, /dev/eia0 (drivers/eia), carries 9P both ways: this board's
- * client talks to the other board's server, and the other way round,
- * over the same wire. Requests (T-messages) have even type numbers and
- * replies (R-messages) odd ones, so every frame that arrives goes to the
- * right side: T to the server (9p/srv.cpp), R to the client
- * (9p/mnt.cpp). See plan2040_ideas/IDEAS.md, section 1.
+ * Two links, each carrying 9P both ways: /dev/eia0 (drivers/eia, the UART
+ * to another board) and /dev/usb9p (drivers/usbdev, the second serial
+ * port in the USB cable, to the PC's tools/p9pc). On each, this board's
+ * client talks to the other side's server and the other way round.
+ * Requests (T-messages) have even type numbers and replies (R-messages)
+ * odd ones, so every frame that arrives goes to the right side: T to the
+ * server (9p/srv.cpp), R to the client (9p/mnt.cpp). The server keeps a
+ * session per link, the client an import per link; the server also
+ * serves the imports (hops: /n/beta/n/pc). See plan2040_ideas/IDEAS.md,
+ * sections 1 and 8.1.
  *
  *   serve                 this board answers 9P on /dev/eia0 (serve -r: read-only)
+ *   serve /dev/usb9p      ... and to the PC
  *   import /dev/eia0      the other board's files appear as /n/<its name>
+ *   import /dev/usb9p /n/pc   the PC's
  *   cat /n/beta/dev/rtc   ... read like local ones
  *
  * Nothing is served until `serve` says so (decided 2026-11-24): a board
  * is never open to the network by accident. Until `serve` or `import`
- * runs, /dev/eia0 stays a plain serial port.
+ * runs, a link stays a plain serial port.
  *
  * Plain C++ subset.
  */
