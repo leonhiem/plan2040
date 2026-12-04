@@ -136,4 +136,17 @@ f, t, b = walk("files", "big")
 t, b = ask(122, struct.pack("<I", f))
 check(t == 123 and not os.path.exists(os.path.join(FILES, "big")), "remove")
 check(write(b"x", "dev", "sysname") == "read-only on the PC", "dev/sysname is read-only")
+for v in ("10", "2", "1", "36"):
+    os.makedirs(os.path.join(FILES, "chapter"), exist_ok=True)
+    open(os.path.join(FILES, "chapter", v), "w").close()
+f, t, b = walk("files", "chapter")
+ask(112, struct.pack("<IB", f, 0))
+o, e = readall(f)
+order = []
+while o:
+    n = struct.unpack_from("<H", o)[0] + 2
+    d, o = o[:n], o[n:]
+    nl = struct.unpack_from("<H", d, 41)[0]
+    order.append(d[43:43 + nl].decode())
+check(order == ["1", "2", "10", "36"], "verses listed in number order: %s" % order)
 check.done()

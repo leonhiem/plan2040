@@ -21,4 +21,16 @@ ok   tail  9               -> /dev/led
 /dev/rtc/vl
 bin/cat
 bin/date
-ok   tail  0               -> ok   tail  1               -> bexit 0
+ok   tail  0               -> ok   tail  1               -> bok   fmt                   -> For God so loved the world, as to give his only begotten Son; that whosoever
+believeth in him, may not perish, but may have life everlasting.
+ok   fmt   40              -> For God so loved the world, as to give
+his only begotten Son; that whosoever
+believeth in him, may not perish, but
+may have life everlasting.
+ok   fmt   20              -> one two three
+
+four
+ok   fmt   10              -> a
+verylongwordthatdoesnotfit
+b
+ok   fmt                   -> ok   fmt   5               -> exit 0

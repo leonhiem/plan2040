@@ -644,6 +644,8 @@ the LAMP button to the lamp output, as on babywarmer
 | `import` | `import /dev/eia0 \| /dev/usb9p [/n/<name>]` | The other board's files (`/dev/eia0`) or the PC's (`/dev/usb9p`, see [/n/pc](#the-pcs-files-on-a-board-npc)) here, one import per link, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
 | `cpu` | `cpu <board> <command line>`, `cpu <board> jobs`, `cpu <board> kill <n>` | Run a command line on another board (imported as `/n/<board>`), over its `/proc`; the output is `cpu`'s, so it pipes. A quoted `&` starts a background job there. See [cpu](#cpu-running-work-on-another-board). Plan 9's `cpu`. |
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
+| `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
+| `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
 | `hexdump` | `hexdump [-s off] [-n len] [path]` | Hex + ASCII, `hexdump -C` layout, of a path or piped input. Repeated lines become `*`. See [hexdump](#hexdump). |
 | `remember` | `remember <device> <file>` | Keep a file equal to a device: write the device's value to the file when they differ. Run with `&`. See [Settings that survive a power cycle](#settings-that-survive-a-power-cycle). |
 
@@ -975,6 +977,49 @@ pc
   300 ms, with an error in words, and retry. Rare; cooperative threads
   with their own stacks would lift it (plan2040_ideas `IDEAS.md` section
   4).
+
+### The Bible (`bible`)
+
+Since 2026-12-05 (cpu_rp2040; plan2040_ideas `IDEAS.md` 8.2): the
+Douay-Rheims (1899 American edition of Challoner's revision, from the
+Latin Vulgate: Catholic, 73 books; public domain, from eBible.org,
+`engDRA`), one file per verse on the PC, looked up by reference on a
+board:
+
+```
+alpha% bible john 3:16
+John 3:16  For God so loved the world, as to give his only begotten Son; that
+           whosoever believeth in him, may not perish, but may have life
+           everlasting.
+alpha% bible jn 3:16-18          # a range, verse numbers in front
+alpha% bible john 3              # the chapter (more than 4 KB: it says where to go on)
+...
+33  He that hath received his testimony, hath set to his seal that God is true.
+(more: bible jn 3:34-)
+alpha% bible ps 22               # the Vulgate's numbering: "The Lord ruleth me"
+alpha% bible -v kjv john 3:16    # another version, once it's there
+```
+
+- **The text** is made on the PC by `tools/bible` from eBible.org's
+  verse-per-line file: `~/plan2040-pc/<version>/<book>/<chapter>/<verse>`
+  (73 books, 1,334 chapters, 35,811 verses for `dra`; 146 MB on disk, as
+  every file takes a 4 KB block). `tools/bible engDRA_vpl.txt dra`;
+  building again replaces only a folder it made. A board reads it through
+  `/n/pc` (`import /dev/usb9p /n/pc`, `tools/p9pc` on the PC).
+- **Books**: the full name (`john`, `1samuel`), the usual short form
+  (`jn`, `1sam`, `ps`, `tob`), or any beginning that fits only one book;
+  `1 john` with a space too. The familiar names in every version: the
+  Douay-Rheims' "1 Kings" is `1samuel`, its "Apocalypse" `revelation`.
+- **Verse numbers are the version's own**: the Douay-Rheims' Psalms follow
+  the Vulgate (Psalms 10-147 mostly one lower than in Hebrew-based Bibles).
+- **At most 4 KB** (one pipe buffer): a long chapter stops at a whole verse
+  with `(more: bible jn 3:34-)`; `3:34-` means to the end of the chapter.
+- **In words**: `'jo': joshua, job, joel, jonah, john?`, `John 22: no such
+  chapter`, `John 3:40: no such verse`, `kjv: no such version`, and
+  without `/n/pc` how to import it.
+- **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
+  33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
+  flash, +1 KB RAM.
 
 ### cpu: running work on another board
 
@@ -2835,6 +2880,20 @@ builds "hops 1" on beta, "hops 2" on alpha; both straight into the PC):
 | `time ls /mnt/alpha/dev /mnt/alpha/n/beta/dev` | ok: 0.67 s |
 | `cp ... /mnt/alpha/n/beta/fram/viaalpha`, `ls`, `rm` | ok: shows at once |
 | alpha: `cat /dev/tasks \| grep 9p` | ok: max 56756 us |
+
+**2026-12-05, `fmt` and `bible`** (branch `bible`, build "bible 2" on
+alpha; the Douay-Rheims on the PC in `~/plan2040-pc/dra`):
+
+| Test | Result |
+|---|---|
+| `cat /n/pc/files/dra/john/3/16` | ok: the whole verse (in minicom with line wrap on; before, off: only the last column showed the line's last character) |
+| `... \| fmt`, `... \| fmt 40` | ok: wrapped at word boundaries, 79 and 40 columns |
+| `ls /n/pc/files/dra/john/3` | ok: 1 to 36 in number order (`p9pc` sorts numbers by value) |
+| `bible john 3:16`, `bible jn 3:16-18`, `bible 1 john 1:5`, `bible tob 1:1` | ok: wrapped, the reference in front, a range with verse numbers |
+| `bible john 3`, `bible jn 3:34-` | ok: verses 1-33, `(more: bible jn 3:34-)`; then 34-36 |
+| `bible ps 22`, `bible ps 118:1-3` | ok: "The Lord ruleth me" (the Vulgate's numbering); 3-digit verse numbers for Psalms |
+| `bible jo 3:16`, `bible john 22` | ok: `'jo': joshua, job, joel, jonah, john?`, `John 22: no such chapter` |
+| `cat /dev/tasks \| grep shell` | `max 252581 us`: a 33-verse chapter, 7.6 ms a verse over USB |
 
 ## `bringup` — board test
 

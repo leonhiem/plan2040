@@ -56,6 +56,7 @@ words, on stderr.
 Plain Python 3, no extra packages (the port is set up with termios).
 """
 import os
+import re
 import select
 import shlex
 import socket
@@ -306,6 +307,12 @@ class Proc:
 
 # ── the PC's 9P server ──────────────────────────────────────────────────
 
+def natural(name):
+    """Sort numbers by their value: 1, 2, ... 10 (Bible chapters, verses),
+    not 1, 10, 11, 2 as text."""
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"(\d+)", name) if p]
+
+
 class Fid:
     def __init__(self, path):
         self.path, self.open, self.mode, self.value, self.dirdata = path, False, 0, None, None
@@ -363,7 +370,7 @@ class Server:
                 return ["clone"] + [str(j) for j in sorted(self.proc.jobs)]
         if path.startswith("proc/"):
             return ["ctl", "cmd", "status", "out"]
-        return sorted(os.listdir(self.real(path)))
+        return sorted(os.listdir(self.real(path)), key=natural)
 
     def stat_of(self, path):
         name = path.rsplit("/", 1)[-1] if path else "/"

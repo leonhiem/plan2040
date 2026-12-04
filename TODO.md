@@ -1841,6 +1841,42 @@ RAM.
   five times (read, write, remove, list, rename): one helper, if it can
   stay as readable.
 
+### 7g. The Bible: `tools/bible`, `bible`, `fmt` — built 2026-12-05 (branch `bible`)
+
+The first app (plan2040_ideas `IDEAS.md` 8.2): the Bible on alpha, the
+text on the PC until a board has a big flash disk.
+
+**Decided (Leon, 2026-12-04/05):**
+- Public domain texts only in the project: first the **Douay-Rheims**
+  (1899 American edition, eBible.org `engDRA`, "Public Domain"; folder
+  `dra`, the usual abbreviation). Then the KJV; Dutch: the Statenvertaling
+  (free), the Canisius once its status is checked; the NBV21 (Leon's daily
+  Bible) is under copyright: never part of the project.
+- One file per verse, `<version>/<book>/<chapter>/<verse>`, built by a
+  converter; the familiar book names in every version; each version's own
+  verse numbers.
+- A program `bible` with the reference as people write it (`bible john
+  3:16`), not `cat` of a directory (a directory read gives entries, not
+  text: Leon). As Plan 9's `dict`.
+
+**Built:** `tools/bible` (eBible.org's VPL file -> the tree; plain ASCII;
+replaces only a folder it made); `prog/bible.cpp` (books by name, short
+form or unambiguous beginning; ranges; wrapped at 79; the 4 KB limit with
+"(more: ...)"; errors in words); `prog/fmt.cpp`; `p9pc` sorts numbers by
+value. Tests: `bibletest` (19 checks, on a public domain sample in
+`tests/host/bible-sample.txt`), `fmt` in `progtest`, the order in
+`tests/pc`. Board-tested. Cost: +5.5 KB flash (`bible` 4.9, `fmt` 0.6),
++1 KB RAM. The source zip is kept outside the repo
+(`plan2040_ideas/bible-sources/`).
+
+**Open:**
+- A chapter costs 0.25 s on the board (a 9P round trip per verse): the
+  client could ask for several verses at once (it sends up to 8 requests
+  in one burst).
+- The KJV and Dutch texts; search (`bible -s 'eternal life'`); the book
+  titles and "about" texts per version; `bible` without `/n/pc`, from a
+  board's own flash disk later.
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin
