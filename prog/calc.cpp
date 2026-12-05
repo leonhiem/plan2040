@@ -1,6 +1,6 @@
 /**
- * prog/calc.cpp — calc [word...]: a stack (RPN) calculator, step 1
- * (2026-12-05, plan2040_ideas IDEAS.md 8.3)
+ * prog/calc.cpp — calc [word...]: a stack (RPN) calculator
+ * (2026-12-05, plan2040_ideas IDEAS.md 8.3; step 2, programs: 2026-12-06)
  *
  *   % calc 3 4 +          7         one line, no mode: the answer
  *   % calc 2 *            14        the stack is kept between calls
@@ -26,6 +26,13 @@
  * Each number readable, then '=' and its 64 bits in hex: read back exact.
  * A number typed in by hand, without the '=' part, works too.
  *
+ * Programs (step 2): `def <name> <words...>` makes a new word of the rest
+ * of the line, kept in /fram/calc.prog, one per line ("par over over * rot
+ * rot + /"): readable with cat, sent to another board with one cp. A
+ * program is used by its name, as a built-in word; programs can use
+ * programs, at most DEEP levels down. Only sequences of words (no if, no
+ * loops: step 2b, if it's wanted).
+ *
  * A line is done as a whole or not at all: on a mistake the stack stays
  * as it was and the error says which word and why. Without /fram the
  * sums still work, for this one line, and say the stack isn't kept.
@@ -48,6 +55,10 @@
 #include <stdint.h>
 
 #define FILE_PATH "/fram/calc"
+#define PROG_PATH "/fram/calc.prog"
+#define NPROGS    32             // programs (the file: at most 1 KB)
+#define DEEP      8              // a program using a program using ...: levels
+#define STEPS     5000           // words done in one line, at most
 #define DEPTH     16             // stack levels
 #define NVARS     8              // sto names
 #define NAME_LEN  12
@@ -64,6 +75,14 @@ typedef struct {
 static State st, saved;          // static: ~600 bytes, off the task's stack
 static bool kept;                // the file could be read (or didn't exist yet)
 static char buf[1024];           // /fram/calc's text, read or written (at most 1 KB a file)
+
+// Programs, from /fram/calc.prog: each one's words, nul-separated, in
+// buf (free once load() has read the stack; save() uses it again only
+// at the very end), or, for a def, in the line's own words.
+static struct { const char *name; const char *body; int nwords; } prog[NPROGS];
+static int nprogs;
+static bool progs_changed;       // def or purge on this line: write the file at the end
+static int steps;                // words done in this line
 
 static const double PI = 3.14159265358979323846;
 
@@ -179,6 +198,73 @@ static void load(void)
             if (get(rest, &st.val[st.nvars], &e)) st.nvars++;
         }
     }
+}
+
+// /fram/calc.prog into prog[]: "name word word ...", one per line.
+static void load_progs(void)
+{
+    nprogs = 0;
+    progs_changed = false;
+    int fd = fs_open(PROG_PATH);
+    if (fd < 0) return;
+    int len = fs_read(fd, buf, sizeof(buf) - 1);
+    fs_close(fd);
+    if (len < 0) return;
+    buf[len] = '\0';
+    char *line = buf;
+    while (*line && nprogs < NPROGS) {
+        char *end = strchr(line, '\n');
+        char *next = end ? end + 1 : line + strlen(line);
+        if (end) *end = '\0';
+        // the words, packed: "par\0over\0over\0*..." (in place: never longer)
+        char *dst = line, *src = line;
+        int nw = 0;
+        while (*src) {
+            while (*src == ' ' || *src == '\t' || *src == '\r') src++;
+            if (!*src) break;
+            while (*src && *src != ' ' && *src != '\t' && *src != '\r') *dst++ = *src++;
+            if (*src) src++;                       // past the space first: dst may stand on it
+            *dst++ = '\0';
+            nw++;
+        }
+        if (nw >= 2 && line[0] != '#') {
+            prog[nprogs].name = line;
+            prog[nprogs].body = line + strlen(line) + 1;
+            prog[nprogs].nwords = nw - 1;
+            nprogs++;
+        }
+        line = next;
+    }
+}
+
+// prog[] back into /fram/calc.prog, through scratch (the caller's output
+// buffer, before the output is made). False if it can't be written.
+static bool save_progs(char *scratch, int len)
+{
+    int n = 0;
+    for (int i = 0; i < nprogs; i++) {
+        n += snprintf(scratch + n, len - n, "%s", prog[i].name);
+        const char *w = prog[i].body;
+        for (int k = 0; k < prog[i].nwords; k++) {
+            n += snprintf(scratch + n, len - n, " %s", w);
+            w += strlen(w) + 1;
+        }
+        scratch[n++] = '\n';
+    }
+    if (n > 1023) { werrstr("%s is full (1 KB): purge a program", PROG_PATH); return false; }
+    if (nprogs == 0) return fs_remove(PROG_PATH) == 0 || strstr(errstr(), "no such") != 0;
+    int fd = fs_open(PROG_PATH, FS_CREATE);
+    if (fd < 0) return false;
+    int w = fs_write(fd, scratch, n);
+    fs_close(fd);
+    return w == n;
+}
+
+static int find_prog(const char *name)
+{
+    for (int i = 0; i < nprogs; i++)
+        if (!strcmp(prog[i].name, name)) return i;
+    return -1;
 }
 
 // Writes the file; false (errstr says why) if it can't.
@@ -297,6 +383,22 @@ static bool number(const char *w, double *v)
     return *e == '\0';
 }
 
+// The built-in words, for def: a program can't take their names, and
+// its words must be these, numbers, names after sto/rcl, or programs.
+static const char *const builtins[] = {
+    "neg", "inv", "sq", "sqrt", "ln", "log", "exp", "pi", "sin", "cos", "tan",
+    "asin", "acos", "atan", "deg", "rad", "dup", "drop", "swap", "over", "rot",
+    "clear", "sto", "rcl", "purge", "help", "def", "q", "exit",
+};
+
+static bool builtin(const char *w)
+{
+    if (!w[1] && strchr("+-*/^%", w[0])) return true;
+    for (const char *b : builtins)
+        if (!strcmp(w, b)) return true;
+    return false;
+}
+
 // calc help: one screen, under 80 columns. Not a printf format (no %%):
 // the names in use are added after it.
 static const char help[] =
@@ -323,16 +425,52 @@ static const char help[] =
     "  calc 9.81 sto g     keep 9.81 as g (the stack: without it)\n"
     "  calc rcl g 2 *      19.62\n"
     "\n"
+    "programs: def <name> <words...> makes a new word of the words after the\n"
+    "name; it is used like sqrt, and kept in /fram/calc.prog. Only words in a\n"
+    "row, no if or loops. calc def: your programs; purge <name>: one away.\n"
+    "  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit\n"
+    "  calc 37.5 c2f                            99.5\n"
+    "  calc def par over over * rot rot + /     two resistors in parallel\n"
+    "  calc 1000 470 par                        319.727891156\n"
+    "\n"
     "calc -i: a session; lines as above, the stack shown after each one;\n"
     "an empty line copies the top (dup); q or Ctrl-D: back to the prompt.\n";
 
-// One word; false with errstr set on a mistake. arg: the word after it;
-// *used: it was used too (sto/rcl's name).
-static bool step(char *w, const char *arg, bool *used)
+static bool step(const char *in, const char *arg, bool *used, int depth);
+
+// A program's words, one by one, as if typed; a mistake inside says the
+// program's name in front: "hyp: sqrt: a negative number (-7)".
+static bool run_prog(int p, int depth)
 {
-    for (char *p = w; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
+    if (depth >= DEEP) { werrstr("%s: too deep (a program using itself?)", prog[p].name); return false; }
+    const char *w = prog[p].body;
+    for (int k = 0; k < prog[p].nwords; k++) {
+        const char *next = w + strlen(w) + 1;
+        bool used;
+        if (!step(w, k + 1 < prog[p].nwords ? next : 0, &used, depth + 1)) {
+            static char why[120];
+            snprintf(why, sizeof(why), "%s", errstr());
+            if (strncmp(why, prog[p].name, strlen(prog[p].name)) || why[strlen(prog[p].name)] != ':')
+                werrstr("%s: %s", prog[p].name, why);
+            return false;
+        }
+        if (used) { next += strlen(next) + 1; k++; }
+        w = next;
+    }
+    return true;
+}
+
+// One word; false with errstr set on a mistake. arg: the word after it;
+// *used: it was used too (sto/rcl's name). depth: inside how many programs.
+static bool step(const char *in, const char *arg, bool *used, int depth)
+{
+    char w[40];
+    int len = strlen(in);
+    if (len >= (int)sizeof(w)) { werrstr("'%.20s...': too long for a word or a number", in); return false; }
+    for (int i = 0; i <= len; i++) w[i] = in[i] >= 'A' && in[i] <= 'Z' ? in[i] + 'a' - 'A' : in[i];
     word = w;
     *used = false;
+    if (++steps > STEPS) { werrstr("%s: more than %d words in one line (a program using itself?)", w, STEPS); return false; }
     double x;
     if (number(w, &x)) return push(x);
     if (!w[1] && strchr("+-*/^%", w[0])) return two(w[0]);
@@ -402,7 +540,14 @@ static bool step(char *w, const char *arg, bool *used)
         *used = true;
         int i;
         if (w[0] == 'p') {                         // purge: the name is free again
-            if (!lookup(name, &i)) { werrstr("purge %s: no such name (calc help lists them)", name); return false; }
+            int p = find_prog(name);
+            if (p >= 0) {                          // a program: out of the file at the end
+                for (; p + 1 < nprogs; p++) prog[p] = prog[p + 1];
+                nprogs--;
+                progs_changed = true;
+                return true;
+            }
+            if (!lookup(name, &i)) { werrstr("purge %s: no such name or program (calc help lists them)", name); return false; }
             for (; i + 1 < st.nvars; i++) { memcpy(st.name[i], st.name[i + 1], NAME_LEN); st.val[i] = st.val[i + 1]; }
             st.nvars--;
             return true;
@@ -412,6 +557,7 @@ static bool step(char *w, const char *arg, bool *used)
             return push(st.val[i]);
         }
         if (!valid_name(name)) { werrstr("sto %s: a name is a letter, then letters or digits, at most %d", arg, NAME_LEN - 1); return false; }
+        if (find_prog(name) >= 0) { werrstr("sto %s: that's a program's name (purge %s first)", name, name); return false; }
         if (!need(1)) return false;
         if (!lookup(name, &i)) {
             if (st.nvars == NVARS) { werrstr("sto %s: all %d names are used (purge <name> frees one)", name, NVARS); return false; }
@@ -421,8 +567,78 @@ static bool step(char *w, const char *arg, bool *used)
         st.val[i] = pop();
         return true;
     }
+    int p = find_prog(w);
+    if (p >= 0) return run_prog(p, depth);
     werrstr("'%s': not a number or a word calc knows (calc help)", w);
     return false;
+}
+
+// One program as text: "par  over over * rot rot + /".
+static int show_prog(char *out, int len, int p)
+{
+    int n = snprintf(out, len, "%-8s", prog[p].name);
+    const char *w = prog[p].body;
+    for (int k = 0; k < prog[p].nwords && n < len - 2; k++) {
+        n += snprintf(out + n, len - n, " %s", w);
+        w += strlen(w) + 1;
+    }
+    out[n++] = '\n';
+    return n;
+}
+
+// def                     the programs
+// def <name>              one program
+// def <name> <words...>   make (or replace) it, and keep it in /fram/calc.prog
+static int def(char **w, int nw, char *out, int outlen)
+{
+    for (int i = 1; i < nw; i++)
+        for (char *p = w[i]; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
+    if (nw == 1) {
+        if (!nprogs) return snprintf(out, outlen, "no programs yet: def <name> <words...> (calc help)\n");
+        int n = 0;
+        for (int i = 0; i < nprogs; i++) n += show_prog(out + n, outlen - n, i);
+        return n;
+    }
+    const char *name = w[1];
+    int p = find_prog(name);
+    if (nw == 2) {
+        if (p < 0) { werrstr("def %s: no such program (calc def lists them)", name); return -1; }
+        return show_prog(out, outlen, p);
+    }
+    int i;
+    if (!valid_name(name)) { werrstr("def %s: a name is a letter, then letters or digits, at most %d", name, NAME_LEN - 1); return -1; }
+    if (builtin(name)) { werrstr("def %s: that's a word of calc's own", name); return -1; }
+    if (lookup(name, &i)) { werrstr("def %s: that's a stored number's name (purge %s first)", name, name); return -1; }
+    for (int k = 2; k < nw; k++) {                 // every word known now: no surprises later
+        double x;
+        bool named = k > 2 && (!strcmp(w[k - 1], "sto") || !strcmp(w[k - 1], "rcl") || !strcmp(w[k - 1], "purge"));
+        if (named || number(w[k], &x) || builtin(w[k])) continue;
+        if (!strcmp(w[k], name)) { werrstr("def %s: a program can't use itself", name); return -1; }
+        if (find_prog(w[k]) < 0) { werrstr("def %s: '%s': not a number, a word calc knows, or a program", name, w[k]); return -1; }
+    }
+    // The words, packed ("over\0over\0*..."), where they are: in the
+    // line's buffer, in order, so each moves only towards the front.
+    char *body = w[2];
+    int n = 0;
+    for (int k = 2; k < nw; k++) {
+        int l = strlen(w[k]);
+        memmove(body + n, w[k], l + 1);
+        n += l + 1;
+    }
+    bool replaced = p >= 0;
+    if (p < 0) {
+        if (nprogs == NPROGS) { werrstr("def %s: all %d programs are used (purge one)", name, NPROGS); return -1; }
+        p = nprogs++;
+    }
+    prog[p].name = name;
+    prog[p].body = body;
+    prog[p].nwords = nw - 2;
+    if (!save_progs(out, outlen)) {
+        if (!strstr(errstr(), "full")) werrstr("def %s: %s can't be written", name, PROG_PATH);
+        return -1;
+    }
+    n = snprintf(out, outlen, "%s", replaced ? "replaced: " : "");
+    return n + show_prog(out + n, outlen - n, p);
 }
 
 static int calc_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
@@ -436,6 +652,8 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
         return -1;
     }
     load();
+    load_progs();
+    steps = 0;
     if (session && argc == 1) return show(out, outlen, 4);
 
     // The words: piped ones first, then the line's (a session's line is one
@@ -460,6 +678,10 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     for (char *p = strtok(words, " \t\r\n"); p && nw < 64; p = strtok(0, " \t\r\n")) w[nw++] = p;
 
     if (nw == 0 && !session) return show(out, outlen, DEPTH);
+    if (nw >= 1 && (!strcmp(w[0], "def") || !strcmp(w[0], "DEF"))) {
+        if (!kept) { werrstr("def: no /fram, so a program can't be kept"); return -1; }
+        return def(w, nw, out, outlen);
+    }
     if (nw >= 1 && !strcmp(w[0], "help")) {
         int n = snprintf(out, outlen, "%s\nnow: angles in %s; names: %s", help,
                          st.rad ? "radians" : "degrees", st.nvars ? "" : "none yet");
@@ -474,7 +696,15 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
             n += snprintf(out + n, outlen - n, "%s", one);
             col += k;
         }
-        out[n++] = '\n';
+        n += snprintf(out + n, outlen - n, "\n%s", nprogs ? "programs:" : "programs: none yet\n");
+        col = 9;
+        for (int i = 0; i < nprogs; i++) {                 // the names; calc def shows their words
+            int k = strlen(prog[i].name);
+            if (col + 1 + k > 79) { n += snprintf(out + n, outlen - n, "\n         "); col = 9; }
+            n += snprintf(out + n, outlen - n, " %s", prog[i].name);
+            col += k + 1;
+        }
+        if (nprogs) out[n++] = '\n';
         return n;
     }
     saved = st;
@@ -483,10 +713,11 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     if (session && st.n == 0 && nw == 1 && w[0] == dup) return show(out, outlen, 4);
     for (int i = 0; i < nw; i++) {
         bool used;
-        if (!step(w[i], i + 1 < nw ? w[i + 1] : 0, &used)) { st = saved; return -1; }  // nothing changed
+        if (!step(w[i], i + 1 < nw ? w[i + 1] : 0, &used, 0)) { st = saved; return -1; }  // nothing changed
         if (used) i++;
     }
 
+    if (progs_changed && !save_progs(out, outlen)) { st = saved; return -1; }   // a purge
     int n;
     if (session) n = show(out, outlen, 4);
     else if (st.n == 0) n = snprintf(out, outlen, "(stack empty)\n");
@@ -499,7 +730,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     return n;
 }
 
-static const program_t prog_calc = {"calc", calc_run, "calc [word...]      calc -i\na stack (RPN) calculator: calc 3 4 + gives 7; the stack is kept (/fram/calc)\ncalc help: every word, with examples; calc -i: a session (calc> prompt)"};
+static const program_t prog_calc = {"calc", calc_run, "calc [word...]      calc -i\na stack (RPN) calculator: calc 3 4 + gives 7; the stack is kept (/fram/calc)\ncalc help: every word, with examples; calc -i: a session (calc> prompt)\ncalc def <name> <words...>: a program of your own; calc def: yours"};
 
 void prog_calc_register(void)
 {

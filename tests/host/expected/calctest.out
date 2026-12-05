@@ -85,7 +85,7 @@ ok   % calc purge na
 ok   % calc rcl na
 calc: rcl na: no such name (calc help lists them)
 ok   % calc purge na
-calc: purge na: no such name (calc help lists them)
+calc: purge na: no such name or program (calc help lists them)
 ok   % calc 1 sto a 2 sto b 3 sto c 4 sto d 5 sto e 6 sto f 7 sto h
 19.62
 ok   % calc 8 sto i
@@ -116,11 +116,20 @@ rcl <name> puts a copy back on the stack, purge <name> forgets it.
   calc 9.81 sto g     keep 9.81 as g (the stack: without it)
   calc rcl g 2 *      19.62
 
+programs: def <name> <words...> makes a new word of the words after the
+name; it is used like sqrt, and kept in /fram/calc.prog. Only words in a
+row, no if or loops. calc def: your programs; purge <name>: one away.
+  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
+  calc 37.5 c2f                            99.5
+  calc def par over over * rot rot + /     two resistors in parallel
+  calc 1000 470 par                        319.727891156
+
 calc -i: a session; lines as above, the stack shown after each one;
 an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
 
 now: angles in degrees; names: g = 9.81, a = 1, b = 2, d = 4, e = 5, f = 6,
       h = 7, i = 8
+programs: none yet
 ok   % calc purge a purge b purge d purge e purge f purge h purge i
 12
    /fram/calc: angle deg
@@ -171,10 +180,19 @@ rcl <name> puts a copy back on the stack, purge <name> forgets it.
   calc 9.81 sto g     keep 9.81 as g (the stack: without it)
   calc rcl g 2 *      19.62
 
+programs: def <name> <words...> makes a new word of the words after the
+name; it is used like sqrt, and kept in /fram/calc.prog. Only words in a
+row, no if or loops. calc def: your programs; purge <name>: one away.
+  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
+  calc 37.5 c2f                            99.5
+  calc def par over over * rot rot + /     two resistors in parallel
+  calc 1000 470 par                        319.727891156
+
 calc -i: a session; lines as above, the stack shown after each one;
 an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
 
 now: angles in degrees; names: g = 9.81
+programs: none yet
 -- mistakes, in words; the stack untouched
 ok   % calc clear 7
 7
@@ -227,5 +245,158 @@ ok   % calc clear 2 sqrt dup * 2 -
 stack 4.4408920985e-16=3cc0000000000000
 g 9.81=40239eb851eb851f
 r2 1.41421356237=3ff6a09e667f3bcd
+-- programs (step 2): def <name> <words...>, kept in /fram/calc.prog
+ok   % calc def
+no programs yet: def <name> <words...> (calc help)
+ok   % calc def c2f 9 * 5 / 32 +
+c2f      9 * 5 / 32 +
+ok   % calc clear 37.5 c2f
+99.5
+ok   % calc def par over over * rot rot + /
+par      over over * rot rot + /
+ok   % calc 1000 470 par
+319.727891156
+ok   % calc def hyp sq swap sq + sqrt
+hyp      sq swap sq + sqrt
+ok   % calc clear 3 4 hyp
+5
+ok   % calc DEF Vat 1.21 *
+vat      1.21 *
+ok   % calc def net 1.21 /
+net      1.21 /
+ok   % calc clear 121 net
+100
+ok   % calc def odd vat inv *
+odd      vat inv *
+ok   % calc clear 121 odd
+calc: odd: *: needs two numbers, the stack has 1
+ok   % calc purge odd
+100
+   /fram/calc.prog:
+c2f 9 * 5 / 32 +
+par over over * rot rot + /
+hyp sq swap sq + sqrt
+vat 1.21 *
+net 1.21 /
+-- a program using programs, and names
+ok   % calc def gross 100 vat
+gross    100 vat
+ok   % calc clear gross
+121
+ok   % calc def keep sto k
+keep     sto k
+ok   % calc clear 42 keep rcl k 2 *
+84
+-- show, replace, list, purge
+ok   % calc def par
+par      over over * rot rot + /
+ok   % calc def c2f 1.8 * 32 +
+replaced: c2f      1.8 * 32 +
+ok   % calc clear 100 c2f
+212
+ok   % calc def
+c2f      1.8 * 32 +
+par      over over * rot rot + /
+hyp      sq swap sq + sqrt
+vat      1.21 *
+net      1.21 /
+gross    100 vat
+keep     sto k
+ok   % calc purge gross
+212
+ok   % calc def gross
+calc: def gross: no such program (calc def lists them)
+-- mistakes, in words; a line still whole or not at all
+ok   % calc def sqrt 2 *
+calc: def sqrt: that's a word of calc's own
+ok   % calc def k 2 *
+calc: def k: that's a stored number's name (purge k first)
+ok   % calc def 9x 2 *
+calc: def 9x: a name is a letter, then letters or digits, at most 11
+ok   % calc def loop loop
+calc: def loop: a program can't use itself
+ok   % calc def bad 2 foo
+calc: def bad: 'foo': not a number, a word calc knows, or a program
+ok   % calc 1 sto hyp
+calc: sto hyp: that's a program's name (purge hyp first)
+ok   % calc def root2 sqrt 2 *
+root2    sqrt 2 *
+ok   % calc clear
+(stack empty)
+ok   % calc -4 root2
+calc: root2: sqrt: a negative number (-4)
+ok   % calc 
+(stack empty)
+ok   % calc purge par 1 0 /
+calc: /: division by zero
+ok   % calc def par
+par      over over * rot rot + /
+ok   % calc drop
+calc: drop: needs a number, the stack has 0
+-- a loop through a program changed afterwards: stopped
+ok   % calc def a1 2 *
+a1       2 *
+ok   % calc def a2 a1 a1
+a2       a1 a1
+ok   % calc def a1 a2
+replaced: a1       a2
+ok   % calc clear 1 a1
+calc: a1: a2: a1: a2: a1: a2: a1: a2: a1: too deep (a program using itself?)
+ok   % calc purge a1 purge a2
+(stack empty)
+-- the session: def works there too
+ok   % calc -s|def sq3 sq 3 *
+sq3      sq 3 *
+ok   % calc -s|clear 2 sq3
+1:  12
+ok   % calc -s|help
+calc: a stack calculator (RPN, as the HP48). The words are read from left
+to right: a number goes onto the stack; a word takes numbers off the stack
+and puts its result back. The stack is kept between calls, in /fram/calc.
+
+  calc 3 4 +          7       3, then 4, then + adds them
+  calc 2 *            14      the 7 was still on the stack
+  calc 37.5 36.8 -    0.7     the first number minus the last
+  calc 200 15 %       30      15 percent of 200
+  calc 2 sqrt         1.41421356237
+  calc 30 sin         0.5     angles in degrees (rad: radians, deg: back)
+  calc                        show the stack; level 1 is the top
+
+arithmetic  + - * /  ^ (power: 2 10 ^ is 1024)  % neg (sign)  inv (1/x)
+functions   sq sqrt  ln log exp pi  sin cos tan asin acos atan  deg rad
+the stack   dup (copy the top) swap (the top two) drop (the top)
+            over (copy the second) rot (the third to the top) clear (all)
+
+memory: 8 numbers, each under a name you choose (a letter, then letters
+or digits, at most 11). sto <name> takes the top number and keeps it,
+rcl <name> puts a copy back on the stack, purge <name> forgets it.
+  calc 9.81 sto g     keep 9.81 as g (the stack: without it)
+  calc rcl g 2 *      19.62
+
+programs: def <name> <words...> makes a new word of the words after the
+name; it is used like sqrt, and kept in /fram/calc.prog. Only words in a
+row, no if or loops. calc def: your programs; purge <name>: one away.
+  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
+  calc 37.5 c2f                            99.5
+  calc def par over over * rot rot + /     two resistors in parallel
+  calc 1000 470 par                        319.727891156
+
+calc -i: a session; lines as above, the stack shown after each one;
+an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
+
+now: angles in degrees; names: g = 9.81, r2 = 1.41421356237, k = 42
+programs: c2f par hyp vat net keep root2 sq3
+   /fram/calc.prog:
+c2f 1.8 * 32 +
+par over over * rot rot + /
+hyp sq swap sq + sqrt
+vat 1.21 *
+net 1.21 /
+keep sto k
+root2 sqrt 2 *
+sq3 sq 3 *
+-- the file: readable, one program a line; typed in by hand works too
+ok   % calc clear 21 dbl
+42
 all ok
 exit 0

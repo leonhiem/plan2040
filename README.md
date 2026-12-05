@@ -1119,6 +1119,25 @@ calc> q                         # or exit, or Ctrl-D
   Not through `printf`: the Pico SDK's own printf (`pico_printf`) gives at
   most 9 significant digits and keeps `%g`'s trailing zeros (`7.00000000000`),
   so `calc` writes its numbers itself, the same code on the PC and the board.
+- **Programs** (step 2, since 2026-12-06): `calc def <name> <words...>`
+  makes a new word, used like `sqrt`, kept in `/fram/calc.prog`, one per
+  line (`par over over * rot rot + /`): `cat` shows them, one `cp` gives
+  another board all of them. `calc def` lists them, `calc def <name>`
+  shows one, `purge <name>` removes one; `def` works in `calc -i` too.
+  Every word is checked when the program is made; a program can't take a
+  built-in's or a stored number's name, nor use itself (an indirect loop
+  stops after 8 levels). A mistake inside names the program:
+  `root2: sqrt: a negative number (-4)`. Words in a row only, no if or
+  loops. 32 programs, 1 KB together. +3.8 KB flash, +0.5 KB RAM.
+
+  ```
+  beta% calc def par over over * rot rot + /     # two resistors in parallel
+  beta% calc 1000 470 par
+  319.727891156
+  beta% calc def c2f 1.8 * 32 +                   # Celsius to Fahrenheit
+  beta% calc 37.5 c2f
+  99.5
+  ```
 - **What it costs**: +18.3 KB flash (most of it the C library's math and
   `strtod`), +2.2 KB RAM.
 
@@ -3020,6 +3039,17 @@ in `~/plan2040-pc/man` by `tools/man-install`):
 | `unmount /n/pc`, `man calc`, `import /dev/usb9p` | ok: where the manual is, and `help calc` meanwhile |
 | `cat /dev/tasks \| grep shell` | `max 109712 us`: a 4 KB part, 4-5 reads from the PC |
 | build "help 3" (PC tests only): a part ends between sections | `man calc 2` starts at FILES |
+
+**2026-12-06, `calc` step 2: programs** (branch `calc2`, build "calc2 1" on beta):
+
+| Test | Result |
+|---|---|
+| `calc def c2f 1.8 * 32 +`, `calc 37.5 c2f`; `calc def par over over * rot rot + /`, `calc 1000 470 par` | ok: 99.5; 319.727891156 |
+| `calc def`, `cat /fram/calc.prog` | ok: both programs, one per line |
+| `calc def bad 2 foo`; `calc def root2 sqrt 2 *`, `calc clear -4 root2` | ok: `'foo': not a number, a word calc knows, or a program`; `root2: sqrt: a negative number (-4)` |
+| `calc help`, `man calc 2` | ok: the programs section; `programs: c2f par root2` at the end; the man page's PROGRAMS part |
+| `calc -i`: `def dbl 2 *`, `21 dbl`, `q` | ok: 42 |
+| power off and on, `calc 1000 470 par` | ok: 319.727891156, the programs kept |
 
 ## `bringup` — board test
 

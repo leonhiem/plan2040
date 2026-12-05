@@ -1901,9 +1901,18 @@ PC's printf and can't see it. Numbers that need more digits are written
 without printf (calc's `num()`). The other float output (cputemp,
 adjust, select) uses 1-2 decimals: fine.
 
-**Open (IDEAS.md 8.3, steps 2-4):** programs between « » stored as
-files; complex numbers, lists, vectors, units; plotting on `term`'s
-screen. Smaller: the 12th digit is 1 off for a number right at a
+**Step 2, programs — built 2026-12-06 (branch `calc2`):** decided (Leon):
+`def <name> <words...>`, the rest of the line (not « », whose ASCII form
+`<< >>` is a redirection in our shell); all programs in one file,
+`/fram/calc.prog`, one per line; only words in a row (if and loops: step
+2b, if wanted); `def` in `calc -i` too; useful help text. Built: programs
+as words, `calc def` (list, show, replace), `purge` for programs, checks
+when made, 8 levels deep at most, errors naming the program; `calc
+help`, `help calc`, `man calc` updated. Tests: calctest (42 more checks),
+calcsim. Board-tested on beta. +3.8 KB flash, +0.5 KB RAM.
+
+**Open (IDEAS.md 8.3, steps 2b-4):** if and loops in programs (2b);
+complex numbers, lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
 
 ### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)

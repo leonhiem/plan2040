@@ -20,23 +20,23 @@ NAME
 BUGS
      Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33
      verses holds the board 0.25 s. No search yet.
-ok   % man calc   (3919 bytes)
+ok   % man calc   (3913 bytes)
 CALC(1)                          plan2040                            CALC(1)
 
 NAME
      ...
-     "(the stack isn't kept: ...)".
+          calc def vat 1.21 *            calc def gross 100 vat
 
 (more: man calc 2)
      (6 reads of at most 1 KB)
-ok   % man calc 2   (646 bytes)
-FILES
-     /fram/calc     the angle mode, the stack and the names, plain text:
-                    each number readable, then '=' and its 64 bits in hex,
+ok   % man calc 2   (2807 bytes)
+     calc def                 your programs, with their words
+     calc def par             one of them
+     calc def par <words>     again: replaces it
      ...
-BUGS
-     16 levels, 8 names. The 12th digit shown can be 1 off for a number
-     right at a halfway point (about 1 in 20,000).
+     16 levels, 8 names, 32 programs. Programs: words in a row only. The
+     12th digit shown can be 1 off for a number right at a halfway point
+     (about 1 in 20,000).
 ok   % man calc 3   (22 bytes)
 man: calc has 2 parts
 -- mistakes, in words

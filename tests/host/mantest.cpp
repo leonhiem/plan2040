@@ -99,7 +99,7 @@ int main()
     reads = 0;
     run("calc", "CALC(1) ", "\nWORDS\n", "(more: man calc 2)\n");          // 4.5 KB: two parts
     printf("     (%d reads of at most 1 KB)\n", reads);
-    run("calc 2", "", "BUGS\n", "     right at a halfway point (about 1 in 20,000).\n");
+    run("calc 2", "", "BUGS\n", "     (about 1 in 20,000).\n");
     run("calc 3", "man: calc has 2 parts\n");
     printf("-- mistakes, in words\n");
     run("wc", "man: no page for 'wc' yet (man alone lists them). Meanwhile, help:\nwc [-l]\n");
