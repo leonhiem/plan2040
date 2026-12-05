@@ -1,5 +1,5 @@
 /**
- * boards/babywarmer_v1/board.cpp — bring the babywarmer PCB (with the
+ * boards/babywarmer/board.cpp — bring the babywarmer PCB (with the
  * cpu_rp2040 board as its CPU) to a safe state: every output off first,
  * the heater above all (SSR off, safety relay released), then both I2C
  * buses and the push buttons.

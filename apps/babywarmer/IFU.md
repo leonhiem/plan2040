@@ -1,6 +1,6 @@
 # Babywarmer — instructions for use (DRAFT)
 
-> **Draft, 2026-11-24, firmware plan2040 `babywarmer_v1`.** Written from the
+> **Draft, 2026-11-24, firmware plan2040 `babywarmer`.** Written from the
 > firmware's behaviour (the guard, the alarms, the boot script) and the
 > list IEC 60601-2-21:2020 201.7.9.2.2 a)–n) requires. Not yet reviewed by
 > a clinician. **TODO** marks facts only the hardware or a measurement can

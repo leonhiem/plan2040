@@ -27,7 +27,7 @@ Rules, as in picoos:
   If it ever needs more, `display.h`'s API should grow, in the `st7735`
   repo. One exception, compile-time only: `dev/tft.cpp` includes
   `st7735.h` to check that its pins (`ST7735_*_PIN`, defined there) are
-  the board's (`PIN_TFT_*` in `boards/babywarmer_v1/board.h`).
+  the board's (`PIN_TFT_*` in `boards/babywarmer/board.h`).
 - Don't define `APGAR_FAST_DEMO` (`apgar_timer.c`): it shrinks the APGAR
   checkpoints (1/5/10 minutes) to seconds, for bench previews only.
 

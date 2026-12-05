@@ -14,7 +14,7 @@ sources (kernel/, fs/, dev/, prog/) with g++ on the PC, against fakes:
   real `board.h` (a test that runs a driver implements the two I2C calls:
   `adctest`'s fake ADS1115); `spi.h` counts the bytes sent. These are C-compatible:
   the TFT code is C, built with `$(CC)`. `fake_bw/board.h` is the real
-  babywarmer_v1 pin map (for the babywarmer app's tests).
+  babywarmer pin map (for the babywarmer app's tests).
 - `fakefram.cpp`, `fakefram2.cpp`: the FRAM as an 8 KB array, with an
   optional power cut after N writes, and read failures.
 
@@ -50,7 +50,7 @@ the shell did, line by line.
 | `fscksim` | `fsck /fram` from the shell |
 | `helpsim` | `help` output |
 | `progtest` | `wc`, `grep`, `head`, `tail` on their own, self-checking |
-| `outtest` | babywarmer's outputs on fake GPIO/PWM with the real babywarmer_v1 pin map: `/dev/heater`'s SSR ticks per 15 s window and the bargraph, `/dev/relay`, `/dev/alarm`, and the exact 56 bits `/dev/seg7big`, `/dev/seg7small`, `/dev/leds` shift into the 74HC595s |
+| `outtest` | babywarmer's outputs on fake GPIO/PWM with the real babywarmer pin map: `/dev/heater`'s SSR ticks per 15 s window and the bargraph, `/dev/relay`, `/dev/alarm`, and the exact 56 bits `/dev/seg7big`, `/dev/seg7small`, `/dev/leds` shift into the 74HC595s |
 | `bwsim` | the whole babywarmer controller for 135 simulated minutes: the real scheduler, shell, jobs, babywarmer boot script, devices and programs; only the sensors are fakes, fed by a thermal model (below). The guard's cases: the sensor out from the start, falling off while warm, `kill` of the control job, heater faults, a dead ADS1115 (none, manual) and back; step 5's field-warmer control: the feed-forward, the room NTC down, manual at 10 % and 5 % per press, `monitor`'s field line; the IEC gaps: 0.1 °C steps, the manual check timer, the deviation alarms (a lamp, a draught), the 37.5 °C limit; also START and `run tftmon` (the TFT code runs too, on a fake SPI). The thermal model is fitted to the first logged warm-up on the board, 2026-11-26 (power through three 51 s lags to the skin, loss to the room over 347 s; rms error 0.18 °C; steady 3.72 % per °C, the feed-forward's K): the skin rises ~2 min after the heater goes on and keeps rising through the coast, as on the board. The status lines show both 7-segment displays, decoded from the 74HC595 bits (`~` blinking, `-` blank), and the CHK LED. What the jobs print while the ADS1115 is dead is counted, not shown |
 | `adctest` | our ADS1115 driver and the babywarmer's background sampling (`ntcadc.cpp`, the real scheduler) against a fake ADS1115 with a real conversion time: how fast a change shows, CPU/bus time normally and with each fault (not answering, stuck bus, conversion never finishing), when and with what text the devices fail, how fast they recover, and that one glitch never shows |
 | `luttest` | the NTC table generator (`apps/babywarmer/ntclut.cpp`) against the physics computed independently: the built-in MF58 table, a Steinhart-Hart calibration from exact and from slightly wrong points, the agnostic interpolation, the round trip, and every error a calibration text can have |

@@ -1,5 +1,5 @@
 /**
- * boards/babywarmer_v1/board.h — the cpu_rp2040 board as the CPU of the
+ * boards/babywarmer/board.h — the cpu_rp2040 board as the CPU of the
  * old babywarmer PCB
  *
  * Leon's hardware hack (2026-11-21, TODO.md idea 3): the babywarmer
@@ -7,7 +7,9 @@
  * place, the way it will sit on the future carrier board. So this is
  * cpu_rp2040 (local bus with FRAM + RTC) plus the babywarmer's pin map
  * (../picoos/warmer.h, unchanged since 2026-08) plus the babywarmer's
- * I2C bus with the ADS1115 and Leon's added 24C512 EEPROM.
+ * I2C bus with the ADS1115 and Leon's added 24C512 EEPROM. The next
+ * babywarmer PCB is the same without the wires: the same GPIOs, so this
+ * file serves both (called babywarmer_v1 until 2026-12-05).
  *
  * Two I2C buses:
  *   local  i2c1  GPIO14/15  FM24CL64B FRAM 0x50, PCF8563T RTC 0x51  (on cpu_rp2040)
@@ -95,7 +97,7 @@
 // GPIO 18, 19: free. GPIO 28, 29: kept free for the 9P UART to other
 // boards (UART0 TX 28, RX 29).
 
-// boards/babywarmer_v1/board.cpp
+// boards/babywarmer/board.cpp
 void board_init(void);       // plan2040: board_pins_init(), board_i2c_init(), buttons_init()
 void board_pins_init(void);  // every output configured and off (bringup uses this too)
 void board_i2c_init(void);   // both buses

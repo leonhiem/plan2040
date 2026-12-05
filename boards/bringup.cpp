@@ -465,7 +465,7 @@ int main(void)
 {
     stdio_init_all();
 
-    board_pins_init(); // every output off (LED, lamp; on babywarmer_v1 the heater too)
+    board_pins_init(); // every output off (LED, lamp; on babywarmer the heater too)
 
     buttons_setup();
     board_i2c_init();

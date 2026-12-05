@@ -22,7 +22,7 @@ pr  = $(foreach n,$(1),$(P)/prog/$(n).cpp)
 UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest bibletest calctest
 # whole-shell simulations (-w: the fakes are quick and dirty)
 SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim
-# babywarmer app tests (the real babywarmer_v1 pin map, fake GPIO/PWM)
+# babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
 APP  = outtest bwsim adctest eetest drvtest btntest sptest resumetest alarmtest
 ALL  = $(UNIT) $(SIMS) bootsim $(APP)
 
@@ -74,7 +74,7 @@ drvtest:  drvtest.cpp $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/de
           $(P)/fs/framfs.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -o $@ $^
 bwsim:    bwsim.cpp $(BWSRC) $(TFTO)
-	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer_v1"' -DFS_MAX_DEVICES=96 -o $@ $^
+	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer"' -DFS_MAX_DEVICES=96 -o $@ $^
 sim:      sim.cpp      $(SIM) $(call pr,cat echo ls grep wc headtail tee rm mkfs df)
 bootsim:  bootsim.cpp  $(SIM) $(call pr,cat echo)
 	$(CXX) -w -DFRAM_BOOT=0 -I fake -I $(P) -o $@ $^

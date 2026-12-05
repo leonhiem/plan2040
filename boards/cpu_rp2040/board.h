@@ -27,7 +27,7 @@
 #define BOARD_I2C_HZ       400000 // PCF8563's max; bring-up first passed at 100k
 
 // Each chip: its bus and address. Drivers take them from here, so a
-// chip can sit on another bus on another board (boards/babywarmer_v1).
+// chip can sit on another bus on another board (boards/babywarmer).
 #define RTC_I2C            BOARD_I2C
 #define RTC_I2C_ADDR       0x51  // PCF8563T, fixed address
 #define RTC_I2C_NAME       "local bus"    // for error texts

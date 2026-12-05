@@ -145,7 +145,7 @@ make -j$(nproc)
 ```
 
 Another config: `cmake -DPLAN2040_CONFIG=<name> ..` in a build directory
-of its own (e.g. `build-babywarmer_v1`); switching configs in one build
+of its own (e.g. `build-babywarmer`); switching configs in one build
 directory needs `rm -rf build` first.
 
 Flash a `.uf2` the usual way (hold BOOTSEL, plug in USB, copy the file),
@@ -205,10 +205,10 @@ One tree for every board and every firmware (TODO.md idea 3, restructured
 | `dev/` | devices, one file each: `dev/<name>.cpp` | generic, picked per config |
 | `prog/` | programs, one file each: `prog/<name>.cpp` | generic, picked per config |
 | `drivers/` | chips: `pcf8563` (RTC), `fm24cl64` (FRAM), `at24c` (24C256/512 EEPROM), `ads1115` (ADC), `buttons` (debounce); a driver is `drivers/<name>.cpp` (or `drivers/<name>/<name>.cpp` for one with files of its own). Every driver follows [`drivers/README.md`](drivers/README.md): bus and address from `board.h`, timeouts, a reason on failure, never waiting for the chip | generic, picked per config |
-| `boards/<board>/` | `board.h` (pin map, buses, each chip's bus and address, FRAM layout), `board.cpp` (`board_init()`, `board_pins_init()`) | one per board: `cpu_rp2040`, `babywarmer_v1` |
+| `boards/<board>/` | `board.h` (pin map, buses, each chip's bus and address, FRAM layout), `board.cpp` (`board_init()`, `board_pins_init()`) | one per board: `cpu_rp2040`, `babywarmer` |
 | `boards/bringup.cpp` | the board test, for every board (from its `board.h`) | yes |
 | `scripts/` | built-in scripts, plain files: `boot` | generic, picked per config |
-| `configs/<name>.cmake` | one firmware: board, devices, programs, sizes: `cpu_rp2040`, `babywarmer_v1` | one per firmware |
+| `configs/<name>.cmake` | one firmware: board, devices, programs, sizes: `cpu_rp2040`, `babywarmer` | one per firmware |
 | `apps/<app>/` | an application's own `dev/`, `prog/`, `scripts/` and other sources: babywarmer (step 3), gateway (later) | per application |
 | `tests/host/` | PC tests | |
 | `tests/pc/` | PC tests of 9P with the PC: `p9pc`, mounts, `/n/pc`, hops (a fake board on pseudo-terminals) | |
@@ -264,25 +264,26 @@ How it's built:
 **Buses and chips are a fact of the board** (decided 2026-11-21), so
 `board.h` names each I2C bus and, per chip, its bus and address:
 `FRAM_I2C` + `FRAM_I2C_ADDR`, `RTC_I2C` + `RTC_I2C_ADDR`, and on
-babywarmer_v1 also `ADS1115_I2C`, `EEPROM_I2C` (+ `EEPROM_SIZE`,
+babywarmer also `ADS1115_I2C`, `EEPROM_I2C` (+ `EEPROM_SIZE`,
 `EEPROM_PAGE`). Drivers take them from there, so the same driver works
 whichever bus a chip sits on. `board_i2c_init()` starts every bus.
 
 | Board | Bus | Pins | Chips |
 |---|---|---|---|
 | cpu_rp2040 | local, i2c1, 400 kHz | GPIO14/15 | FRAM 0x50, RTC 0x51 |
-| babywarmer_v1 | local, i2c1, 400 kHz | GPIO14/15 | FRAM 0x50, RTC 0x51 (on the cpu_rp2040 board) |
-| babywarmer_v1 | header, i2c0, 200 kHz | GPIO12/13 | ADS1115 0x48, EEPROM 0x52 (on the babywarmer PCB) |
+| babywarmer | local, i2c1, 400 kHz | GPIO14/15 | FRAM 0x50, RTC 0x51 (on the cpu_rp2040 board) |
+| babywarmer | header, i2c0, 200 kHz | GPIO12/13 | ADS1115 0x48, EEPROM 0x52 (on the babywarmer PCB) |
 
-babywarmer_v1 is the cpu_rp2040 board wired in as the CPU of the old
-babywarmer PCB (TODO idea 3, "The babywarmer_v1 hardware hack"). Its
-config has the generic devices only for now (step 3a); the babywarmer
-app comes next, from picoos (TODO idea 3).
+babywarmer is the cpu_rp2040 board wired in as the CPU of the old
+babywarmer PCB (TODO idea 3, "The babywarmer_v1 hardware hack"); the
+next PCB is the same without the wires (the same GPIOs, the same
+firmware). It was called babywarmer_v1 until 2026-12-05 (the test log
+below keeps that name).
 Build it in its own directory:
 
 ```sh
-mkdir -p build-babywarmer_v1 && cd build-babywarmer_v1
-cmake -DPLAN2040_CONFIG=babywarmer_v1 ..
+mkdir -p build-babywarmer && cd build-babywarmer
+cmake -DPLAN2040_CONFIG=babywarmer ..
 make -j$(nproc)
 ```
 
@@ -591,7 +592,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/rtc` | read/write | The RTC: `YYYY-MM-DD HH:MM:SS`. Write the same format to set it. A clock that lost its time (VL: its backup supercap ran flat, after about a month without power) is restarted at boot at 2026-01-01 00:00:00, said once on the console: a wrong date matters little, a running clock matters. |
 | `/dev/rtc/vl` | read | `on` if the RTC time can't be trusted (backup ran flat), else `off`. |
 | `/dev/uptime` | read | Seconds since boot. |
-| `/dev/version` | read | The firmware version, e.g. `LH20261130-c574748`: LH, the date of the last commit and its short hash, `+` when built with uncommitted changes (`cmake/version.cmake`, at every build). The boot banner shows it too: `plan2040 on babywarmer_v1, LH20261130-c574748`. |
+| `/dev/version` | read | The firmware version, e.g. `LH20261130-c574748`: LH, the date of the last commit and its short hash, `+` when built with uncommitted changes (`cmake/version.cmake`, at every build). The boot banner shows it too: `plan2040 on babywarmer, LH20261130-c574748`. |
 | `/dev/cputemp` | read | RP2040 die temperature, °C (rough, a few degrees). Each read averages 16 ADC samples. |
 | `/dev/reboot` | write | `now` reboots, `bootsel` reboots into the USB bootloader. |
 | `/dev/sysname` | read | This board's name: the first word of `/fram/sysname` (`echo alpha > /fram/sysname`), else `rp-` and the last 4 hex digits of the flash's unique ID (the USB serial number). Other boards will find it as `/n/<name>` over 9P. |
@@ -2965,22 +2966,22 @@ alpha; the Douay-Rheims on the PC in `~/plan2040-pc/dra`):
 Kept as a permanent test program: flash it whenever a board needs
 checking. One program for every board (`boards/bringup.cpp`, since
 2026-11-21): it tests what the board's `board.h` describes, and its
-banner names the board (`cpu_rp2040 bring-up`, `babywarmer_v1 bring-up`).
+banner names the board (`cpu_rp2040 bring-up`, `babywarmer bring-up`).
 
 `build/bringup.uf2` is a standalone test, no OS. Every output is
-switched off first (`board_pins_init()`; on babywarmer_v1 that includes
+switched off first (`board_pins_init()`; on babywarmer that includes
 the heater SSR and the safety relay, which bringup never switches on).
 On boot (it waits up to 5 s for a USB serial terminal to attach) it runs:
 
 - an I2C scan, expecting `0x50` (FRAM) and `0x51` (RTC); on a board
-  with a second bus (babywarmer_v1) both buses, `local` and `header`,
+  with a second bus (babywarmer) both buses, `local` and `header`,
   the header bus expecting `0x48` (ADS1115) and `0x52` (EEPROM)
 - a non-destructive test of all 8 KB of FRAM: every byte is written
   with a pattern and its inverse, then restored, plus an address-line
   aliasing check
 - an RTC check: control registers, sane date/time fields, seconds
   actually ticking, and the VL (voltage-low) flag
-- on a board with an EEPROM (babywarmer_v1: 24C512): its last page
+- on a board with an EEPROM (babywarmer: 24C512): its last page
   written with a pattern and its inverse, then restored, plus the same
   address-line check as the FRAM's (a 24C256 fitted where `board.h`
   says 24C512 shows up there: `0x8000` lands on `0x0000`). An EEPROM

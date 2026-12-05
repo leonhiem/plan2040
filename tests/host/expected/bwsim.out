@@ -1,5 +1,5 @@
 
-plan2040 on babywarmer_v1
+plan2040 on babywarmer
   ls            list /dev and bin/
   help          builtins, grammar, often needed (reboot, bootsel, ...)
 running built-in 'boot' automatically...
