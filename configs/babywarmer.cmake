@@ -13,10 +13,33 @@
 # each off at boot and only switched by a write to its device; 3e the
 # control (setpoint, auto/manual, PID, phases, alarms) and the boot
 # script that wires it all (apps/babywarmer/scripts/boot); 3f the
-# ST7735 TFT.
+# ST7735 TFT; since 2026-12-05 the ST7796 too (below).
 
 set(PLAN2040_BOARD   babywarmer)
 set(PLAN2040_APP     babywarmer)     # apps/babywarmer/: from picoos @ 89c16e5
+
+# The TFT panel, chosen when building (one uf2 per panel, the same pins):
+# st7796, the 4" 480x320 (the default), or st7735, the 1.8" 160x128. The
+# PCB takes either, whichever is soldered in. A build directory per panel:
+#   cmake -DPLAN2040_CONFIG=babywarmer -DBABYWARMER_TFT=st7735 ..
+# The code is apps/babywarmer/tft/<panel>/, a blackbox copy of the
+# panel's repo (tft/README.md). dev/tft.cpp uses either through the same
+# display.h; TFT_ST7796 or TFT_ST7735 tells it which pins to check.
+set(BABYWARMER_TFT st7796 CACHE STRING "the TFT panel: st7796 (4\") or st7735 (1.8\")")
+set_property(CACHE BABYWARMER_TFT PROPERTY STRINGS st7796 st7735)
+if(BABYWARMER_TFT STREQUAL "st7796")
+    set(tft_src st7796.c panel.c)
+elseif(BABYWARMER_TFT STREQUAL "st7735")
+    set(tft_src st7735.c)
+else()
+    message(FATAL_ERROR "BABYWARMER_TFT=${BABYWARMER_TFT}: st7796 or st7735")
+endif()
+list(APPEND tft_src gfx.c icons.c baby.c heat_indicator.c apgar_timer.c
+    text_console.c cue_icons.c display.c)
+list(TRANSFORM tft_src PREPEND tft/${BABYWARMER_TFT}/)
+string(TOUPPER "TFT_${BABYWARMER_TFT}" tft_define)
+add_compile_definitions(${tft_define})
+message(STATUS "plan2040: babywarmer TFT ${BABYWARMER_TFT}")
 
 set(PLAN2040_DEVS
     lamp         # /dev/lamp: the baby light (GPIO6, active-high here)
@@ -46,7 +69,7 @@ set(PLAN2040_DEVS
     warmer       # /dev/state, /dev/autopower, /dev/pid/{kp,ti,td,min,max,outmax,integral,ff}
     guard        # /dev/guard: all heater safety, an unkillable kernel task
     resume       # /dev/resume: after a power cut < 10 min, the settings from /fram/resume
-    tft          # /dev/tft/<name>: the ST7735 screen, 14 files; the "tftflush" task
+    tft          # /dev/tft/<name>: the TFT screen, 16 files; the "tftflush" task
 )
 
 set(PLAN2040_PROGS
@@ -64,16 +87,14 @@ set(PLAN2040_FS      framfs hours)
 set(PLAN2040_DRIVERS pcf8563 fm24cl64 buttons at24c ads1115)
 set(PLAN2040_APP_SRC ntclut.cpp ntcadc.cpp heater.cpp seg7.cpp  # apps/babywarmer/: NTC
     # table + sampling, TPO, 74HC595 (the feed-forward is feedforward.h),
-    tft/st7735.c tft/gfx.c tft/icons.c tft/baby.c    # and the TFT (a blackbox copy of the
-    tft/heat_indicator.c tft/apgar_timer.c          # st7735 repo, see tft/README.md)
-    tft/text_console.c tft/cue_icons.c tft/display.c)
+    ${tft_src})                                     # and the TFT panel (above)
 set(PLAN2040_LIBS    hardware_i2c hardware_adc hardware_gpio hardware_pwm hardware_spi)
 
 set(PLAN2040_SIZES
     MAX_JOBS=20
     STAGE_BUF=4096
     PROG_MAX=48
-    FS_MAX_DEVICES=96    # 64 used with the TFT
+    FS_MAX_DEVICES=96    # 66 used with the TFT
     TASK_MAX=32          # MAX_JOBS + shell, hours, cron, tpo, tftflush, adc, guard, seg7, ntcw, resume = 30
     FRAM_BOOT=0          # power-up always runs the built-in boot script, never
                          # /fram/boot: a warmer in use runs the tested wiring

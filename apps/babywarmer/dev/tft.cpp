@@ -1,5 +1,6 @@
 /**
- * apps/babywarmer/dev/tft.cpp — /dev/tft/<name>: the ST7735 front-panel display
+ * apps/babywarmer/dev/tft.cpp — /dev/tft/<name>: the front-panel TFT display
+ * (the 4" ST7796 or the 1.8" ST7735, chosen when building: configs/babywarmer.cmake)
  *
  * Each device is a field of the screen's state; a write only stores it.
  * The "tftflush" kernel task redraws every 20 ms (blinking needs redraws
@@ -14,6 +15,9 @@
  *   face           the baby's face: cold, ok, hot or none (tftwire: the skin
  *                  vs the setpoint, not the alarms; none in manual, safe, none)
  *   heater         the heater bar, 0-100
+ *   setpoint       the setpoint, e.g. 36.5 (none or 0: --.-); the ST7796
+ *                  shows it in auto mode, the ST7735 has no room for it
+ *   panel          read-only: st7796 or st7735, the panel this firmware is for
  *   apgar          on: the APGAR clock's press (stopped -> running -> paused
  *                  -> running ...); apgarreset on: back to 00:00, stopped.
  *                  Both edge-detected by the display (tftwire pulses them)
@@ -23,34 +27,48 @@
  *                  (`echo Heater: 42 % > /dev/tft/text`)
  *   clear          text mode: clear the screen, cursor home
  *
- * The drawing is tft/ (a blackbox copy of the st7735 repo, see its README),
- * used only through display.h; this file and prog/tftwire are its only
- * users. dev_tft_register() starts the display (SPI, reset, backlight)
- * and checks at compile time that st7735.h's pins are the board's.
+ * The drawing is tft/<panel>/ (a blackbox copy of the panel's repo, see
+ * tft/README.md), used only through display.h, the same API for both;
+ * this file and prog/tftwire are its only users. dev_tft_register()
+ * starts the display (SPI, reset, backlight) and checks at compile time
+ * that the panel's pins are the board's.
  */
 #include "board.h"
 #include "kernel/fs.h"
 #include "kernel/task.h"
-extern "C" {
-#include "tft/st7735.h"  // only for the pin check below
-#include "tft/display.h" // C, hence extern "C"
+extern "C" {                 // C, hence extern "C"
+#if defined(TFT_ST7796)
+#include "tft/st7796/st7796.h"  // only for the pin check below
+#include "tft/st7796/display.h"
+#define TFT_PANEL "st7796"
+#define TFT_PINS_OK (ST7796_SCK_PIN == PIN_TFT_SCK && ST7796_MOSI_PIN == PIN_TFT_MOSI && \
+                     ST7796_CS_PIN  == PIN_TFT_CS  && ST7796_DC_PIN   == PIN_TFT_DC   && \
+                     ST7796_RST_PIN == PIN_TFT_RST && ST7796_LED_PIN  == PIN_TFT_LED)
+#elif defined(TFT_ST7735)
+#include "tft/st7735/st7735.h"  // only for the pin check below
+#include "tft/st7735/display.h"
+#define TFT_PANEL "st7735"
+#define TFT_PINS_OK (ST7735_SCK_PIN == PIN_TFT_SCK && ST7735_MOSI_PIN == PIN_TFT_MOSI && \
+                     ST7735_CS_PIN  == PIN_TFT_CS  && ST7735_DC_PIN   == PIN_TFT_DC   && \
+                     ST7735_RST_PIN == PIN_TFT_RST && ST7735_LED_PIN  == PIN_TFT_LED)
+#else
+#error "no TFT panel: TFT_ST7796 or TFT_ST7735 (configs/babywarmer.cmake, BABYWARMER_TFT)"
+#endif
 }
 #include "pico/time.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-// st7735.h hardcodes the display's pins (it's a blackbox copy, see
+// The panel's driver hardcodes its pins (it's a blackbox copy, see
 // tft/README.md); make sure they're the ones the board says.
-static_assert(ST7735_SCK_PIN  == PIN_TFT_SCK  && ST7735_MOSI_PIN == PIN_TFT_MOSI &&
-              ST7735_CS_PIN   == PIN_TFT_CS   && ST7735_DC_PIN   == PIN_TFT_DC   &&
-              ST7735_RST_PIN  == PIN_TFT_RST  && ST7735_LED_PIN  == PIN_TFT_LED,
-              "tft/st7735.h pins differ from board.h PIN_TFT_*");
+static_assert(TFT_PINS_OK, "the TFT panel's pins differ from board.h PIN_TFT_*");
 
 static bool    aut = true, man = false, chk = false;
 static bool    low = false, high = false, fail = false;
 static baby_state_t face = BABY_OK;
 static uint8_t heater = 0;
+static uint16_t setpoint_x10 = 0;                // 365 = 36.5 C; 0 = none (--.-)
 static bool    apgar = false, apgarreset = false; // as tftwire wrote them; display.c edge-detects
 
 // The text console's pending command: the fields of display.h's (anonymous)
@@ -65,7 +83,7 @@ static char             text_line[TEXT_COLS + 1] = "";
 static bool            fail_blink_phase = false;
 static absolute_time_t fail_blink_next;
 
-// ---- the twelve devices --------------------------------------------------
+// ---- the devices -----------------------------------------------------------
 static int bool_read(bool v, char *buf, int len)
 {
     return snprintf(buf, len, v ? "on\n" : "off\n");
@@ -118,6 +136,35 @@ static int heater_write(const char *buf, int len)
     if (v > 100) v = 100;
     heater = (uint8_t)v;
     return len;
+}
+
+static int setpoint_read(char *buf, int len)
+{
+    if (setpoint_x10 == 0) return snprintf(buf, len, "none\n");
+    return snprintf(buf, len, "%d.%d\n", setpoint_x10 / 10, setpoint_x10 % 10);
+}
+
+// 36.5 (as /dev/setpoint prints it); none or 0: no setpoint. Kept in
+// 0.1 C, the display's unit, within 0-99.9.
+static int setpoint_write(const char *buf, int len)
+{
+    if (len >= 4 && strncmp(buf, "none", 4) == 0) { setpoint_x10 = 0; return len; }
+    char num[16];
+    int n = len < (int)sizeof(num) - 1 ? len : (int)sizeof(num) - 1;
+    memcpy(num, buf, n);
+    num[n] = '\0';
+    char *end;
+    float v = strtof(num, &end);
+    if (end == num) return -1;
+    if (v < 0.0f)  v = 0.0f;
+    if (v > 99.9f) v = 99.9f;
+    setpoint_x10 = (uint16_t)(v * 10.0f + 0.5f);
+    return len;
+}
+
+static int panel_read(char *buf, int len)
+{
+    return snprintf(buf, len, TFT_PANEL "\n");
 }
 
 static int mode_read(char *buf, int len)
@@ -183,6 +230,8 @@ static const device_t dev_tft_face   = {"/dev/tft/face",   0, 0, face_read,   fa
 static const device_t dev_tft_high   = {"/dev/tft/high",   0, 0, high_read,   high_write};
 static const device_t dev_tft_fail   = {"/dev/tft/fail",   0, 0, fail_read,   fail_write};
 static const device_t dev_tft_heater = {"/dev/tft/heater", 0, 0, heater_read, heater_write};
+static const device_t dev_tft_setpoint = {"/dev/tft/setpoint", 0, 0, setpoint_read, setpoint_write};
+static const device_t dev_tft_panel  = {"/dev/tft/panel",  0, 0, panel_read,  0};
 static const device_t dev_tft_apgar  = {"/dev/tft/apgar",  0, 0, apgar_read,  apgar_write};
 static const device_t dev_tft_apgarreset = {"/dev/tft/apgarreset", 0, 0, apgarreset_read, apgarreset_write};
 static const device_t dev_tft_mode   = {"/dev/tft/mode",   0, 0, mode_read,   mode_write};
@@ -205,6 +254,8 @@ void dev_tft_register(void)
     fs_register(&dev_tft_high);
     fs_register(&dev_tft_fail);
     fs_register(&dev_tft_heater);
+    fs_register(&dev_tft_setpoint);
+    fs_register(&dev_tft_panel);
     fs_register(&dev_tft_apgar);
     fs_register(&dev_tft_apgarreset);
     fs_register(&dev_tft_mode);
@@ -252,6 +303,11 @@ static void tft_flush_task(void)
         state.heater_failed  = false;
     }
     state.heater_on = state.heater_percent > 0;
+
+    // The ST7796 shows it in auto mode (in manual its SET row shows the
+    // heater power); the ST7735 ignores it. No blinking while it's being
+    // set (setpoint_editing stays false): kept simple.
+    state.setpoint_x10 = setpoint_x10;
 
     // display.c owns the APGAR clock; it acts on rising edges.
     state.apgar_press = apgar;

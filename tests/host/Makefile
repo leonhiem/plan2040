@@ -23,7 +23,7 @@ UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest b
 # whole-shell simulations (-w: the fakes are quick and dirty)
 SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim
 # babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
-APP  = outtest bwsim adctest eetest drvtest btntest sptest resumetest alarmtest
+APP  = outtest bwsim bwsim7735 adctest eetest drvtest btntest sptest resumetest alarmtest
 ALL  = $(UNIT) $(SIMS) bootsim $(APP)
 
 all: $(ALL)
@@ -57,9 +57,14 @@ BWSRC = $(P)/kernel/task.cpp $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/ker
         $(foreach n,warmer alarm ledwire monitor tftwire,$(BW)/prog/$(n).cpp) $(P)/prog/label.cpp
 # The TFT code is C (a blackbox copy of the st7735 repo): compiled with
 # the C compiler, against the same fakes.
-TFTC  = st7735 gfx icons baby heat_indicator apgar_timer text_console cue_icons display
-TFTO  = $(foreach n,$(TFTC),tft_$(n).o)
-tft_%.o: $(BW)/tft/%.c
+# Both panels (configs/babywarmer.cmake, BABYWARMER_TFT): bwsim with the
+# st7796 (the firmware's default), bwsim7735 with the st7735, the same run.
+TFTC     = gfx icons baby heat_indicator apgar_timer text_console cue_icons display
+TFTO96   = $(foreach n,st7796 panel $(TFTC),tft96_$(n).o)
+TFTO35   = $(foreach n,st7735 $(TFTC),tft35_$(n).o)
+tft96_%.o: $(BW)/tft/st7796/%.c
+	$(CC) -w -I fake_bw -I fake -c -o $@ $<
+tft35_%.o: $(BW)/tft/st7735/%.c
 	$(CC) -w -I fake_bw -I fake -c -o $@ $<
 sptest:   sptest.cpp $(BW)/dev/setpoint.cpp $(P)/prog/adjust.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
@@ -73,8 +78,10 @@ btntest:  btntest.cpp $(P)/drivers/buttons.cpp
 drvtest:  drvtest.cpp $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/dev/rtc.cpp $(P)/dev/fram.cpp \
           $(P)/fs/framfs.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -o $@ $^
-bwsim:    bwsim.cpp $(BWSRC) $(TFTO)
-	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer"' -DFS_MAX_DEVICES=96 -o $@ $^
+bwsim:    bwsim.cpp $(BWSRC) $(TFTO96)
+	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer"' -DFS_MAX_DEVICES=96 -DTFT_ST7796 -o $@ $^
+bwsim7735: bwsim.cpp $(BWSRC) $(TFTO35)
+	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer"' -DFS_MAX_DEVICES=96 -DTFT_ST7735 -o $@ $^
 sim:      sim.cpp      $(SIM) $(call pr,cat echo ls grep wc headtail tee rm mkfs df)
 bootsim:  bootsim.cpp  $(SIM) $(call pr,cat echo)
 	$(CXX) -w -DFRAM_BOOT=0 -I fake -I $(P) -o $@ $^

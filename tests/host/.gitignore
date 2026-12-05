@@ -21,6 +21,7 @@ progtest
 conf_scripts.cpp
 outtest
 bwsim
+bwsim7735
 conf_scripts_bw.cpp
 *.o
 adctest

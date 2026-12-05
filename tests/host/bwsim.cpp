@@ -320,8 +320,10 @@ int main()
         if (sec == 105 * 60) { SAY("--- 105:00 the ADS1115 answers again\n"); adc_dead = false; }
         if (sec % 60 == 0 || (sec < 120 && sec % 10 == 0)) status(sec);
         if (sec == 2 * 60 || sec == 51 * 60 || sec == 53 * 60) {
-            char m[16], a[8]; rd("/dev/tft/mode", m, sizeof m); rd("/dev/tft/aut", a, sizeof a);
-            SAY("        tft: mode %s, aut %s, %lu bytes sent to the display so far\n", m, a, fake_spi_bytes);
+            char m[16], a[8], sp[8], pn[8];
+            rd("/dev/tft/mode", m, sizeof m); rd("/dev/tft/aut", a, sizeof a);
+            rd("/dev/tft/setpoint", sp, sizeof sp); rd("/dev/tft/panel", pn, sizeof pn);
+            SAY("        tft: %s, mode %s, aut %s, setpoint %s, %lu bytes sent to the display so far\n", pn, m, a, sp, fake_spi_bytes);
         }
     }
     char jb[8]; (void)jb;

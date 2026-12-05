@@ -345,17 +345,26 @@ The control, as devices that hold values and programs that run as jobs
 | `ledwire` | the front-panel LEDs from mode, phase and alarms |
 | `monitor` | one status line, for `watch`: the field warmer's columns (`state setp skin amb heat low high curr fail warn pid_i pid_pm`, plus `ff`), so logs compare with the April 2026 field logs |
 
-**The TFT** (ST7735, 128×160): the babywarmer screen, from Leon's
-`st7735` repo, kept as a blackbox copy in `apps/babywarmer/tft/` (see
-its README). Icons for FAIL, ALARM, SENSOR and the mode, the heater bar,
-a baby face (ok, cold, hot or none), and the APGAR clock (START: start, pause, continue; held 2 s: reset), or a
-21×16 text console.
+**The TFT**: the babywarmer screen, one of two panels with the same
+pins, chosen when building (`-DBABYWARMER_TFT=st7796`, the default, or
+`st7735`; one uf2 per panel, a build directory each, e.g.
+`build-babywarmer-st7735`): the 4" ST7796 (480×320 landscape, since
+2026-12-05) or the 1.8" ST7735 (160×128). Each is a blackbox copy of
+Leon's repo of that name, in `apps/babywarmer/tft/st7796/` and
+`tft/st7735/` (see `tft/README.md`), with the same `display.h`. Icons
+for FAIL, ALARM, SENSOR and the mode, the heater bar, a baby face (ok,
+cold, hot or none), and the APGAR clock (START: start, pause, continue;
+held 2 s: reset), or a 21×16 text console. The ST7796 also shows the
+setpoint in auto mode, and the heater power as a bargraph and big
+number (in manual mode in the setpoint's place).
 
 | Device | | |
 |---|---|---|
 | `/dev/tft/aut`, `man`, `chk`, `low`, `high`, `fail` | read/write | The screen's conditions, `on`/`off` (`tftwire` sets them from the same sources as the LEDs). |
 | `/dev/tft/face` | read/write | The baby's face: `cold`, `ok` or `hot`. `tftwire` sets it from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis), not from the alarms, so it shows how warm the baby is, also during a warm-up; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
 | `/dev/tft/heater` | read/write | The heater bar, 0-100. |
+| `/dev/tft/setpoint` | read/write | The setpoint, e.g. `36.5` (`none` or `0`: `--.-`); `tftwire` copies `/dev/setpoint`. The ST7796 shows it in auto mode, steady (no blinking while it's set); the ST7735 has no room for it. |
+| `/dev/tft/panel` | read | `st7796` or `st7735`: the panel this firmware is built for. |
 | `/dev/tft/apgar`, `apgarreset` | read/write | Pulses (`on` for a tick) the display edge-detects: `apgar` starts, pauses or continues the APGAR clock (a paused clock blinks); `apgarreset` sets it to 00:00, stopped. `tftwire`: START's short press (on release) and START held 2 s. |
 | `/dev/tft/mode` | read/write | `graphical` (the warmer screen) or `text` (the console). |
 | `/dev/tft/seek`, `text`, `clear` | write; read/write; write | Text mode: cursor row 0-15, a line at the cursor (then the next row), clear the screen. `echo Heater: 42 > /dev/tft/text`. |
@@ -2032,6 +2041,30 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-05, the 4" ST7796 TFT** (branch `st7796`;
+`build-babywarmer/plan2040.uf2`, and `build-babywarmer-st7735/plan2040.uf2`
+for the way back; `tft/st7796/` = st7796 `79edc7f`, branch `landscape`;
+`tft/st7735/` = st7735 `7ca8f22`): the panel is a build choice
+(`BABYWARMER_TFT`, st7796 the default); the setpoint on the ST7796
+(`/dev/tft/setpoint`, steady), `/dev/tft/panel`. On the PC: `bwsim`
+(st7796) and `bwsim7735` (st7735, the same output as before, so nothing
+changed for it), 36 tests ok; the st7796 run differs only in timing (its
+start-up is 240 ms longer; events a second or so apart). Measured in
+bwsim: the st7796's biggest redraw blocks ~200 ms (at start-up), while
+running up to ~50 ms (3 bursts over 50 ms in 2 hours, at mode changes;
+109 of 20-50 ms; most 5-20 ms); the st7735 at most ~30 ms. Firmware: st7796
+535 KB flash (+303 KB of artwork), st7735 232 KB. On the board:
+
+| Test | Result |
+|---|---|
+| ST7796: banner, `cat /dev/tft/panel` | pending: `st7796` |
+| The screen: icons, face, heater bar, APGAR, orientation and colours as on the st7796 bench | pending |
+| Auto: the setpoint shown; UP/DOWN changes it (steady, no blinking) | pending |
+| Manual: the SET row shows the heater power | pending |
+| Text mode (`run tftmon`) and back (`echo graphical > /dev/tft/mode`) | pending |
+| No sluggishness: buttons, the 7-segment displays, the shell while the screen redraws (alarm blinking, a mode change) | pending |
+| ST7735 build (`build-babywarmer-st7735`) on the 1.8" panel: as before, `cat /dev/tft/panel` says `st7735` | pending |
 
 **2026-12-01, the TFT: no face, APGAR pause and reset**
 (`build-babywarmer_v1/plan2040.uf2`; `tft/` = st7735 `5c562d7`, then

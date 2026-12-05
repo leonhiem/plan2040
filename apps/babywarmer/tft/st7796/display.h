@@ -11,18 +11,26 @@
  * Two display modes, selected by `screen_mode` on the state struct:
  *
  *   DISPLAY_MODE_GRAPHICAL (0, default) - the warmer UI below.
- *   DISPLAY_MODE_TEXT      (1)          - a full-screen 21x16 fixed-font
- *                                         ASCII console, see `text` below
+ *   DISPLAY_MODE_TEXT      (1)          - a 21x16 fixed-font ASCII
+ *                                         console, centred, see `text` below
  *                                         and text_console.h.
  *
- * Graphical layout (128x160 portrait):
+ * Graphical layout (480x320 landscape, ST7796): the ST7735's 128x160
+ * screen at 2x on the left, a new panel on the right.
  *
- *   icon column on LEFT     (x = 0..30, full height, 4 icons:
+ *   x 0..255, the ST7735 UI at 2x:
+ *     icon column           (x = 0..63, full height, 4 icons:
  *                            FAIL / ALARM / SENSOR / MODE top to bottom)
- *   grey vertical divider   (x = 33)
- *   heater bar + heat rays  (centered above the face)
- *   baby face (emoji)       (centered, a bit below screen middle)
- *   APGAR timer (MM:SS)     (centered, between the face and the bottom edge)
+ *     grey vertical divider (x = 66)
+ *     heater bar + heat rays (centered above the face)
+ *     baby face (emoji)     (centered, a bit below screen middle)
+ *     APGAR timer (MM:SS)   (centered, between the face and the bottom edge)
+ *   grey vertical divider   (x = 256)
+ *   x 257..479, the panel (panel.h):
+ *     heater power          (a 10-segment bargraph, then HEATER  70%)
+ *     SET                   (auto: the setpoint, 36.5 °C; manual: the
+ *                            heater power, big, 70%, and no small 70%
+ *                            above; blinks while being adjusted)
  *
  * Changes to this struct have been additive so far; the one exception
  * is `apgar_start`, replaced by `apgar_press` + `apgar_reset` (start /
@@ -95,6 +103,18 @@ typedef struct {
     bool         apgar_press;
     bool         apgar_reset;
 
+    /* Temperature setpoint, landscape panel. Added after the fields
+     * above, and 0 means "none" ("--.-"), so callers that don't know
+     * about it keep working. The heater bargraph next to it needs no
+     * field of its own: it shows heater_percent / heater_failed. */
+    uint16_t     setpoint_x10;       /* 0.1 °C: 365 = 36.5 °C; 0 = none.
+                                       * Auto mode only: in manual mode the
+                                       * SET row shows heater_percent */
+    bool         setpoint_editing;   /* the SET value blinks (shared 500 ms
+                                       * blink) while staff adjust it: the
+                                       * setpoint in auto, the power in
+                                       * manual */
+
     display_mode_t screen_mode;      /* DISPLAY_MODE_GRAPHICAL (default)
                                        * or DISPLAY_MODE_TEXT - see above.
                                        * (Named separately from `mode`
@@ -112,7 +132,7 @@ typedef struct {
     } text;                          /* only used while screen_mode == DISPLAY_MODE_TEXT */
 } warmer_display_state_t;
 
-/* Initialize the display layer (calls st7735_init internally
+/* Initialize the display layer (calls st7796_init internally
  * and paints the static frame). */
 void display_init(void);
 

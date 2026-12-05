@@ -5,6 +5,8 @@
  *   aut, man   /dev/heaterauto              chk   /dev/alarm/sensor or room (warn or on)
  *   low, high  /dev/alarm/templow, temphigh fail  /dev/alarm/heater
  *   heater     /dev/heater (0-100)
+ *   setpoint   /dev/setpoint (the ST7796 shows it in auto mode; none if
+ *              unreadable)
  *   face       the skin vs the setpoint (how warm the baby is, not
  *              whether an alarm is on): cold more than 1 C
  *              below, hot more than 1 C above, 0.2 C hysteresis; also during
@@ -60,6 +62,12 @@ static int tftwire_run(const char *in, int inlen, int argc, char **argv, char *o
         else                                                             face = 0;
         fs_put("/dev/tft/face", face < 0 ? "cold" : face > 0 ? "hot" : "ok");
     }
+
+    if (fs_get_float("/dev/setpoint", &sp)) {
+        char num[12];
+        snprintf(num, sizeof(num), "%.1f", sp);
+        fs_put("/dev/tft/setpoint", num);
+    } else fs_put("/dev/tft/setpoint", "none");
 
     float heater;
     if (fs_get_float("/dev/heater", &heater)) {
