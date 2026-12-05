@@ -1877,6 +1877,35 @@ value. Tests: `bibletest` (19 checks, on a public domain sample in
   titles and "about" texts per version; `bible` without `/n/pc`, from a
   board's own flash disk later.
 
+### 7h. `calc`, step 1 — built 2026-12-05 (branch `calc`)
+
+A stack (RPN) calculator, HP48 style (plan2040_ideas `IDEAS.md` 8.3).
+
+**Decided (Leon, 2026-12-05):** a calculator is needed at an instant: one
+line at the prompt (`calc 3 4 +`), the stack kept between calls; `calc -i`
+for a session; the name `calc` only (`=` is weird and might conflict);
+RPN only; the stack in `/fram/calc`; Enter per line (keys that act at
+once later, with `term`); `double`, 12 digits shown.
+
+**Built:** `prog/calc.cpp`; the session in the shell (`calc -i` alone:
+`calc>` prompt, lines go to `calc -s <line>`, as `cpu <board>`'s mode).
+Tests: `calctest` (the words, the errors, 19,987 numbers shown as
+`%.12g` and kept exact), `calcsim` (the real shell and FRAM filesystem).
+`calc help`: one screen with examples (Leon: `sto r2` / `rcl r2 sq` weren't
+clear; names are free, no numbered registers), and the names in use;
+`purge <name>`. Board-tested on beta. +18.3 KB flash, +2.2 KB RAM.
+
+**Learned:** the Pico SDK's printf gives at most 9 significant digits
+for `%g`/`%f`/`%e` (and keeps `%g`'s trailing zeros); the PC tests use the
+PC's printf and can't see it. Numbers that need more digits are written
+without printf (calc's `num()`). The other float output (cputemp,
+adjust, select) uses 1-2 decimals: fine.
+
+**Open (IDEAS.md 8.3, steps 2-4):** programs between « » stored as
+files; complex numbers, lists, vectors, units; plotting on `term`'s
+screen. Smaller: the 12th digit is 1 off for a number right at a
+halfway point (1 in 20,000), as it scales by a power of 10.
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin

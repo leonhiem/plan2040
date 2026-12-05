@@ -19,9 +19,9 @@ SIM = fakefram.cpp $(K) $(P)/dev/fram.cpp $(FS)
 pr  = $(foreach n,$(1),$(P)/prog/$(n).cpp)
 
 # filesystem and hour-counter tests (warnings on: these are clean)
-UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest bibletest
+UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest bibletest calctest
 # whole-shell simulations (-w: the fakes are quick and dirty)
-SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim
+SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim
 # babywarmer app tests (the real babywarmer_v1 pin map, fake GPIO/PWM)
 APP  = outtest bwsim adctest eetest drvtest btntest sptest resumetest alarmtest
 ALL  = $(UNIT) $(SIMS) bootsim $(APP)
@@ -34,6 +34,7 @@ fscktest:  fscktest.cpp  $(FS) fakefram2.cpp
 mvcut:     mvcut.cpp     $(FS) fakefram.cpp
 p9test:    p9test.cpp    $(P)/9p/fcall.cpp $(P)/9p/frame.cpp
 srvtest:   srvtest.cpp   $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
+calctest:  calctest.cpp $(P)/prog/calc.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 tasktest:  tasktest.cpp  $(P)/kernel/task.cpp $(P)/dev/sysstat.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 imptest:   imptest.cpp   $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
@@ -87,6 +88,7 @@ rmsim:    rmsim.cpp    $(SIM) $(call pr,cat echo ls hexdump mkfs rm df)
 fscksim:  fscksim.cpp  $(SIM) $(call pr,cat echo ls mkfs fsck df)
 helpsim:  helpsim.cpp  $(K) $(P)/kernel/errstr.cpp
 procsim:  procsim.cpp  $(SIM) $(P)/dev/proc.cpp $(call pr,cat echo ls mkfs toggle df rm)
+calcsim:  calcsim.cpp  $(SIM) $(call pr,cat echo mkfs calc)
 cpusim:   cpusim.cpp   $(SIM) $(P)/dev/proc.cpp $(call pr,cat echo ls mkfs toggle grep wc cpu)
 progtest: progtest.cpp $(call pr,wc grep headtail fmt) $(P)/kernel/errstr.cpp
 $(SIMS):

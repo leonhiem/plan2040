@@ -1,0 +1,71 @@
+fram: no filesystem, run: mkfs /fram
+
+plan2040 on cpu_rp2040
+  ls            list /dev and bin/
+  help          builtins, grammar, often needed (reboot, bootsel, ...)
+running built-in 'boot' automatically...
+% date
+date: not found (try 'ls')
+% toggle /dev/buttons/lamp /dev/lamp &
+[1]
+[1] toggle: not found (try 'ls')
+% mkfs /fram
+/fram: formatted, 7104 bytes free
+% calc 3 4 +
+7
+% calc 2 *
+14
+% calc 37.5 36.8 -
+0.7
+% calc
+2:  14
+1:  0.7
+% cat /fram/calc
+angle deg
+stack 14=402c000000000000 0.7=3fe6666666666680
+% calc 2 sqrt > /fram/x
+% cat /fram/x | calc 2 *
+2.82842712474
+% calc 1 0 /
+calc: /: division by zero
+% 
+--- the session ---
+calc -i
+(calc: words on the stack; empty line: dup; help; q or Ctrl-D: back)
+4:  14
+3:  0.7
+2:  1.41421356237
+1:  2.82842712474
+calc> clear 1 2 +
+1:  3
+calc> 
+2:  3
+1:  3
+calc> *
+1:  9
+calc> 30 sin
+2:  9
+1:  0.5
+calc> + foo
+calc: 'foo': not a number or a word calc knows (calc help)
+calc> q
+% calc
+2:  9
+1:  0.5
+% calc -i
+(calc: words on the stack; empty line: dup; help; q or Ctrl-D: back)
+2:  9
+1:  0.5
+calc> 5
+3:  9
+2:  0.5
+1:  5
+calc> 
+% calc
+3:  9
+2:  0.5
+1:  5
+% calc -i | wc
+calc: calc -i: a session is typed at the prompt (calc -i alone)
+% 
+exit 0

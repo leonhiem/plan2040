@@ -646,6 +646,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
 | `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
 | `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
+| `calc` | `calc [word...]`, `calc -i` | A stack (RPN) calculator, HP48 style: `calc 3 4 +` prints 7, the stack is kept in `/fram/calc` (`calc 2 *` gives 14), `calc` alone shows it, `calc -i` a session. See [calc](#calc-a-stack-calculator). |
 | `hexdump` | `hexdump [-s off] [-n len] [path]` | Hex + ASCII, `hexdump -C` layout, of a path or piped input. Repeated lines become `*`. See [hexdump](#hexdump). |
 | `remember` | `remember <device> <file>` | Keep a file equal to a device: write the device's value to the file when they differ. Run with `&`. See [Settings that survive a power cycle](#settings-that-survive-a-power-cycle). |
 
@@ -1020,6 +1021,58 @@ alpha% bible -v kjv john 3:16    # another version, once it's there
 - **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
   33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
   flash, +1 KB RAM.
+
+### calc: a stack calculator
+
+Since 2026-12-05 (cpu_rp2040; plan2040_ideas `IDEAS.md` 8.3, step 1):
+Reverse Polish, as the HP48 (Hewlett-Packard, 1990) and before it Unix's
+`dc` (Robert Morris and Lorinda Cherry, Bell Labs). A calculator is needed
+at an instant, so one line at the prompt is enough:
+
+```
+beta% calc 3 4 +
+7
+beta% calc 2 *                  # the stack is kept: 7 is still there
+14
+beta% calc                      # the stack
+2:  14
+1:  0.7
+beta% calc 9.81 sto g           # keep 9.81 under the name g (in /fram/calc too)
+beta% calc rcl g 2 *            # put it back on the stack, times 2
+19.62
+beta% cat /fram/x | calc 2 *    # piped words come first
+beta% calc -i                   # a session: the last 4 levels after each line
+1:  2
+calc> 3 +
+1:  5
+calc>                           # empty Enter: dup
+calc> q                         # or exit, or Ctrl-D
+```
+
+- **Words** (`calc help`): `+ - * / ^`, `%` (y x %: x percent of y),
+  `neg inv sq sqrt ln log exp pi`, `sin cos tan asin acos atan` with `deg`
+  / `rad` (degrees first; exact at multiples of 90: `90 cos` is 0),
+  `dup swap drop over rot clear`, `sto <name>` / `rcl <name>` / `purge
+  <name>`: 8 numbers under names you choose (`g`, `price`, `r2`: a letter,
+  then letters or digits; no numbered registers). `calc help` explains it
+  all on one screen with examples, and lists the names in use.
+  Upper case works too. 16 levels.
+- **The stack lives in `/fram/calc`**, plain text, so it survives a
+  power-off and `calc` itself keeps nothing: `stack 14=402c000000000000
+  0.7=3fe6666666666680`, each number readable, then its 64 bits, so it is
+  read back exact. A number typed into the file by hand, without `=...`,
+  works too.
+- **A line is done whole or not at all**: on a mistake the stack stays as
+  it was, and the error names the word: `/: division by zero`, `+: needs
+  two numbers, the stack has 1`, `'foo': not a number or a word calc knows`.
+  Without `/fram` (or with it full) the answer still comes, with `(the
+  stack isn't kept: ...)`.
+- **Numbers**: `double`, shown with 12 significant digits (as `%.12g`).
+  Not through `printf`: the Pico SDK's own printf (`pico_printf`) gives at
+  most 9 significant digits and keeps `%g`'s trailing zeros (`7.00000000000`),
+  so `calc` writes its numbers itself, the same code on the PC and the board.
+- **What it costs**: +18.3 KB flash (most of it the C library's math and
+  `strtod`), +2.2 KB RAM.
 
 ### cpu: running work on another board
 
@@ -2894,6 +2947,18 @@ alpha; the Douay-Rheims on the PC in `~/plan2040-pc/dra`):
 | `bible ps 22`, `bible ps 118:1-3` | ok: "The Lord ruleth me" (the Vulgate's numbering); 3-digit verse numbers for Psalms |
 | `bible jo 3:16`, `bible john 22` | ok: `'jo': joshua, job, joel, jonah, john?`, `John 22: no such chapter` |
 | `cat /dev/tasks \| grep shell` | `max 252581 us`: a 33-verse chapter, 7.6 ms a verse over USB |
+
+**2026-12-05, `calc` step 1** (branch `calc`, on beta):
+
+| Test | Result |
+|---|---|
+| build "calc 1": `calc 3 4 +`, `calc 2 *`, `calc help`, `calc -i` | worked, but `7.00000000000` and `rcl r2 sq` gave `1.99999999900`: the SDK's printf gives 9 significant digits and keeps `%g`'s zeros (the PC tests used the PC's printf) |
+| build "calc 2": numbers written by calc itself, 64 bits kept in `/fram/calc` | ok: `7`, `14`, `0.7`, `3.702e-05`, `1.204428152e+24`; `calc rcl r2 sq` gives `2` |
+| `calc 1 0 /`, `+ foo` in a session | ok: `/: division by zero`, `'foo': not a number ...`, the stack untouched |
+| `calc -i`: `clear 1 2 +`, empty Enter, `*`, `30 sin`, `q` | ok: 3; dup; 9; 0.5; back to `beta%` |
+| power off and on, `calc`, `calc rcl r2 sq` | ok: the stack (9, 0.5) and `r2` still there; `2` |
+| the file of build 1 (no `=` part) | read as typed |
+| build "calc 3": `calc help` (one screen, examples, the names in use), `calc 9.81 sto g`, `calc rcl g 2 *`, `calc purge r2`, `calc rcl r2` | ok: 19.62; the names line `r2 = 1.41421356237, g = 9.81`; after purge `rcl r2: no such name` |
 
 ## `bringup` — board test
 

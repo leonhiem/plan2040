@@ -184,6 +184,12 @@ static bool watching = false;
 // alpha, through the cpu program, until `exit` or Ctrl-D. The prompt is
 // "alpha% ", as Plan 9's cpu shows the other machine's name. Empty: off.
 static char remote[16];
+
+// `calc -i` typed alone (2026-12-05): every line typed after it goes to
+// the calc program (calc -s <line>), which shows the stack after it,
+// until q, exit or Ctrl-D. The prompt is "calc> ". The stack itself is
+// calc's, in /fram/calc: the shell only passes the lines on.
+static bool calc_session;
 static pipeline_t watch_pipeline;
 static uint32_t watch_interval_ms;
 static absolute_time_t watch_next;
@@ -257,6 +263,7 @@ static void print_prompt(void)
 {
     if (capturing) printf("> ");
     else if (remote[0]) printf("%s%% ", remote);
+    else if (calc_session) printf("calc> ");
     else print_name_prompt();
 }
 
@@ -279,6 +286,8 @@ static void cpu_enter(const char *board)
     printf("(lines run on %s; exit or Ctrl-D: back %s%s)\n", board, me[0] ? "to " : "here", me);
 }
 
+static void run_words(const char *w[], int n);
+
 // A line typed while `cpu alpha` is on: the whole line, as typed, is the
 // cpu program's command line (not split here: `a | b` runs on alpha, and
 // its quotes reach alpha's shell). `jobs` and `kill <n>` mean alpha's.
@@ -292,13 +301,20 @@ static void cpu_line(const char *line)
                "builtins (sleep, run, watch, cat >) don't; exit or Ctrl-D: back here\n", remote);
         return;
     }
-    static pipeline_t p;   // static: as dispatch()'s
     const char *w[3] = { "cpu", remote, line };
+    run_words(w, 3);
+}
+
+// A program and its words, the last one often a whole line as typed:
+// cpu's `cpu alpha <line>`, calc's `calc -s <line>`.
+static void run_words(const char *w[], int n)
+{
+    static pipeline_t p;   // static: as dispatch()'s
     p.text_len = 0;
     p.nstages = 1;
     p.stages[0].argc = 0;
     p.has_redirect_in = p.has_redirect_out = p.redirect_append = false;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < n; i++) {
         int len = strlen(w[i]);
         if (p.text_len + len + 1 > PIPE_TEXT_MAX) { printf("line too long\n"); return; }
         memcpy(p.text + p.text_len, w[i], len + 1);
@@ -306,6 +322,16 @@ static void cpu_line(const char *line)
         p.text_len += len + 1;
     }
     pipeline_run_once(&p, true);
+}
+
+// A line typed in `calc -i`: q, exit (or Ctrl-D) leave; the rest is calc's.
+static void calc_line(const char *line)
+{
+    while (*line == ' ' || *line == '\t') line++;
+    if (*line == '#') return;
+    if (!strcmp(line, "q") || !strcmp(line, "exit")) { calc_session = false; return; }
+    const char *w[3] = { "calc", "-s", line };
+    run_words(w, 3);
 }
 
 // Splits a line into tokens (cpu_rp2040, rewritten 2026-11-16 for quotes):
@@ -504,6 +530,14 @@ static void dispatch(char *line)
     }
     if (word0 && strcmp(tok[0], "jobs") == 0) {
         job_list();
+        return;
+    }
+    if (word0 && ntok == 2 && !op[1] && !strcmp(tok[0], "calc") && !strcmp(tok[1], "-i") && prog_find("calc")) {
+        if (running) { printf("calc -i: needs someone typing (in a script: calc <words>)\n"); return; }
+        calc_session = true;
+        printf("(calc: words on the stack; empty line: dup; help; q or Ctrl-D: back)\n");
+        const char *w[2] = { "calc", "-s" };        // no line: the stack as it is
+        run_words(w, 2);
         return;
     }
     if (word0 && ntok == 2 && !op[1] && strcmp(tok[0], "cpu") == 0 && prog_find("cpu")) {
@@ -724,6 +758,7 @@ void task_shell(void)
             line[line_len] = '\0';
             if (capturing) capture_line(line);
             else if (remote[0]) cpu_line(line);
+            else if (calc_session) calc_line(line);
             else dispatch(line);
             line_len = 0;
             // sleep/run/watch set their own flag; each prints its own prompt once done instead
@@ -742,8 +777,9 @@ void task_shell(void)
             printf("\n");
             finish_capture();
             print_prompt();
-        } else if (c == 4 && remote[0] && line_len == 0) { // Ctrl-D: leave `cpu alpha`
+        } else if (c == 4 && (remote[0] || calc_session) && line_len == 0) { // Ctrl-D: leave `cpu alpha`, `calc -i`
             remote[0] = '\0';
+            calc_session = false;
             printf("\n");
             print_prompt();
         } else if (c == 8 || c == 127) { // backspace / DEL
