@@ -151,7 +151,7 @@ static int hexdump_run(const char *in, int inlen, int argc, char **argv, char *o
     return pos;
 }
 
-static const program_t prog_hexdump = {"hexdump", hexdump_run};
+static const program_t prog_hexdump = {"hexdump", hexdump_run, "hexdump [-s offset] [-n length] [path]\nbytes as hex and text: hexdump -n 64 /dev/fram; cat /fram/boot | hexdump.\nOffsets in hex (0x40) or decimal; /dev/mem: by address"};
 
 void prog_hexdump_register(void)
 {

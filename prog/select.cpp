@@ -52,7 +52,7 @@ static int select_run(const char *in, int inlen, int argc, char **argv, char *ou
     return snprintf(out, outlen, "0\n"); // no matching label -- safe default
 }
 
-static const program_t prog_select = {"select", select_run};
+static const program_t prog_select = {"select", select_run, "select <state> <label>=<source> [<label>=<source> ...]\nthe source whose label matches <state>'s value (no match: 0); a source is a\ndevice or a number. Runs as a job (&), with > to a target"};
 
 void prog_select_register(void)
 {

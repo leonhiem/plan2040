@@ -701,9 +701,11 @@ IMPORT_FUNCS(0)
 IMPORT_FUNCS(1)
 static_assert(NLINK == 2, "one IMPORT_FUNCS() per link");
 
+#define MNT_HELP "another board's files, or the PC's, over 9P (import): ls, cat, echo >, cp,\n" \
+                 "rm, mv work there as here. cpu <name> runs commands there. Undo: unmount"
 static const mount_t mnts[NLINK] = {
-    { imports[0].prefix, rd0, wr0, rm0, ls0, mnt_format, mnt_df, mv0, 0, ld0, pr0 },
-    { imports[1].prefix, rd1, wr1, rm1, ls1, mnt_format, mnt_df, mv1, 0, ld1, pr1 },
+    { imports[0].prefix, rd0, wr0, rm0, ls0, mnt_format, mnt_df, mv0, 0, ld0, pr0, MNT_HELP },
+    { imports[1].prefix, rd1, wr1, rm1, ls1, mnt_format, mnt_df, mv1, 0, ld1, pr1, MNT_HELP },
 };
 
 /* ── import, the retry, status ─────────────────────────────────────── */

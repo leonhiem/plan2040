@@ -58,7 +58,7 @@ write a file:  cat > <path>   (replace)    cat >> <path>   (add to end)
                type lines, end with '.' or Ctrl-D
 
 internal commands (shell builtins, not in ls; output can't be piped):
-  help                 this text
+  help                 this text; help <name>: a program, builtin or device
   jobs                 list background jobs
   kill %<id>           stop a background job
   sleep <ms>           pause the shell, everything else keeps running

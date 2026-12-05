@@ -219,9 +219,7 @@ static int run(const char *line, bool here, char *out, int outlen)
 static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 2)
-        return snprintf(out, outlen, "usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>;\n"
-                                     "       cpu <board> alone, at the prompt: type lines that run there\n");
+    if (argc < 2) return prog_usage("cpu");
 
     if (strlen(argv[0]) >= sizeof(board)) { werrstr("'%s': not a board name", argv[0]); return -1; }
     strcpy(board, argv[0]);
@@ -280,7 +278,7 @@ static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, 
     return run(line, here, out, outlen);
 }
 
-static const program_t prog_cpu = {"cpu", cpu_run};
+static const program_t prog_cpu = {"cpu", cpu_run, "cpu <board> <command line>      cpu <board>\nrun a command line on another board: cpu alpha 'cat /dev/rtc | grep 2026'.\ncpu <board> alone: each line typed runs there (exit or Ctrl-D: back here).\ncpu <board> jobs, cpu <board> kill <n>: its jobs. cpu pc <cmd>: on the PC"};
 
 void prog_cpu_register(void)
 {

@@ -1,0 +1,38 @@
+MAN(1)                           plan2040                             MAN(1)
+
+NAME
+     man - the manual
+
+SYNOPSIS
+     man [<name> [<part>]]
+
+DESCRIPTION
+     Man prints the manual page of a program or a device: the whole story,
+     with examples. Help <name> is the short reminder, always on the board;
+     man is the long version, kept on the PC.
+
+          man calc          the page
+          man calc 2        its second part: one output is at most 4 KB,
+                            so a long page ends at a whole line with
+                            (more: man calc 2)
+          man               the pages there are
+
+     The pages are plain text, laid out already for 80 columns, in the
+     layout of Plan 9's manual: NAME, SYNOPSIS, DESCRIPTION, EXAMPLES,
+     FILES, SEE ALSO, SOURCE, BUGS. The number after the name says the
+     kind of page, as in Plan 9: (1) programs, (3) devices and file
+     systems.
+
+     Without /n/pc, or for a name without a page yet, man says so and
+     shows the help text instead.
+
+FILES
+     /n/pc/files/man/<name>   the pages, on the PC (~/plan2040-pc/man)
+     man/<name>               in the source tree, where they are written;
+                              tools/man-install puts them on the PC
+
+SEE ALSO
+     help; Plan 9's man(1), and the Unix manual (Bell Labs, 1971).
+
+SOURCE
+     prog/man.cpp, man/, tools/man-install

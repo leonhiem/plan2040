@@ -20,14 +20,14 @@
 static int fsck_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 1) return snprintf(out, outlen, "usage: fsck /fram\n");
+    if (argc < 1) return prog_usage("fsck");
     int pos = snprintf(out, outlen, "%s: ", argv[0]);
     int n = fs_fsck(argv[0], out + pos, outlen - pos);
     if (n < 0) return snprintf(out, outlen, "fsck: %s: not a mount, or not formatted\n", argv[0]);
     return pos + n;
 }
 
-static const program_t prog_fsck = {"fsck", fsck_run};
+static const program_t prog_fsck = {"fsck", fsck_run, "fsck /fram\ncheck the filesystem and free lost blocks (it also runs at every boot)"};
 
 void prog_fsck_register(void)
 {

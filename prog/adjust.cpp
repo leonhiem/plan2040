@@ -109,7 +109,7 @@ static int adjust_run(const char *in, int inlen, int argc, char **argv, char *ou
     return snprintf(out, outlen, "%s -> %.2f\n", target, val);
 }
 
-static const program_t prog_adjust = {"adjust", adjust_run};
+static const program_t prog_adjust = {"adjust", adjust_run, "adjust <gate> <target-if-on> <target-if-off> <step> [<step-if-off>]\nthe UP/DOWN buttons change a value by <step>; the gate (on/off) picks the\ntarget. Runs as a job (&). A step can be a list of stops: 0,.2,.4,.5,.6,.8"};
 
 void prog_adjust_register(void)
 {

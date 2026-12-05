@@ -499,7 +499,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     return n;
 }
 
-static const program_t prog_calc = {"calc", calc_run};
+static const program_t prog_calc = {"calc", calc_run, "calc [word...]      calc -i\na stack (RPN) calculator: calc 3 4 + gives 7; the stack is kept (/fram/calc)\ncalc help: every word, with examples; calc -i: a session (calc> prompt)"};
 
 void prog_calc_register(void)
 {

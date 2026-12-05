@@ -1,0 +1,68 @@
+BIBLE(1)                         plan2040                           BIBLE(1)
+
+NAME
+     bible - look up the Bible
+
+SYNOPSIS
+     bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]
+
+DESCRIPTION
+     Bible prints a verse, a range of verses or a whole chapter, wrapped
+     at 79 columns: one verse with its reference in front, more verses
+     with their numbers in front.
+
+          bible john 3:16          one verse
+          bible jn 3:16-18         verses 16 to 18
+          bible john 3             the whole chapter
+          bible ps 118:50-         from verse 50 to the end of the chapter
+          bible -v kjv john 3:16   another version (the default: dra)
+
+     A book is named by its full name (john, 1samuel, revelation), its
+     usual short form (gen ex lev num deut josh judg ruth 1sam 2sam 1kgs
+     2kgs 1chr 2chr ezra neh tob jdt esth job ps prov eccl song wis sir
+     isa jer lam bar ezek dan hos joel amos obad jonah mic nah hab zeph
+     hag zech mal 1macc 2macc mt mk lk jn acts rom 1cor 2cor gal eph phil
+     col 1thess 2thess 1tim 2tim titus phlm heb jas 1pet 2pet 1jn 2jn 3jn
+     jude rev), or any beginning that fits only one book (joh). "1 john"
+     with a space works too. An ambiguous beginning gives the choices:
+          bible: 'jo': joshua, job, joel, jonah, john?
+
+     The names are the familiar ones in every version: the Douay-Rheims'
+     "1 Kings" is 1samuel, its "Apocalypse" revelation. The verse numbers
+     are the version's own: the Douay-Rheims follows the Vulgate, so its
+     Psalm 22 is "The Lord ruleth me" (Psalms 10-147 mostly one lower
+     than in Bibles numbered after the Hebrew).
+
+     One output is at most 4 KB. A longer chapter stops at a whole verse
+     and says where to go on:
+          (more: bible jn 3:34-)
+
+VERSIONS
+     dra    the Douay-Rheims, 1899 American edition of Challoner's
+            revision (from the Latin Vulgate; Catholic, 73 books).
+            Public domain; from eBible.org, engDRA.
+     Only public domain texts are part of the project.
+
+FILES
+     /n/pc/files/<version>/<book>/<chapter>/<verse>
+            one file per verse, on the PC (~/plan2040-pc), made by
+            tools/bible from eBible.org's verse-per-line file;
+            <version>/README says where the text came from.
+
+ERRORS
+     bible: John 22: no such chapter
+     bible: John 3:40: no such verse
+     bible: 'xyz': not a book (genesis, gen, jn, 1john, ...)
+     bible: kjv: no such version in /n/pc/files
+     Without /n/pc it says how to import it.
+
+SEE ALSO
+     help bible, fmt (rewrap any text), import (/n/pc); Plan 9's dict(1),
+     a lookup program of the same kind.
+
+SOURCE
+     prog/bible.cpp, tools/bible
+
+BUGS
+     Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33
+     verses holds the board 0.25 s. No search yet.

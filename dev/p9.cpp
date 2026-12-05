@@ -33,7 +33,7 @@ static int p9_read(char *buf, int len)
     return n < len ? n : len;
 }
 
-static const device_t dev_p9 = {"/dev/9p", 0, 0, p9_read, 0};
+static const device_t dev_p9 = {"/dev/9p", 0, 0, p9_read, 0, 0, "read: how 9P is doing: each link served (frames, errors), each import"};
 
 void dev_p9_register(void)
 {

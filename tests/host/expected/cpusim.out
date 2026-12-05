@@ -130,12 +130,11 @@ cpu: /n/gamma: not imported (import /dev/eia0 /n/gamma)
 beta% cpu alpha jobs
 no jobs on alpha
 beta% cpu alpha | wc
-2 23 142
+cpu: usage: cpu <board> <command line>      cpu <board>
 beta% 
 --- mistakes, in words ---
 cpu
-usage: cpu <board> <command line>, cpu <board> jobs, cpu <board> kill <n>;
-       cpu <board> alone, at the prompt: type lines that run there
+cpu: usage: cpu <board> <command line>      cpu <board>
 beta% cpu alpha
 (lines run on alpha; exit or Ctrl-D: back to beta)
 alpha% cpu gamma cat /dev/sysname

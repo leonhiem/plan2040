@@ -63,7 +63,7 @@ static int sysname_read(char *buf, int len)
     return snprintf(buf, len, "%s\n", name);
 }
 
-static const device_t dev_sysname = {"/dev/sysname", 0, 0, sysname_read, 0};
+static const device_t dev_sysname = {"/dev/sysname", 0, 0, sysname_read, 0, 0, "read: this board's name (alpha). Set: echo alpha > /fram/sysname"};
 
 void dev_sysname_register(void)
 {

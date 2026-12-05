@@ -1,0 +1,49 @@
+IMPORT(1)                        plan2040                          IMPORT(1)
+
+NAME
+     import, unmount - another board's files, or the PC's, here
+
+SYNOPSIS
+     import /dev/eia0 | /dev/usb9p [/n/<name>]
+     unmount /n/<name>
+
+DESCRIPTION
+     Import mounts the files of the board at the other end of a link under
+     /n: ls, cat, echo >, cp, rm and mv work there as here. The other side
+     must serve (man serve).
+
+          import /dev/eia0           the board on the UART, under its own
+                                     name: /n/beta
+          import /dev/eia0 /n/bench  under a name of your own; also when
+                                     it doesn't answer yet: it keeps trying
+          import /dev/usb9p          the PC (tools/p9pc there): /n/pc
+          unmount /n/beta            undo it
+
+     Then, for example:
+          cat /n/beta/dev/rtc
+          echo on > /n/beta/dev/lamp
+          cp /fram/boot /n/pc/files/alpha-boot
+          cpu beta date              (man cpu)
+
+     A link that goes down comes back by itself: the import says "down",
+     then "up" again (cat /dev/9p, cat /dev/sysstat).
+
+THE PC
+     /n/pc has dev/sysname (pc), dev/sysstat, proc (for cpu pc <cmd>,
+     the commands in ~/.config/p9pc/allow), and files: ~/plan2040-pc on
+     the PC, where the Bible (man bible) and these manual pages are.
+
+HOPS
+     A board serves its imports too, so alpha reads the PC through beta:
+     cat /n/beta/n/pc/dev/sysname. A request never goes straight back over
+     the link it came in on (no loops). Each hop is a few round trips.
+
+LIMITS
+     Names inside an import: at most 31 characters. A directory listing:
+     at most 2 KB (about 36 names). One read: at most 1 KB.
+
+SEE ALSO
+     man serve, man cpu, cat /dev/9p; Plan 9's import(4).
+
+SOURCE
+     prog/import.cpp, prog/unmount.cpp, 9p/mnt.cpp

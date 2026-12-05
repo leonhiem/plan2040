@@ -35,7 +35,7 @@ static int led_write(const char *buf, int len)
     return -1;
 }
 
-static const device_t dev_led = {"/dev/led", 0, 0, led_read, led_write};
+static const device_t dev_led = {"/dev/led", 0, 0, led_read, led_write, 0, "read: on or off; write: on or off. The LED on the board"};
 
 void dev_led_register(void)
 {

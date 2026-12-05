@@ -23,7 +23,7 @@ static int cons_write(const char *buf, int len)
     return len;
 }
 
-static const device_t dev_cons = {"/dev/cons", 0, 0, 0, cons_write};
+static const device_t dev_cons = {"/dev/cons", 0, 0, 0, cons_write, 0, "write: text, shown on the terminal: for cron lines and background jobs,\nwhose output is otherwise not seen. echo hello > /dev/cons"};
 
 void dev_cons_register(void)
 {

@@ -29,9 +29,17 @@ typedef struct {
     // out/outlen: buffer for the result; return bytes written, or -1
     //   on error (bad args, device not found, etc).
     int (*run)(const char *in, int inlen, int argc, char **argv, char *out, int outlen);
+    // `help <name>` (2026-12-05): the usage line, then lines saying what
+    // it does, each under 76 columns: "wc [-l]\ncount the lines ...".
+    // 0: no help text yet. The usage line is also what prog_usage() says.
+    const char *help;
 } program_t;
 
 void prog_register(const program_t *prog);
 const program_t *prog_find(const char *name);
 int prog_count(void);
 const char *prog_name(int index);
+
+// A program used wrong: errstr says "usage: <its help's first line>"
+// (help <name> for the rest). Returns -1, for `return prog_usage("cp");`.
+int prog_usage(const char *name);

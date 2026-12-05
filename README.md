@@ -645,6 +645,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `import` | `import /dev/eia0 \| /dev/usb9p [/n/<name>]` | The other board's files (`/dev/eia0`) or the PC's (`/dev/usb9p`, see [/n/pc](#the-pcs-files-on-a-board-npc)) here, one import per link, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
 | `cpu` | `cpu <board> <command line>`, `cpu <board> jobs`, `cpu <board> kill <n>` | Run a command line on another board (imported as `/n/<board>`), over its `/proc`; the output is `cpu`'s, so it pipes. A quoted `&` starts a background job there. See [cpu](#cpu-running-work-on-another-board). Plan 9's `cpu`. |
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
+| `man` | `man [<name> [<part>]]` | The manual page of a program or device, from the PC (`/n/pc/files/man`): the whole story, with examples. `man` alone lists the pages. See [help and man](#help-and-man-two-levels-of-help). |
 | `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
 | `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
 | `calc` | `calc [word...]`, `calc -i` | A stack (RPN) calculator, HP48 style: `calc 3 4 +` prints 7, the stack is kept in `/fram/calc` (`calc 2 *` gives 14), `calc` alone shows it, `calc -i` a session. See [calc](#calc-a-stack-calculator). |
@@ -1022,6 +1023,52 @@ alpha% bible -v kjv john 3:16    # another version, once it's there
 - **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
   33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
   flash, +1 KB RAM.
+
+### help and man: two levels of help
+
+Since 2026-12-05 (cpu_rp2040), as in Plan 9: a usage line in every
+program, and a manual.
+
+| | `help <name>` | `man <name>` |
+|---|---|---|
+| For | "how do I type it again?" | "how does it work, what can it do?" |
+| Length | 1-4 lines | a page, with examples |
+| Where | in the firmware, every board | text files on the PC (`~/plan2040-pc/man`, read as `/n/pc/files/man`) |
+| Without the PC | always there | says so, shows the help text |
+
+```
+beta% help calc
+calc [word...]      calc -i
+    a stack (RPN) calculator: calc 3 4 + gives 7; the stack is kept (/fram/calc)
+    calc help: every word, with examples; calc -i: a session (calc> prompt)
+beta% help lamp                # a device: /dev/lamp
+beta% help sleep               # a builtin
+beta% help /fram               # a mount
+beta% cp /fram/a               # used wrong: the same first line
+cp: usage: cp <from> <to>
+beta% man                      # the pages there are
+beta% man calc                 # longer than 4 KB: ends between sections
+...
+(more: man calc 2)
+beta% man calc 2
+```
+
+- **`help <name>`**: every program (`program_t`'s third field), the
+  builtins (a table in `kernel/shell.cpp`), every shared device and the
+  mounts (`device_t`'s and `mount_t`'s last field). `help lamp` finds
+  `/dev/lamp`. A program used wrong says its first line (`prog_usage()`),
+  so the text is written once. The babywarmer's own devices and programs
+  say "no help text yet" until they get one. +8.6 KB flash.
+- **`man <name> [<part>]`**: the pages are written in the source tree,
+  `man/<name>`, plain text laid out for 80 columns, in Plan 9's layout
+  (NAME, SYNOPSIS, DESCRIPTION, EXAMPLES, FILES, SEE ALSO, SOURCE, BUGS;
+  (1) programs, (3) devices). `tools/man-install` checks them (ASCII, 79
+  columns) and puts them in `~/plan2040-pc/man`, replacing only a folder
+  it made. A page longer than one output (4 KB) comes in parts, ending
+  between sections where it can. No flash for the pages (`man` itself:
+  +2 KB), no RAM; a 4 KB part is 4-5 reads of 1 KB from the PC, ~0.11 s.
+- **Pages so far**: `shell`, `calc`, `bible`, `cpu`, `proc`, `import`
+  (and `unmount`), `serve`, `man`. More as questions come up.
 
 ### calc: a stack calculator
 
@@ -2960,6 +3007,19 @@ alpha; the Douay-Rheims on the PC in `~/plan2040-pc/dra`):
 | power off and on, `calc`, `calc rcl r2 sq` | ok: the stack (9, 0.5) and `r2` still there; `2` |
 | the file of build 1 (no `=` part) | read as typed |
 | build "calc 3": `calc help` (one screen, examples, the names in use), `calc 9.81 sto g`, `calc rcl g 2 *`, `calc purge r2`, `calc rcl r2` | ok: 19.62; the names line `r2 = 1.41421356237, g = 9.81`; after purge `rcl r2: no such name` |
+
+**2026-12-05, `help <name>` and `man`** (branch `help`, on beta; the pages
+in `~/plan2040-pc/man` by `tools/man-install`):
+
+| Test | Result |
+|---|---|
+| build "help 1": `help`, `help calc`, `help cpu`, `help sleep`, `help lamp`, `help /dev/rtc`, `help /fram`, `help /n/alpha`, `help nope` | ok: the usage line, then indented lines within 80 columns; `lamp` found as `/dev/lamp`; `nope`: not a program, a builtin or a device |
+| `cp /fram/a`, `cpu` | ok: `cp: usage: cp <from> <to>`, `cpu: usage: ...`, the same line as `help` |
+| build "help 2": `man`, `man calc`, `man calc 2`, `man calc 3` | ok: the 8 pages; calc in two parts with `(more: man calc 2)`; `calc has 2 parts` |
+| `man cpu`, `man shell`, `man wc`, `man nope` | ok: whole pages; no page yet: the help text instead |
+| `unmount /n/pc`, `man calc`, `import /dev/usb9p` | ok: where the manual is, and `help calc` meanwhile |
+| `cat /dev/tasks \| grep shell` | `max 109712 us`: a 4 KB part, 4-5 reads from the PC |
+| build "help 3" (PC tests only): a part ends between sections | `man calc 2` starts at FILES |
 
 ## `bringup` — board test
 

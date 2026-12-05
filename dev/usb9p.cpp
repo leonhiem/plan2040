@@ -65,8 +65,8 @@ static int usb9pctl_read(char *buf, int len)
                     usbdev_9p_waiting(), (unsigned long)rx, (unsigned long)tx);
 }
 
-static const device_t dev_usb9p    = {"/dev/usb9p", 0, 0, usb9p_read, usb9p_write};
-static const device_t dev_usb9pctl = {"/dev/usb9pctl", 0, 0, usb9pctl_read, 0};
+static const device_t dev_usb9p    = {"/dev/usb9p", 0, 0, usb9p_read, usb9p_write, 0, "read: what arrived from the PC on the USB cable's second serial port;\nwrite: send it. In use by 9P after serve /dev/usb9p (tools/p9pc on the PC)"};
+static const device_t dev_usb9pctl = {"/dev/usb9pctl", 0, 0, usb9pctl_read, 0, 0, "read: open (the PC has the port open), waiting, rx and tx counters"};
 
 void dev_usb9p_register(void)
 {

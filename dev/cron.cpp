@@ -181,7 +181,7 @@ static int cron_write(const char *buf, int len)
     return -1;
 }
 
-static const device_t dev_cron = {"/dev/cron", 0, 0, cron_read, cron_write};
+static const device_t dev_cron = {"/dev/cron", 0, 0, cron_read, cron_write, 0, "read: on or off; write: on or off. Runs the lines of /fram/crontab at\ntheir times (min hour day month weekday command), as Unix's cron"};
 
 void dev_cron_register(void)
 {

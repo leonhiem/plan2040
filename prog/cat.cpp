@@ -24,7 +24,7 @@ static int cat_run(const char *in, int inlen, int argc, char **argv, char *out, 
     return n;
 }
 
-static const program_t prog_cat = {"cat", cat_run};
+static const program_t prog_cat = {"cat", cat_run, "cat [path]\nread a file or a device: cat /dev/rtc; without a path: passes piped input on"};
 
 void prog_cat_register(void)
 {

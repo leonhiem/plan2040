@@ -51,7 +51,7 @@ static int date_run(const char *in, int inlen, int argc, char **argv, char *out,
     return n;
 }
 
-static const program_t prog_date = {"date", date_run};
+static const program_t prog_date = {"date", date_run, "date\nthe time from /dev/rtc: Sat Dec  5 15:02:35 2026 (to set it: help /dev/rtc)"};
 
 void prog_date_register(void)
 {

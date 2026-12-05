@@ -13,13 +13,13 @@
 static int unmount_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc != 1) { werrstr("usage: unmount /n/<name>"); return -1; }
+    if (argc != 1) return prog_usage("unmount");
     char msg[ERRMAX];
     if (mnt_unmount(argv[0], msg, sizeof(msg)) < 0) { werrstr("%s", msg); return -1; }
     return snprintf(out, outlen, "%s", msg);
 }
 
-static const program_t prog_unmount = {"unmount", unmount_run};
+static const program_t prog_unmount = {"unmount", unmount_run, "unmount /n/<name>\nundo an import: unmount /n/beta"};
 
 void prog_unmount_register(void)
 {

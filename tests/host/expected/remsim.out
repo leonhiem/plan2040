@@ -31,7 +31,7 @@ off
 % remember /dev/nope /fram/x
 remember: /dev/nope: no such device or file
 % remember /dev/lamp
-usage: remember <device> <file>
+remember: usage: remember <device> <file>
 % echo on > /dev/lamp
 % jobs
 [1] toggle /dev/buttons/lamp /dev/lamp &

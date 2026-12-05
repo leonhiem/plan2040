@@ -1,4 +1,5 @@
 #include "prog.h"
+#include "errstr.h"
 #include <cstdio>
 #include <cstring>
 
@@ -34,4 +35,12 @@ const char *prog_name(int index)
 {
     if (index < 0 || index >= count) return 0;
     return progs[index]->name;
+}
+
+int prog_usage(const char *name)
+{
+    const program_t *p = prog_find(name);
+    if (!p || !p->help) { werrstr("%s: not used that way (help %s)", name, name); return -1; }
+    werrstr("usage: %.*s", (int)strcspn(p->help, "\n"), p->help);
+    return -1;
 }

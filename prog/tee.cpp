@@ -23,7 +23,7 @@ static int tee_run(const char *in, int inlen, int argc, char **argv, char *out, 
     return n;
 }
 
-static const program_t prog_tee = {"tee", tee_run};
+static const program_t prog_tee = {"tee", tee_run, "tee <path>\nwrite piped input to <path> and pass it on: cat /dev/cputemp | tee /fram/t"};
 
 void prog_tee_register(void)
 {

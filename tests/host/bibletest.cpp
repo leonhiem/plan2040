@@ -13,6 +13,7 @@ uint64_t fake_now = 0;
 
 static const program_t *reg[4]; static int nreg;
 void prog_register(const program_t *p) { reg[nreg++] = p; }
+int prog_usage(const char *) { werrstr("usage: %.*s", (int)strcspn(reg[0]->help, "\n"), reg[0]->help); return -1; }
 void prog_bible_register(void);
 
 // The sample: "JOH 3:16 text" lines, as the paths tools/bible makes.

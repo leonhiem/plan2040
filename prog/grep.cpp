@@ -46,7 +46,7 @@ static int grep_run(const char *in, int inlen, int argc, char **argv, char *out,
     return pos;
 }
 
-static const program_t prog_grep = {"grep", grep_run};
+static const program_t prog_grep = {"grep", grep_run, "grep [-v] <text>\nkeep the piped lines that contain <text> (-v: that don't): ls | grep rtc"};
 
 void prog_grep_register(void)
 {

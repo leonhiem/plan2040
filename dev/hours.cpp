@@ -83,9 +83,9 @@ static int ctl_write(const char *buf, int len)
     return len;
 }
 
-static const device_t dev_hours        = {"/dev/hours",        0, 0, hours_read,  0};
-static const device_t dev_hours_status = {"/dev/hours/status", 0, 0, status_read, 0};
-static const device_t dev_hours_ctl    = {"/dev/hours/ctl",    0, 0, 0,           ctl_write};
+static const device_t dev_hours        = {"/dev/hours",        0, 0, hours_read,  0, 0, "read: the power-on hours, hours:minutes (1234:30). Set: /dev/hours/ctl"};
+static const device_t dev_hours_status = {"/dev/hours/status", 0, 0, status_read, 0, 0, "read: ok, new (started at 0 this boot), corrupt or error"};
+static const device_t dev_hours_ctl    = {"/dev/hours/ctl",    0, 0, 0,           ctl_write, 0, "write: set <hours>:<minutes>, a deliberate set: echo set 0:00 >/dev/hours/ctl"};
 
 void dev_hours_register(void)
 {

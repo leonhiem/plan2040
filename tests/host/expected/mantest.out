@@ -1,0 +1,58 @@
+-- without /n/pc: how to get it, and the help text
+ok   % man calc   (130 bytes)
+man: the manual is on the PC, /n/pc/files/man: import /dev/usb9p /n/pc
+(tools/p9pc and tools/man-install there). Meanwhile, help:
+ok   % man wc   (207 bytes)
+man: the manual is on the PC, /n/pc/files/man: import /dev/usb9p /n/pc
+(tools/p9pc and tools/man-install there). Meanwhile, help:
+wc [-l]
+     ...
+    count the lines, words and bytes of piped input (-l: lines only)
+-- the pages
+ok   % man    (66 bytes)
+man <name>, the pages:
+bible calc cpu import man proc serve shell
+ok   % man bible   (2813 bytes)
+BIBLE(1)                         plan2040                           BIBLE(1)
+
+NAME
+     ...
+BUGS
+     Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33
+     verses holds the board 0.25 s. No search yet.
+ok   % man calc   (3919 bytes)
+CALC(1)                          plan2040                            CALC(1)
+
+NAME
+     ...
+     "(the stack isn't kept: ...)".
+
+(more: man calc 2)
+     (6 reads of at most 1 KB)
+ok   % man calc 2   (646 bytes)
+FILES
+     /fram/calc     the angle mode, the stack and the names, plain text:
+                    each number readable, then '=' and its 64 bits in hex,
+     ...
+BUGS
+     16 levels, 8 names. The 12th digit shown can be 1 off for a number
+     right at a halfway point (about 1 in 20,000).
+ok   % man calc 3   (22 bytes)
+man: calc has 2 parts
+-- mistakes, in words
+ok   % man wc   (144 bytes)
+man: no page for 'wc' yet (man alone lists them). Meanwhile, help:
+wc [-l]
+    count the lines, words and bytes of piped input (-l: lines only)
+ok   % man nothing   (55 bytes)
+man: no page for 'nothing' yet (man alone lists them).
+ok   % man ../etc   (54 bytes)
+man: '../etc': not a page name (man alone lists them)
+ok   % man calc x   (53 bytes)
+man: 'x': a part is a number, 1, 2, ... (man calc 2)
+ok   % man a b c   (34 bytes)
+man: usage: man [<name> [<part>]]
+ok   % man calc   (69 bytes)
+man: /n/pc/files/man/calc: /n/pc: the PC isn't answering (link down)
+all ok
+exit 0

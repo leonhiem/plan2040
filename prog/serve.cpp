@@ -31,8 +31,7 @@ static int serve_run(const char *in, int inlen, int argc, char **argv, char *out
             link = link_find(argv[i]);
             if (link < 0) { werrstr("%s: not a 9P link (/dev/eia0, /dev/usb9p)", argv[i]); return -1; }
         } else {
-            werrstr("usage: serve [-r | off] [/dev/eia0 | /dev/usb9p]");
-            return -1;
+            return prog_usage("serve");
         }
     }
     if (!srv_serve(link, how)) return -1;
@@ -42,7 +41,7 @@ static int serve_run(const char *in, int inlen, int argc, char **argv, char *out
     return snprintf(out, outlen, "%s: serving over %s%s\n", name, link_name(link), how == SRV_RO ? ", read-only" : "");
 }
 
-static const program_t prog_serve = {"serve", serve_run};
+static const program_t prog_serve = {"serve", serve_run, "serve [-r | off] [/dev/eia0 | /dev/usb9p]\nlet another board (eia0, the UART) or the PC (usb9p) use this board's\nfiles over 9P; -r: read only; off: stop. Then there: import"};
 
 void prog_serve_register(void)
 {

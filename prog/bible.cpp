@@ -184,8 +184,7 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     const char *version = VERSION;
     if (argc >= 2 && !strcmp(argv[0], "-v")) { version = argv[1]; argc -= 2; argv += 2; }
     if (argc < 2 || argc > 3) {
-        werrstr("usage: bible [-v version] <book> <chapter>[:<verse>[-<verse>]]   (bible john 3:16)");
-        return -1;
+        return prog_usage("bible");
     }
     // "1 john 3:16": a number alone first is part of the book's name.
     char name[24];
@@ -248,7 +247,7 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     return n;
 }
 
-static const program_t prog_bible = {"bible", bible_run};
+static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end)"};
 
 void prog_bible_register(void)
 {

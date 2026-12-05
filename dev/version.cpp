@@ -16,7 +16,7 @@ static int version_read(char *buf, int len)
     return snprintf(buf, len, "%s\n", PLAN2040_VERSION);
 }
 
-static const device_t dev_version = {"/dev/version", 0, 0, version_read, 0};
+static const device_t dev_version = {"/dev/version", 0, 0, version_read, 0, 0, "read: the firmware: LH + the date of its commit + the commit (+: changed)"};
 
 void dev_version_register(void)
 {

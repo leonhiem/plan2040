@@ -13,7 +13,7 @@ static int uptime_read(char *buf, int len)
     return snprintf(buf, len, "%lu\n", (unsigned long)(to_ms_since_boot(get_absolute_time()) / 1000));
 }
 
-static const device_t dev_uptime = {"/dev/uptime", 0, 0, uptime_read, 0};
+static const device_t dev_uptime = {"/dev/uptime", 0, 0, uptime_read, 0, 0, "read: seconds since power-on. Readable: uptime"};
 
 void dev_uptime_register(void)
 {

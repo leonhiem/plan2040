@@ -1,0 +1,106 @@
+CALC(1)                          plan2040                            CALC(1)
+
+NAME
+     calc - a stack calculator (RPN, as the HP48)
+
+SYNOPSIS
+     calc [word...]
+     calc -i
+
+DESCRIPTION
+     Calc reads its words from left to right. A number goes onto the
+     stack; a word takes numbers off the stack and puts its result back.
+     After the line, calc prints the number on top of the stack (level 1).
+
+     The stack is kept between calls, in /fram/calc, so the last answer is
+     ready for the next line, and is still there after a power-off. Calc
+     alone shows the whole stack, level 1 at the bottom.
+
+     How "3 4 +" works:
+
+          word    what it does                      the stack after it
+          3       a number: onto the stack          3
+          4       a number: onto the stack          3 4
+          +       takes 3 and 4, puts back 7        7
+
+     A word that needs two numbers takes the one typed first as the first:
+     "37.5 36.8 -" is 37.5 minus 36.8, "1 3 /" is one third.
+
+     Numbers: 3, -3, 0.5, .5, 1.5e3. A minus sign alone is the word "-".
+     Shown with 12 significant digits; inside, ~16 (a C double).
+
+WORDS
+     + - * /        add, subtract, multiply, divide
+     ^              power: 2 10 ^ is 1024
+     %              y x %: x percent of y (200 15 % is 30)
+     neg inv        change the sign; 1/x
+     sq sqrt        square; square root
+     ln log exp     natural and base-10 logarithm; e to the power x
+     pi             3.14159265359
+     sin cos tan    in degrees (exact at multiples of 90), or radians
+     asin acos atan the other way: from a number, an angle
+     deg rad        angles in degrees (the start) or radians, kept
+     dup            copy the top                  1 2 dup  -> 1 2 2
+     drop           throw the top away            1 2 drop -> 1
+     swap           swap the top two              1 2 swap -> 2 1
+     over           copy the second to the top    1 2 over -> 1 2 1
+     rot            the third to the top          1 2 3 rot -> 2 3 1
+     clear          empty the stack
+     sto <name>     take the top number and keep it under <name>
+     rcl <name>     put a copy of <name>'s number on the stack
+     purge <name>   forget <name>
+     help           one screen with these words, and the names in use
+
+     Upper case works too (DUP, STO).
+
+NAMES
+     Up to 8 numbers can be kept under names, besides the stack. A name is
+     your own choice: a letter, then letters or digits, at most 11
+     (g, price, vat, r2). There are no numbered registers: r2 is just a
+     name. Sto with a name in use replaces its number.
+
+          calc 9.81 sto g          9.81 off the stack, kept as g
+          calc rcl g 2 *           g back on the stack, times 2: 19.62
+          calc purge g             g is gone
+
+THE SESSION
+     Calc -i, typed alone at the prompt, starts a session: the prompt
+     becomes "calc> ", every line goes to calc as above, and the last 4
+     levels of the stack are shown after each line. An empty line copies
+     the top (dup, as the HP48's ENTER key). Q, exit or Ctrl-D: back.
+
+EXAMPLES
+     calc 37.5 36.8 -            0.7: a temperature difference
+     calc 230 0.5 *              115: watts from volts and amps
+     calc 100 1.21 /             82.6446280992: a price without 21% VAT
+     calc 3 sq 4 sq + sqrt       5: Pythagoras
+     calc 0.5 asin               30: degrees
+     cat /fram/x | calc 2 *      piped words come first
+     calc 2 sqrt > /fram/x       the answer is a plain number
+
+ERRORS
+     A line is done whole or not at all: on a mistake the stack stays as
+     it was, and the error says which word and why:
+          calc: /: division by zero
+          calc: +: needs two numbers, the stack has 1
+          calc: 'foo': not a number or a word calc knows (calc help)
+     Without /fram (or with it full) the answer still comes, with
+     "(the stack isn't kept: ...)".
+
+FILES
+     /fram/calc     the angle mode, the stack and the names, plain text:
+                    each number readable, then '=' and its 64 bits in hex,
+                    so it reads back exact. A number typed in by hand,
+                    without '=...', works too.
+
+SEE ALSO
+     help calc; dc(1) on Unix, the desk calculator (Robert Morris and
+     Lorinda Cherry, Bell Labs), the first RPN calculator in software;
+     the HP48 (Hewlett-Packard, 1990).
+
+SOURCE
+     prog/calc.cpp, kernel/shell.cpp (calc -i)
+
+BUGS
+     16 levels, 8 names. The 12th digit shown can be 1 off for a number
+     right at a halfway point (about 1 in 20,000).

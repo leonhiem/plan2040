@@ -29,7 +29,7 @@ static int rm_run(const char *in, int inlen, int argc, char **argv, char *out, i
     return pos;
 }
 
-static const program_t prog_rm = {"rm", rm_run};
+static const program_t prog_rm = {"rm", rm_run, "rm <path...>\nremove files: rm /fram/a.txt /fram/old.log (devices can't be removed)"};
 
 void prog_rm_register(void)
 {

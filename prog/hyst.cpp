@@ -78,7 +78,7 @@ static int hyst_run(const char *in, int inlen, int argc, char **argv, char *out,
     return snprintf(out, outlen, heating ? "on\n" : "off\n");
 }
 
-static const program_t prog_hyst = {"hyst", hyst_run};
+static const program_t prog_hyst = {"hyst", hyst_run, "hyst <threshold> <band>\na piped number in, on/off out, for a heater: on at or below\nthreshold-band/2, off at or above threshold+band/2, between: as it was.\nThe threshold is a number or a device"};
 
 void prog_hyst_register(void)
 {

@@ -146,7 +146,8 @@ static int proc_rename(const char *from, const char *to)
 
 static const mount_t proc = {
     "/proc", proc_read, proc_write, proc_remove, proc_list, proc_format,
-    proc_df, proc_rename, 0, proc_listdir, proc_pread
+    proc_df, proc_rename, 0, proc_listdir, proc_pread,
+    "the job slots as files: cat /proc/clone gives a free slot N; echo run <cmd>\n> /proc/N/ctl; then /proc/N/status, out, cmd. As cpu uses them"
 };
 
 void dev_proc_register(void)

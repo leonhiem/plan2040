@@ -56,8 +56,8 @@ static int vl_read(char *buf, int len)
     return snprintf(buf, len, t.vl ? "on\n" : "off\n");
 }
 
-static const device_t dev_rtc    = {"/dev/rtc",    0, 0, rtc_dev_read, rtc_dev_write};
-static const device_t dev_rtc_vl = {"/dev/rtc/vl", 0, 0, vl_read,      0};
+static const device_t dev_rtc    = {"/dev/rtc",    0, 0, rtc_dev_read, rtc_dev_write, 0, "read: the clock, 2026-12-05 15:02:35; write the same to set it:\necho 2026-12-05 15:02:35 > /dev/rtc. Readable: date"};
+static const device_t dev_rtc_vl = {"/dev/rtc/vl", 0, 0, vl_read,      0, 0, "read: on if the clock's time can't be trusted (backup ran flat), else off"};
 
 #define RESTART_TIME "2026-01-01 00:00:00"
 

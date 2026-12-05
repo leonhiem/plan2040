@@ -48,8 +48,8 @@ static int tail_run(const char *in, int inlen, int argc, char **argv, char *out,
     return copy_out(in + start, inlen - start, out, outlen);
 }
 
-static const program_t prog_head = {"head", head_run};
-static const program_t prog_tail = {"tail", tail_run};
+static const program_t prog_head = {"head", head_run, "head [n]\nthe first n lines of piped input, 10 without n: ls | head 3"};
+static const program_t prog_tail = {"tail", tail_run, "tail [n]\nthe last n lines of piped input, 10 without n: ls | tail 3"};
 
 void prog_headtail_register(void)
 {

@@ -1906,6 +1906,29 @@ files; complex numbers, lists, vectors, units; plotting on `term`'s
 screen. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
 
+### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)
+
+Two levels of help, as Plan 9 (Leon: "more info in help ... per command a
+help"; `sto r2` / `rcl r2 sq` hadn't been clear).
+
+**Decided (Leon, 2026-12-05):** short help in the firmware, long pages on
+the PC; the pages put there by `tools/man-install`; plain text, laid out
+already (not troff); one branch, `help` first, then `man`.
+
+**Built:** `help <name>` for programs, builtins, the shared devices and
+the mounts (a help field at the end of `program_t`, `device_t`,
+`mount_t`; `fs_help()`); `prog_usage()` (11 usage messages now say the
+help's first line); `prog/man.cpp` (parts of at most 4 KB, ending
+between sections where possible); `man/` with 8 pages;
+`tools/man-install`. Tests: `helpsim` (help <name>), `mantest` (13 checks
+on the real pages). Board-tested on beta. +10.6 KB flash, no RAM.
+
+**Open:**
+- Help texts for the babywarmer's own devices and programs (`apps/babywarmer`,
+  the other chat's): "no help text yet" until then.
+- More pages: `fmt`, `hexdump`, `/fram`, `cron`, the devices (section 3).
+- `man` reads from `/n/pc`; from a board's own flash disk later (`MANDIR`).
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin

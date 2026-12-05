@@ -32,7 +32,7 @@ static int df_run(const char *in, int inlen, int argc, char **argv, char *out, i
     return pos;
 }
 
-static const program_t prog_df = {"df", df_run};
+static const program_t prog_df = {"df", df_run, "df\nspace on every mount: total, used and free bytes (in 64-byte blocks)"};
 
 void prog_df_register(void)
 {

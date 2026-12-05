@@ -49,7 +49,7 @@ static int read_path(const char *path, char *buf, int len)
 static int remember_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 2) return snprintf(out, outlen, "usage: remember <device> <file>\n");
+    if (argc < 2) return prog_usage("remember");
 
     char dev[VALUE_MAX], file[VALUE_MAX];
     int dn = read_path(argv[0], dev, sizeof(dev));
@@ -67,7 +67,7 @@ static int remember_run(const char *in, int inlen, int argc, char **argv, char *
     return snprintf(out, outlen, "saved %s\n", argv[1]);
 }
 
-static const program_t prog_remember = {"remember", remember_run};
+static const program_t prog_remember = {"remember", remember_run, "remember <device> <file>\nkeep the file equal to the device, so a setting survives a power-off:\ncat /fram/lamp > /dev/lamp, then remember /dev/lamp /fram/lamp &"};
 
 void prog_remember_register(void)
 {
