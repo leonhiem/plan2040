@@ -265,8 +265,26 @@ ok   % bible john 3:40
 bible: John 3:40: no such verse
 ok   % bible john three
 bible: 'three': a chapter, chapter:verse or chapter:verse-verse (3, 3:16, 3:16-18)
+ok   % bible -v nab john 3:16
+bible: nab: no such version in /n/pc/files
+-- the King James Version (2026-12-06)
 ok   % bible -v kjv john 3:16
-bible: kjv: no such version in /n/pc/files
+John 3:16  For God so loved the world, that he gave his only begotten Son, that
+           whosoever believeth in him should not perish, but have everlasting
+           life.
+ok   % bible -v kjv ps 23:1-2
+Psalm 23
+  1  A Psalm of David. The LORD is my shepherd; I shall not want.
+  2  He maketh me to lie down in green pastures: he leadeth me beside the still
+     waters.
+ok   % bible -v kjv sus 1:1
+Susanna 1:1  There dwelt a man in Babylon, called Joacim:
+ok   % bible sus 1:1
+bible: Susanna: not in dra (Daniel 13 there)
+ok   % bible -v kjv tob 1:1
+bible: Tobit: not in kjv
+ok   % bible 1esd 1:1
+bible: 1 Esdras: not in dra
 ok   % bible john
 bible: usage: bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]
 all ok

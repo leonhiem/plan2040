@@ -987,7 +987,9 @@ Since 2026-12-05 (cpu_rp2040; plan2040_ideas `IDEAS.md` 8.2): the
 Douay-Rheims (1899 American edition of Challoner's revision, from the
 Latin Vulgate: Catholic, 73 books; public domain, from eBible.org,
 `engDRA`), one file per verse on the PC, looked up by reference on a
-board:
+board. Since 2026-12-06 also the King James Version (`kjv`: the 1769
+text with the Apocrypha, 80 books; public domain, from eBible.org,
+`eng-kjv`):
 
 ```
 alpha% bible john 3:16
@@ -1000,25 +1002,34 @@ alpha% bible john 3              # the chapter (more than 4 KB: it says where to
 33  He that hath received his testimony, hath set to his seal that God is true.
 (more: bible jn 3:34-)
 alpha% bible ps 22               # the Vulgate's numbering: "The Lord ruleth me"
-alpha% bible -v kjv john 3:16    # another version, once it's there
+alpha% bible -v kjv ps 23        # the KJV: "The LORD is my shepherd"
+alpha% bible sus 1:1
+bible: Susanna: not in dra (Daniel 13 there)
 ```
 
 - **The text** is made on the PC by `tools/bible` from eBible.org's
   verse-per-line file: `~/plan2040-pc/<version>/<book>/<chapter>/<verse>`
   (73 books, 1,334 chapters, 35,811 verses for `dra`; 146 MB on disk, as
-  every file takes a 4 KB block). `tools/bible engDRA_vpl.txt dra`;
+  every file takes a 4 KB block; `kjv` 80 books, 36,822 verses, 150 MB).
+  `tools/bible engDRA_vpl.txt dra`, `tools/bible eng-kjv_vpl.txt kjv`;
   building again replaces only a folder it made. A board reads it through
   `/n/pc` (`import /dev/usb9p /n/pc`, `tools/p9pc` on the PC).
 - **Books**: the full name (`john`, `1samuel`), the usual short form
   (`jn`, `1sam`, `ps`, `tob`), or any beginning that fits only one book;
   `1 john` with a space too. The familiar names in every version: the
   Douay-Rheims' "1 Kings" is `1samuel`, its "Apocalypse" `revelation`.
+  The KJV's Apocrypha add `esthergreek` (`addesth`), `azariah`,
+  `susanna`, `bel`, `1esdras`, `2esdras` and `manasseh` (`prman`); a book
+  a version doesn't have says so, and where the Douay-Rheims has it.
+- **Plain ASCII**: the converter straightens quotes, writes æ as ae
+  ("Caesar"), drops the KJV's paragraph marks (¶) and the brackets around
+  the words its translators added (italics in print).
 - **Verse numbers are the version's own**: the Douay-Rheims' Psalms follow
   the Vulgate (Psalms 10-147 mostly one lower than in Hebrew-based Bibles).
 - **At most 4 KB** (one pipe buffer): a long chapter stops at a whole verse
   with `(more: bible jn 3:34-)`; `3:34-` means to the end of the chapter.
 - **In words**: `'jo': joshua, job, joel, jonah, john?`, `John 22: no such
-  chapter`, `John 3:40: no such verse`, `kjv: no such version`, and
+  chapter`, `John 3:40: no such verse`, `nab: no such version`, and
   without `/n/pc` how to import it.
 - **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
   33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
@@ -3050,6 +3061,18 @@ in `~/plan2040-pc/man` by `tools/man-install`):
 | `calc help`, `man calc 2` | ok: the programs section; `programs: c2f par root2` at the end; the man page's PROGRAMS part |
 | `calc -i`: `def dbl 2 *`, `21 dbl`, `q` | ok: 42 |
 | power off and on, `calc 1000 470 par` | ok: 319.727891156, the programs kept |
+
+**2026-12-06, the King James Version** (branch `kjv`, build "kjv 1" on
+alpha; `~/plan2040-pc/kjv` made by `tools/bible` from eBible.org `eng-kjv`):
+
+| Test | Result |
+|---|---|
+| `bible -v kjv john 3:16`, `bible -v kjv ps 23` | ok: no ¶ marks or brackets; Psalm 23 "The LORD is my shepherd" (Hebrew numbering) |
+| `bible ps 22` | ok: the same psalm in the Douay-Rheims (Vulgate numbering) |
+| `bible -v kjv mt 22:17` | ok: "Caesar" (æ written ae) |
+| `bible -v kjv sus 1` | ok: Susanna a book of its own; verses 1-33, `(more: bible sus 1:34-)` |
+| `bible sus 1:1`, `bible 1esd 1:1`, `bible -v nab john 3:16` | ok: `Susanna: not in dra (Daniel 13 there)`, `1 Esdras: not in dra`, `nab: no such version in /n/pc/files` |
+| `help bible`, `man bible` | ok: the versions dra and kjv; the page 3.6 KB, one part |
 
 ## `bringup` — board test
 

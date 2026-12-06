@@ -12,7 +12,7 @@ wc [-l]
 ok   % man    (66 bytes)
 man <name>, the pages:
 bible calc cpu import man proc serve shell
-ok   % man bible   (2813 bytes)
+ok   % man bible   (3624 bytes)
 BIBLE(1)                         plan2040                           BIBLE(1)
 
 NAME

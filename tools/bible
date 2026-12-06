@@ -6,13 +6,16 @@ bible: a Bible text, one file per verse, for the boards to read over 9P
     tools/bible <text in eBible.org's VPL format> <version> [<folder>]
 
     tools/bible engDRA_vpl.txt dra       ->  ~/plan2040-pc/dra/john/3/16
+    tools/bible eng-kjv_vpl.txt kjv      ->  ~/plan2040-pc/kjv/john/3/16
     alpha% cat /n/pc/files/dra/john/3/16
     For God so loved the world, as to give his only begotten Son; ...
 
 The text: eBible.org's "BibleWorks import (VPL)" file, one verse a line,
 "JOH 3:16 For God so loved the world, ...". Public domain texts only in
 the project (the Douay-Rheims first: eBible.org, engDRA, "Public
-Domain").
+Domain"; the King James Version, 2026-12-06: eBible.org, eng-kjv, the
+1769 text with the Apocrypha, "Public Domain", the Crown's patent in the
+UK aside).
 
 The tree: <folder>/<version>/<book>/<chapter>/<verse>, each file the
 verse and a newline, plain ASCII (curly quotes straightened). Book names
@@ -21,7 +24,11 @@ are the familiar ones for every version, so */john/3/16 lines up:
 "1 Paralipomenon", "revelation" for "Apocalypse" (eBible.org's codes are
 already the familiar books). Verse numbers are the version's own (the
 Douay-Rheims' Psalms follow the Vulgate: dra/psalms/22/1 is "The Lord
-ruleth me"). <folder>/<version>/README says where the text came from.
+ruleth me"). Books a version has on its own keep their own names
+(kjv/susanna; in dra, Susanna is daniel/13). <folder>/<version>/README
+says where the text came from. Paragraph marks (the KJV's ¶) are left
+out, and the KJV's brackets around words the translators added (italics
+in print); æ is written ae.
 
 Building again replaces <version>/ as a whole, but only a folder this
 program made (it leaves a .made-by-tools-bible file in it): anything
@@ -49,6 +56,10 @@ BOOKS = [
     ("JON", "jonah"), ("MIC", "micah"), ("NAH", "nahum"), ("HAB", "habakkuk"),
     ("ZEP", "zephaniah"), ("HAG", "haggai"), ("ZEC", "zechariah"), ("MAL", "malachi"),
     ("1MA", "1maccabees"), ("2MA", "2maccabees"),
+    # books of the KJV's Apocrypha that the Douay-Rheims has inside others
+    # or not at all (2026-12-06)
+    ("ESG", "esthergreek"), ("PRA", "azariah"), ("SUS", "susanna"), ("BEL", "bel"),
+    ("1ES", "1esdras"), ("4ES", "2esdras"), ("PRM", "manasseh"),
     ("MAT", "matthew"), ("MAR", "mark"), ("LUK", "luke"), ("JOH", "john"),
     ("ACT", "acts"), ("ROM", "romans"), ("1CO", "1corinthians"), ("2CO", "2corinthians"),
     ("GAL", "galatians"), ("EPH", "ephesians"), ("PHI", "philippians"), ("COL", "colossians"),
@@ -60,7 +71,25 @@ BOOKS = [
 NAME = dict(BOOKS)
 MARK = ".made-by-tools-bible"
 LINE = re.compile(r"^(\S+) (\d+):(\d+) (.*)$")
-SAME = {"’": "'", "‘": "'", "“": '"', "”": '"', "—": "--", "–": "-", " ": " "}
+SAME = {"’": "'", "‘": "'", "“": '"', "”": '"', "—": "--", "–": "-", " ": " ",
+        "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe", "¶": ""}
+
+# Versions whose [brackets] mark the translators' added words (italics in
+# print): the brackets go, the words stay. (The Douay-Rheims' brackets are
+# cross-references, "[1 Kings 24]": they stay.)
+NO_BRACKETS = {"kjv"}
+
+# What each version's README says about it (verse numbers, edition).
+NOTES = {
+    "dra": "the Douay-Rheims, 1899 American edition of Challoner's revision (from the Latin Vulgate). "
+           "Verse numbers are this version's own: the Psalms follow the Vulgate "
+           "(Psalms 10-147 mostly one lower than the Hebrew numbering)",
+    "kjv": "the King James Version (1611), the 1769 Oxford text, with the Apocrypha. "
+           "The Psalms are numbered after the Hebrew (Psalm 23: The LORD is my shepherd); "
+           "Susanna, Bel and the Prayer of Azariah are books of their own. "
+           "The words the translators added (in italics in print, [in brackets] in the source) "
+           "are plain words here",
+}
 
 
 def say(msg):
@@ -113,7 +142,12 @@ def main():
                 continue
             if not text:
                 continue                 # an empty verse: left out, as the edition has it
-            verses[(NAME[code], ch, vs)] = ascii_text(text, odd)
+            text = ascii_text(text, odd)
+            if version in NO_BRACKETS:
+                text = text.replace("[", "").replace("]", "")
+            text = " ".join(text.split())        # a dropped mark leaves no double space
+            if text:
+                verses[(NAME[code], ch, vs)] = text
     if unknown:
         say("book codes not known here, left out: %s" % ", ".join("%s (%d)" % kv for kv in sorted(unknown.items())))
     if odd:
@@ -151,7 +185,7 @@ def main():
         f.write("%s: %d books, %d chapters, %d verses, one file per verse\n" % (version, len(books), len(chapters), len(verses)))
         f.write("made by tools/bible on %s from %s\n" % (time.strftime("%Y-%m-%d"), os.path.basename(src)))
         f.write("books: %s\n" % " ".join(books))
-        f.write("verse numbers are this version's own (a Vulgate-based text: Psalms 10-147 mostly one lower than the Hebrew numbering)\n")
+        f.write("%s\n" % NOTES.get(version, "verse numbers are this version's own"))
         about = os.path.join(os.path.dirname(os.path.abspath(src)), os.path.basename(src).replace("_vpl.txt", "_about.htm"))
         if os.path.exists(about):
             t = open(about, encoding="utf-8", errors="replace").read()

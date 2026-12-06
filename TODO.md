@@ -1869,11 +1869,21 @@ value. Tests: `bibletest` (19 checks, on a public domain sample in
 +1 KB RAM. The source zip is kept outside the repo
 (`plan2040_ideas/bible-sources/`).
 
+**The KJV, 2026-12-06 (branch `kjv`; Leon chose `eng-kjv` of eBible's
+three):** the 1769 Oxford text with the Apocrypha (80 books), folder
+`kjv`: `bible -v kjv ps 23`. Converter: ¶ dropped, æ -> ae, the brackets
+round the translators' added words dropped (KJV only: the Douay-Rheims'
+brackets are cross-references), a README note per version. `bible`: 7
+more books (`esthergreek azariah susanna bel 1esdras 2esdras manasseh`);
+a book a version lacks says so: `Susanna: not in dra (Daniel 13 there)`
+(found by listing the book's folder). Tests: a KJV sample
+`tests/host/bible-sample-kjv.txt`, 6 more checks in `bibletest`.
+
 **Open:**
 - A chapter costs 0.25 s on the board (a 9P round trip per verse): the
   client could ask for several verses at once (it sends up to 8 requests
   in one burst).
-- The KJV and Dutch texts; search (`bible -s 'eternal life'`); the book
+- Dutch texts; search (`bible -s 'eternal life'`); the book
   titles and "about" texts per version; `bible` without `/n/pc`, from a
   board's own flash disk later.
 

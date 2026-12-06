@@ -17,15 +17,15 @@ int prog_usage(const char *) { werrstr("usage: %.*s", (int)strcspn(reg[0]->help,
 void prog_bible_register(void);
 
 // The sample: "JOH 3:16 text" lines, as the paths tools/bible makes.
-static struct { char path[48]; char text[700]; } verse[300];
+static struct { char path[48]; char text[700]; } verse[320];
 static int nverse;
 static const char *code2name(const char *c)
 {
-    static const char *map[][2] = {{"JOH", "john"}, {"PSA", "psalms"}, {"1JO", "1john"}, {"TOB", "tobit"}};
+    static const char *map[][2] = {{"JOH", "john"}, {"PSA", "psalms"}, {"1JO", "1john"}, {"TOB", "tobit"}, {"SUS", "susanna"}};
     for (auto &m : map) if (!strcmp(c, m[0])) return m[1];
     return 0;
 }
-static void load(const char *file)
+static void load(const char *file, const char *version = "dra")
 {
     FILE *f = fopen(file, "r");
     char line[800];
@@ -34,7 +34,7 @@ static void load(const char *file)
         char code[8]; int ch, v, off;
         if (sscanf(line, "%7s %d:%d %n", code, &ch, &v, &off) != 3) continue;
         line[strcspn(line, "\n")] = 0;
-        snprintf(verse[nverse].path, sizeof verse[0].path, "files/dra/%s/%d/%d", code2name(code), ch, v);
+        snprintf(verse[nverse].path, sizeof verse[0].path, "files/%s/%s/%d/%d", version, code2name(code), ch, v);
         snprintf(verse[nverse].text, sizeof verse[0].text, "%s\n", line + off);
         nverse++;
     }
@@ -56,9 +56,15 @@ static int pc_read(const char *name, char *b, int len)
 static int pc_list(int, char *, int, int *) { return -1; }
 static int pc_listdir(const char *dir, int i, char *n, int nl, int *sz)
 {
-    if (strcmp(dir, "files/dra") || i > 0) return -1;     // only the version folder exists
-    snprintf(n, nl, "john/"); *sz = 0;
-    return 0;
+    // a folder exists if some verse is inside it; its first entry is enough here
+    if (i > 0) return -1;
+    int dl = strlen(dir);
+    for (int k = 0; k < nverse; k++)
+        if (!strncmp(verse[k].path, dir, dl) && verse[k].path[dl] == '/') {
+            snprintf(n, nl, "%s", verse[k].path + dl + 1); *sz = 0;
+            return 0;
+        }
+    return -1;
 }
 static int nope(void) { return -1; }
 static int nodf(int *, int *) { return -1; }
@@ -87,6 +93,7 @@ int main()
     printf("-- without /n/pc\n");
     run("john 3:16", "bible: the Bible is on the PC");
     load("bible-sample.txt");
+    load("bible-sample-kjv.txt", "kjv");
     fs_mount(&pc);
 
     printf("-- one verse, a range, a chapter\n");
@@ -111,7 +118,16 @@ int main()
     run("john 22", "bible: John 22: no such chapter");
     run("john 3:40", "bible: John 3:40: no such verse");
     run("john three", "bible: 'three': a chapter");
-    run("-v kjv john 3:16", "bible: kjv: no such version in /n/pc/files");
+    run("-v nab john 3:16", "bible: nab: no such version in /n/pc/files");
+    printf("-- the King James Version (2026-12-06)\n");
+    run("-v kjv john 3:16", "John 3:16  For God so loved the world, that he gave his only begotten Son, that\n"
+                            "           whosoever believeth in him should not perish, but have everlasting\n"
+                            "           life.\n");
+    run("-v kjv ps 23:1-2", "Psalm 23\n  1  A Psalm of David. The LORD is my shepherd; I shall not want.\n");
+    run("-v kjv sus 1:1", "Susanna 1:1  There dwelt a man in Babylon, called Joacim:\n");
+    run("sus 1:1", "bible: Susanna: not in dra (Daniel 13 there)\n");
+    run("-v kjv tob 1:1", "bible: Tobit: not in kjv\n");          // (not in this small sample)
+    run("1esd 1:1", "bible: 1 Esdras: not in dra\n");
     run("john", "bible: usage: bible");
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;

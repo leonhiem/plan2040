@@ -9,7 +9,7 @@
  *   % bible jn 3:1-3            a range, verse numbers in front
  *   % bible john 3              the whole chapter
  *   % bible ps 118:42-          from verse 42 to the end of the chapter
- *   % bible -v kjv john 3:16    another version (default: dra)
+ *   % bible -v kjv john 3:16    another version (default: dra; kjv since 2026-12-06)
  *
  * A lookup program, as Plan 9's dict: the reference as people write it,
  * not a path. The text is a file per verse on the PC, made by tools/bible
@@ -40,6 +40,7 @@ typedef struct {
     const char *name;            // in the path
     const char *abbr;            // the usual short form
     const char *title;           // in the output
+    const char *in_dra;          // a book the Douay-Rheims has inside another: where
 } Book;
 
 static const Book books[] = {
@@ -49,16 +50,22 @@ static const Book books[] = {
     {"2samuel", "2sam", "2 Samuel"}, {"1kings", "1kgs", "1 Kings"}, {"2kings", "2kgs", "2 Kings"},
     {"1chronicles", "1chr", "1 Chronicles"}, {"2chronicles", "2chr", "2 Chronicles"},
     {"ezra", "ezra", "Ezra"}, {"nehemiah", "neh", "Nehemiah"}, {"tobit", "tob", "Tobit"},
-    {"judith", "jdt", "Judith"}, {"esther", "esth", "Esther"}, {"job", "job", "Job"},
+    {"judith", "jdt", "Judith"}, {"esther", "esth", "Esther"},
+    {"esthergreek", "addesth", "Esther (Greek)", "Esther 10:4-16:24"}, {"job", "job", "Job"},
     {"psalms", "ps", "Psalm"}, {"proverbs", "prov", "Proverbs"}, {"ecclesiastes", "eccl", "Ecclesiastes"},
     {"song", "song", "Song of Songs"}, {"wisdom", "wis", "Wisdom"}, {"sirach", "sir", "Sirach"},
     {"isaiah", "isa", "Isaiah"}, {"jeremiah", "jer", "Jeremiah"}, {"lamentations", "lam", "Lamentations"},
     {"baruch", "bar", "Baruch"}, {"ezekiel", "ezek", "Ezekiel"}, {"daniel", "dan", "Daniel"},
+    {"azariah", "azar", "Prayer of Azariah", "Daniel 3:24-90"}, {"susanna", "sus", "Susanna", "Daniel 13"},
+    {"bel", "bel", "Bel and the Dragon", "Daniel 14"},
     {"hosea", "hos", "Hosea"}, {"joel", "joel", "Joel"}, {"amos", "amos", "Amos"},
     {"obadiah", "obad", "Obadiah"}, {"jonah", "jonah", "Jonah"}, {"micah", "mic", "Micah"},
     {"nahum", "nah", "Nahum"}, {"habakkuk", "hab", "Habakkuk"}, {"zephaniah", "zeph", "Zephaniah"},
     {"haggai", "hag", "Haggai"}, {"zechariah", "zech", "Zechariah"}, {"malachi", "mal", "Malachi"},
     {"1maccabees", "1macc", "1 Maccabees"}, {"2maccabees", "2macc", "2 Maccabees"},
+    // the rest of the KJV's Apocrypha (2026-12-06): not in the Douay-Rheims
+    {"1esdras", "1esd", "1 Esdras"}, {"2esdras", "2esd", "2 Esdras"},
+    {"manasseh", "prman", "Prayer of Manasseh"},
     {"matthew", "mt", "Matthew"}, {"mark", "mk", "Mark"}, {"luke", "lk", "Luke"}, {"john", "jn", "John"},
     {"acts", "acts", "Acts"}, {"romans", "rom", "Romans"}, {"1corinthians", "1cor", "1 Corinthians"},
     {"2corinthians", "2cor", "2 Corinthians"}, {"galatians", "gal", "Galatians"},
@@ -211,7 +218,13 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
         char nm[FS_NAME_MAX];
         if (fs_list(path, 0, nm, sizeof(nm), &size) < 0)
             werrstr("%s: no such version in %s", version, TEXT);
-        else if (read_verse(version, b, ch, 1, text, sizeof(text)) < 0)
+        else if (snprintf(path, sizeof(path), "%s/%s/%s", TEXT, version, b->name),
+                 fs_list(path, 0, nm, sizeof(nm), &size) < 0) {             // no folder: no book
+            if (b->in_dra && !strcmp(version, "dra"))
+                werrstr("%s: not in dra (%s there)", b->title, b->in_dra);
+            else
+                werrstr("%s: not in %s", b->title, version);
+        } else if (read_verse(version, b, ch, 1, text, sizeof(text)) < 0)
             werrstr("%s %d: no such chapter", b->title, ch);
         else
             werrstr("%s %d:%d: no such verse", b->title, ch, from);
@@ -247,7 +260,7 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     return n;
 }
 
-static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end)"};
+static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end).\nVersions: dra (the Douay-Rheims, the default), kjv: bible -v kjv ps 23"};
 
 void prog_bible_register(void)
 {

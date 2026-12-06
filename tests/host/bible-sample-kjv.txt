@@ -1,0 +1,11 @@
+# A sample of the King James Version, 1769 text (eBible.org eng-kjv, public domain), as tools/bible makes it, for bibletest
+JOH 3:16 For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.
+JOH 3:17 For God sent not his Son into the world to condemn the world; but that the world through him might be saved.
+PSA 23:1 A Psalm of David. The LORD is my shepherd; I shall not want.
+PSA 23:2 He maketh me to lie down in green pastures: he leadeth me beside the still waters.
+PSA 23:3 He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.
+PSA 23:4 Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.
+PSA 23:5 Thou preparest a table before me in the presence of mine enemies: thou anointest my head with oil; my cup runneth over.
+PSA 23:6 Surely goodness and mercy shall follow me all the days of my life: and I will dwell in the house of the LORD for ever.
+SUS 1:1 There dwelt a man in Babylon, called Joacim:
+SUS 1:2 And he took a wife, whose name was Susanna, the daughter of Chelcias, a very fair woman, and one that feared the Lord.

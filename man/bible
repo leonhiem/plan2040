@@ -23,7 +23,8 @@ DESCRIPTION
      isa jer lam bar ezek dan hos joel amos obad jonah mic nah hab zeph
      hag zech mal 1macc 2macc mt mk lk jn acts rom 1cor 2cor gal eph phil
      col 1thess 2thess 1tim 2tim titus phlm heb jas 1pet 2pet 1jn 2jn 3jn
-     jude rev), or any beginning that fits only one book (joh). "1 john"
+     jude rev; the KJV's Apocrypha also addesth azar sus bel 1esd 2esd
+     prman), or any beginning that fits only one book (joh). "1 john"
      with a space works too. An ambiguous beginning gives the choices:
           bible: 'jo': joshua, job, joel, jonah, john?
 
@@ -31,7 +32,14 @@ DESCRIPTION
      "1 Kings" is 1samuel, its "Apocalypse" revelation. The verse numbers
      are the version's own: the Douay-Rheims follows the Vulgate, so its
      Psalm 22 is "The Lord ruleth me" (Psalms 10-147 mostly one lower
-     than in Bibles numbered after the Hebrew).
+     than in Bibles numbered after the Hebrew); the KJV's Psalm 23 is
+     "The LORD is my shepherd".
+
+     Books are arranged as each version has them. The KJV has Susanna,
+     Bel and the Dragon, the Prayer of Azariah and the rest of Esther as
+     books of their own; the Douay-Rheims has them inside Daniel and
+     Esther, and says where:
+          bible: Susanna: not in dra (Daniel 13 there)
 
      One output is at most 4 KB. A longer chapter stops at a whole verse
      and says where to go on:
@@ -41,6 +49,11 @@ VERSIONS
      dra    the Douay-Rheims, 1899 American edition of Challoner's
             revision (from the Latin Vulgate; Catholic, 73 books).
             Public domain; from eBible.org, engDRA.
+     kjv    the King James Version (1611), the 1769 Oxford text, with
+            the Apocrypha (80 books). Psalms numbered after the Hebrew.
+            The words the translators added (italics in print) are
+            plain words here. Public domain (outside the UK, where the
+            Crown holds a patent); from eBible.org, eng-kjv.
      Only public domain texts are part of the project.
 
 FILES
@@ -53,7 +66,8 @@ ERRORS
      bible: John 22: no such chapter
      bible: John 3:40: no such verse
      bible: 'xyz': not a book (genesis, gen, jn, 1john, ...)
-     bible: kjv: no such version in /n/pc/files
+     bible: Susanna: not in dra (Daniel 13 there)
+     bible: nab: no such version in /n/pc/files
      Without /n/pc it says how to import it.
 
 SEE ALSO
