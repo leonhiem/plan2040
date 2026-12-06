@@ -989,29 +989,38 @@ Latin Vulgate: Catholic, 73 books; public domain, from eBible.org,
 `engDRA`), one file per verse on the PC, looked up by reference on a
 board. Since 2026-12-06 also the King James Version (`kjv`: the 1769
 text with the Apocrypha, 80 books; public domain, from eBible.org,
-`eng-kjv`):
+`eng-kjv`), and the Petrus Canisius translation (`can`: the Dutch
+Catholic translation of 1939, 73 books; public domain, from eBible.org,
+`nld1939`), **the default**, with Dutch book names. All three versions
+are public domain.
 
 ```
-alpha% bible john 3:16
+alpha% bible joh 3:16            # the Canisius, the default
+Johannes 3:16  Want zo lief heeft God de wereld gehad, dat Hij zijn eengeboren
+               Zoon heeft gegeven: opdat allen die in Hem geloven, niet
+               verloren zouden gaan, maar het eeuwige leven zouden hebben.
+alpha% bible -v dra john 3:16
 John 3:16  For God so loved the world, as to give his only begotten Son; that
            whosoever believeth in him, may not perish, but may have life
            everlasting.
 alpha% bible jn 3:16-18          # a range, verse numbers in front
-alpha% bible john 3              # the chapter (more than 4 KB: it says where to go on)
+alpha% bible -v dra john 3       # the chapter (more than 4 KB: it says where to go on)
 ...
 33  He that hath received his testimony, hath set to his seal that God is true.
-(more: bible jn 3:34-)
-alpha% bible ps 22               # the Vulgate's numbering: "The Lord ruleth me"
+(more: bible -v dra jn 3:34-)
+alpha% bible -v dra ps 22        # the Vulgate's numbering: "The Lord ruleth me"
 alpha% bible -v kjv ps 23        # the KJV: "The LORD is my shepherd"
 alpha% bible sus 1:1
-bible: Susanna: not in dra (Daniel 13 there)
+bible: Susanna: not in can (Daniel 13 there)
+alpha% echo dra > /fram/bible     # another default (rm /fram/bible: the Canisius again)
 ```
 
 - **The text** is made on the PC by `tools/bible` from eBible.org's
   verse-per-line file: `~/plan2040-pc/<version>/<book>/<chapter>/<verse>`
   (73 books, 1,334 chapters, 35,811 verses for `dra`; 146 MB on disk, as
-  every file takes a 4 KB block; `kjv` 80 books, 36,822 verses, 150 MB).
-  `tools/bible engDRA_vpl.txt dra`, `tools/bible eng-kjv_vpl.txt kjv`;
+  every file takes a 4 KB block; `kjv` 80 books, 36,822 verses, 150 MB;
+  `can` 73 books, 35,335 verses, 144 MB). `tools/bible engDRA_vpl.txt
+  dra`, `tools/bible eng-kjv_vpl.txt kjv`, `tools/bible nld1939_vpl.txt can`;
   building again replaces only a folder it made. A board reads it through
   `/n/pc` (`import /dev/usb9p /n/pc`, `tools/p9pc` on the PC).
 - **Books**: the full name (`john`, `1samuel`), the usual short form
@@ -1020,10 +1029,21 @@ bible: Susanna: not in dra (Daniel 13 there)
   Douay-Rheims' "1 Kings" is `1samuel`, its "Apocalypse" `revelation`.
   The KJV's Apocrypha add `esthergreek` (`addesth`), `azariah`,
   `susanna`, `bel`, `1esdras`, `2esdras` and `manasseh` (`prman`); a book
-  a version doesn't have says so, and where the Douay-Rheims has it.
+  a version doesn't have says so, and where the Douay-Rheims or the
+  Canisius has it.
+- **Dutch names** in every version: the Canisius' titles (`johannes`,
+  `1koningen`, `apokalyps`) and the usual short forms (`joh`, `1kon`,
+  `hand`, `1kor`, `apk`, `re` Rechters, `ez` Ezechiel, `jud` Judas). The
+  Canisius shows its titles in Dutch (`Johannes 3:16`), the others in
+  English.
+- **The default version** is `can`; another one goes in `/fram/bible`, one
+  word (`echo dra > /fram/bible`). `(more: ...)` repeats a `-v` typed.
 - **Plain ASCII**: the converter straightens quotes, writes æ as ae
-  ("Caesar"), drops the KJV's paragraph marks (¶) and the brackets around
-  the words its translators added (italics in print).
+  ("Caesar") and accented letters plain (the Canisius' "Daniël", "één":
+  Daniel, een), drops the KJV's paragraph marks (¶) and the brackets
+  around the words the KJV's and the Canisius' translators added. A few
+  section headings stand inside the Canisius' verses, as in eBible's
+  source (Sirach, Daniel 13:1).
 - **Verse numbers are the version's own**: the Douay-Rheims' Psalms follow
   the Vulgate (Psalms 10-147 mostly one lower than in Hebrew-based Bibles).
 - **At most 4 KB** (one pipe buffer): a long chapter stops at a whole verse
@@ -3073,6 +3093,20 @@ alpha; `~/plan2040-pc/kjv` made by `tools/bible` from eBible.org `eng-kjv`):
 | `bible -v kjv sus 1` | ok: Susanna a book of its own; verses 1-33, `(more: bible sus 1:34-)` |
 | `bible sus 1:1`, `bible 1esd 1:1`, `bible -v nab john 3:16` | ok: `Susanna: not in dra (Daniel 13 there)`, `1 Esdras: not in dra`, `nab: no such version in /n/pc/files` |
 | `help bible`, `man bible` | ok: the versions dra and kjv; the page 3.6 KB, one part |
+
+**2026-12-06, the Canisius** (branch `canisius`, build "canisius 1" on
+alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
+
+| Test | Result |
+|---|---|
+| `bible joh 3:16`, `bible ps 23`, `bible 1 kor 13` | ok: the Canisius as the default (no `/fram/bible`), Dutch titles, plain ASCII |
+| `bible jo 3:16`, `bible sus 1:1` | ok: `'jo': jozua, job, joel, jonas, johannes?`, `Susanna: not in can (Daniel 13 there)` |
+| `bible dan 13:1` | ok: with the source's heading "Supplement. ..." inside the verse, as expected |
+| `bible -v kjv joh 3:16` | ok: `John 3:16`, the English title for the KJV |
+| `bible -v dra ps 118` | ok: verses 1-49, `(more: bible -v dra ps 118:50-)`: the `-v` kept |
+| `echo dra > /fram/bible`, `bible joh 3:16` | ok: the Douay-Rheims |
+| `echo nab > /fram/bible`, `bible joh 3:16`; `rm /fram/bible` | ok: `nab (the default, in /fram/bible): no such version in /n/pc/files`; the Canisius again |
+| `help bible`, `man bible` | ok: the versions, Dutch names, `/fram/bible`; the page 5 KB: `(more: man bible 2)` |
 
 ## `bringup` — board test
 

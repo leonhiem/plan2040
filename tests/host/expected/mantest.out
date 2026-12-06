@@ -12,10 +12,18 @@ wc [-l]
 ok   % man    (66 bytes)
 man <name>, the pages:
 bible calc cpu import man proc serve shell
-ok   % man bible   (3624 bytes)
+ok   % man bible   (3068 bytes)
 BIBLE(1)                         plan2040                           BIBLE(1)
 
 NAME
+     ...
+     with the -v you typed, if any: (more: bible -v kjv sus 1:34-).
+
+(more: man bible 2)
+ok   % man bible 2   (2145 bytes)
+VERSIONS
+     can    De Heilige Schrift, Petrus Canisiusvertaling (1939): the
+            Dutch Catholic translation from the original languages (73
      ...
 BUGS
      Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33

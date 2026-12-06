@@ -95,7 +95,8 @@ int main()
     fs_mount(&pc);
     printf("-- the pages\n");
     run("", "man <name>, the pages:\nbible calc cpu import man proc serve shell\n");
-    run("bible", "BIBLE(1) ", "\nSYNOPSIS\n", "     verses holds the board 0.25 s. No search yet.\n");
+    run("bible", "BIBLE(1) ", "\nSYNOPSIS\n", "(more: man bible 2)\n");    // 5 KB since the Canisius
+    run("bible 2", "", "FILES\n", "     verses holds the board 0.25 s. No search yet.\n");
     reads = 0;
     run("calc", "CALC(1) ", "\nWORDS\n", "(more: man calc 2)\n");          // 4.5 KB: two parts
     printf("     (%d reads of at most 1 KB)\n", reads);

@@ -1879,11 +1879,23 @@ a book a version lacks says so: `Susanna: not in dra (Daniel 13 there)`
 (found by listing the book's folder). Tests: a KJV sample
 `tests/host/bible-sample-kjv.txt`, 6 more checks in `bibletest`.
 
+**The Canisius, 2026-12-06 (branch `canisius`; Leon: "I often use
+Canisius"):** De Heilige Schrift, Petrus Canisiusvertaling 1939 (eBible.org
+`nld1939`, "Public Domain": the publisher, KVO and KBS raised no
+objection), folder `can`, **the default version** (another in
+`/fram/bible`, one word). Plain ASCII (accents dropped: Leon, no UTF-8).
+Dutch titles and short forms for every book, understood in every version;
+the Canisius shows its own titles (`Johannes 3:16`). `(more: ...)` now
+repeats a typed `-v`. The source has a few section headings inside verses
+(Sirach, Daniel 13:1), not marked even in its USFM: left as they are.
+Tests: `tests/host/bible-sample-can.txt`, a fake `/fram/bible`, 12 more
+checks in `bibletest`.
+
 **Open:**
 - A chapter costs 0.25 s on the board (a 9P round trip per verse): the
   client could ask for several verses at once (it sends up to 8 requests
   in one burst).
-- Dutch texts; search (`bible -s 'eternal life'`); the book
+- Search (`bible -s 'eternal life'`); the book
   titles and "about" texts per version; `bible` without `/n/pc`, from a
   board's own flash disk later.
 

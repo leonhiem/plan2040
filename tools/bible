@@ -7,6 +7,7 @@ bible: a Bible text, one file per verse, for the boards to read over 9P
 
     tools/bible engDRA_vpl.txt dra       ->  ~/plan2040-pc/dra/john/3/16
     tools/bible eng-kjv_vpl.txt kjv      ->  ~/plan2040-pc/kjv/john/3/16
+    tools/bible nld1939_vpl.txt can      ->  ~/plan2040-pc/can/john/3/16
     alpha% cat /n/pc/files/dra/john/3/16
     For God so loved the world, as to give his only begotten Son; ...
 
@@ -15,7 +16,8 @@ The text: eBible.org's "BibleWorks import (VPL)" file, one verse a line,
 the project (the Douay-Rheims first: eBible.org, engDRA, "Public
 Domain"; the King James Version, 2026-12-06: eBible.org, eng-kjv, the
 1769 text with the Apocrypha, "Public Domain", the Crown's patent in the
-UK aside).
+UK aside; the Petrus Canisius translation, 2026-12-06: eBible.org,
+nld1939, "Public Domain").
 
 The tree: <folder>/<version>/<book>/<chapter>/<verse>, each file the
 verse and a newline, plain ASCII (curly quotes straightened). Book names
@@ -69,15 +71,16 @@ BOOKS = [
     ("3JO", "3john"), ("JUD", "jude"), ("REV", "revelation"),
 ]
 NAME = dict(BOOKS)
+NAME["DNG"] = "daniel"          # the Canisius: Daniel with its Greek parts (13, 14) as one book
 MARK = ".made-by-tools-bible"
 LINE = re.compile(r"^(\S+) (\d+):(\d+) (.*)$")
 SAME = {"’": "'", "‘": "'", "“": '"', "”": '"', "—": "--", "–": "-", " ": " ",
-        "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe", "¶": ""}
+        "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe", "¶": "", "…": "..."}
 
 # Versions whose [brackets] mark the translators' added words (italics in
 # print): the brackets go, the words stay. (The Douay-Rheims' brackets are
 # cross-references, "[1 Kings 24]": they stay.)
-NO_BRACKETS = {"kjv"}
+NO_BRACKETS = {"kjv", "can"}
 
 # What each version's README says about it (verse numbers, edition).
 NOTES = {
@@ -89,6 +92,13 @@ NOTES = {
            "Susanna, Bel and the Prayer of Azariah are books of their own. "
            "The words the translators added (in italics in print, [in brackets] in the source) "
            "are plain words here",
+    "can": "De Heilige Schrift, Petrus Canisiusvertaling (1939), the Dutch Catholic translation "
+           "from the original languages. Public domain (eBible.org nld1939: the original publisher, "
+           "the KVO and the KBS raised no objection, and by the legal terms it is free of copyright). "
+           "The Psalms are numbered after the Hebrew, as in the KJV; Susanna and Bel "
+           "are Daniel 13 and 14. Accents written as plain letters (Daniel, een); the translators' "
+           "added words without their brackets. A few section headings stand inside verses, as in "
+           "the source (Sirach, Daniel 13:1)",
 }
 
 

@@ -1,7 +1,8 @@
 // tests/host/bibletest.cpp — bible (prog/bible.cpp), 2026-12-05: the real
 // program and file layer, the text from a fake /n/pc mount that serves a
 // sample of the Douay-Rheims (bible-sample.txt) as tools/bible lays it out:
-// files/dra/<book>/<chapter>/<verse>.
+// files/dra/<book>/<chapter>/<verse>; since 2026-12-06 also samples of the
+// KJV and the Canisius, and a fake /fram holding /fram/bible (the default).
 #include <stdint.h>
 uint64_t fake_now = 0;
 #include "kernel/prog.h"
@@ -21,7 +22,8 @@ static struct { char path[48]; char text[700]; } verse[320];
 static int nverse;
 static const char *code2name(const char *c)
 {
-    static const char *map[][2] = {{"JOH", "john"}, {"PSA", "psalms"}, {"1JO", "1john"}, {"TOB", "tobit"}, {"SUS", "susanna"}};
+    static const char *map[][2] = {{"JOH", "john"}, {"PSA", "psalms"}, {"1JO", "1john"}, {"TOB", "tobit"}, {"SUS", "susanna"},
+                                   {"DAN", "daniel"}, {"1CO", "1corinthians"}};
     for (auto &m : map) if (!strcmp(c, m[0])) return m[1];
     return 0;
 }
@@ -67,8 +69,18 @@ static int pc_listdir(const char *dir, int i, char *n, int nl, int *sz)
     return -1;
 }
 static int nope(void) { return -1; }
+
+// /fram with one file, bible: the default version ("" = no such file)
+static char myversion[16];
+static int fram_read(const char *name, char *b, int len)
+{
+    if (strcmp(name, "bible") || !myversion[0]) { werrstr("'%s': file does not exist", name); return -1; }
+    snprintf(b, len, "%s\n", myversion);
+    return (int)strlen(b);
+}
 static int nodf(int *, int *) { return -1; }
 static const mount_t pc = { "/n/pc", pc_read, 0, 0, pc_list, nope, nodf, 0, 0, pc_listdir, 0 };
+static const mount_t fram = { "/fram", fram_read, 0, 0, pc_list, nope, nodf, 0, 0, 0, 0 };
 
 static int fails;
 static void run(const char *line, const char *expect_start, const char *expect_in = 0)
@@ -94,7 +106,10 @@ int main()
     run("john 3:16", "bible: the Bible is on the PC");
     load("bible-sample.txt");
     load("bible-sample-kjv.txt", "kjv");
+    load("bible-sample-can.txt", "can");
     fs_mount(&pc);
+    fs_mount(&fram);
+    snprintf(myversion, sizeof myversion, "dra");         // these checks: the Douay-Rheims
 
     printf("-- one verse, a range, a chapter\n");
     run("john 3:16", "John 3:16  For God so loved the world, as to give his only begotten Son; that\n"
@@ -129,6 +144,22 @@ int main()
     run("-v kjv tob 1:1", "bible: Tobit: not in kjv\n");          // (not in this small sample)
     run("1esd 1:1", "bible: 1 Esdras: not in dra\n");
     run("john", "bible: usage: bible");
+    printf("-- (more: ...) keeps the -v typed\n");
+    run("-v dra ps 118", "Psalm 118\n  1  ", "(more: bible -v dra ps 118:");
+    printf("-- the Canisius, the default without /fram/bible; Dutch names (2026-12-06)\n");
+    myversion[0] = 0;
+    run("joh 3:16", "Johannes 3:16  Want zo lief heeft God de wereld gehad, dat Hij zijn eengeboren\n");
+    run("john 3:16-17", "Johannes 3\n16  Want zo lief");
+    run("ps 23:1-2", "Psalm 23\n  1  Een psalm van David. Mijn Herder is Jahweh!");
+    run("1 kor 13:1", "1 Korintiers 13:1  ");
+    run("1korintiers 13:2", "1 Korintiers 13:2  ");
+    run("dan 13:2", "Daniel 13:2  Hij had zich een vrouw genomen, Susanna genaamd");
+    run("sus 1:1", "bible: Susanna: not in can (Daniel 13 there)\n");
+    run("jo 3:16", "bible: 'jo': jozua, job, joel, jonas, johannes?");
+    run("hand 1:1", "bible: Handelingen: not in can\n");               // (not in this small sample)
+    run("-v kjv joh 3:16", "John 3:16  For God so loved");             // the version's own language
+    snprintf(myversion, sizeof myversion, "nab");
+    run("joh 3:16", "bible: nab (the default, in /fram/bible): no such version in /n/pc/files\n");
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }

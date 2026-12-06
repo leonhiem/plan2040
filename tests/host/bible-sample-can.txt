@@ -1,0 +1,9 @@
+# A sample of the Petrus Canisius translation, 1939 (eBible.org nld1939, public domain), as tools/bible makes it, for bibletest
+JOH 3:16 Want zo lief heeft God de wereld gehad, dat Hij zijn eengeboren Zoon heeft gegeven: opdat allen die in Hem geloven, niet verloren zouden gaan, maar het eeuwige leven zouden hebben.
+JOH 3:17 Want God heeft zijn Zoon in de wereld gezonden, niet om de wereld te oordelen, maar opdat de wereld door Hem zou worden gered.
+PSA 23:1 Een psalm van David. Mijn Herder is Jahweh! het ontbreekt mij aan niets:
+PSA 23:2 Hij laat mij rusten in groene beemden;
+DAN 13:1 Supplement. Verdere gebeurtenissen uit het leven van Daniel. Daniel en Susanna 1. Susanna en haar belagers. Er woonde toen in Babel een man, die Joakim heette.
+DAN 13:2 Hij had zich een vrouw genomen, Susanna genaamd, de dochter van Helkias. Ze was buitengewoon schoon en godvrezend;
+1CO 13:1 Al spreek ik de talen van mensen en engelen, Maar ik heb de liefde niet: Ik ben een rinkelend bekken, Of een rammelend cymbaal.
+1CO 13:2 Al heb ik de gave der profetie, Al bezit ik alle geheimen en kennis, Al heb ik het volle geloof, dat bergen verzet: Zonder liefde ben ik niets.
