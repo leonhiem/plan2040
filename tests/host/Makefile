@@ -41,7 +41,8 @@ tasktest:  tasktest.cpp  $(P)/kernel/task.cpp $(P)/dev/sysstat.cpp $(P)/kernel/f
 imptest:   imptest.cpp   $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 luttest:   luttest.cpp   $(P)/apps/babywarmer/ntclut.cpp $(P)/kernel/errstr.cpp
 $(UNIT):
-	$(CXX) -Wall -I fake -I $(P) -I $(P)/apps/babywarmer -o $@ $^
+	$(CXX) -Wall -I fake -I $(P) -I $(P)/apps/babywarmer -o $@ $^ $(LIBS_$@)
+LIBS_calctest = -pthread   # a thread moves the fake clock on: calc's 0.5 s limit
 
 BW  = $(P)/apps/babywarmer
 outtest:  outtest.cpp  $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp $(BW)/heater.cpp $(BW)/seg7.cpp $(BW)/dev/heater.cpp $(BW)/dev/relay.cpp $(BW)/dev/alarm.cpp $(BW)/dev/seg7.cpp

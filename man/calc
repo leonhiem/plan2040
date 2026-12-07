@@ -47,6 +47,15 @@ WORDS
      over           copy the second to the top    1 2 over -> 1 2 1
      rot            the third to the top          1 2 3 rot -> 2 3 1
      clear          empty the stack
+     mod            y x mod: the remainder, with the sign of x (as the
+                    HP48): 7 3 mod is 1, -7 3 mod is 2
+     abs ip fp      without sign; integer part; fraction part (-2.5: -2, -0.5)
+     min max        the smaller, the larger of two
+     lt le gt ge    tests: y x lt is 1 if y < x, else 0; le <=, gt >, ge >=,
+     eq ne          eq equal, ne not equal (the names of Unix test's -lt
+                    ...; in calc -i also < <= > >= == !=, but at the prompt
+                    < and > are the shell's, so there the names)
+     and or not     on tests: 0 is false, any other number true
      sto <name>     take the top number and keep it under <name>
      rcl <name>     put a copy of <name>'s number on the stack
      purge <name>   forget <name>
@@ -95,11 +104,11 @@ PROGRAMS
      calc def par <words>     again: replaces it
      calc purge par           away
 
-     Only words in a row: no if, no loops (perhaps later). Every word must
-     be known when the program is made, so a typing mistake is said at
-     once. A program can't take the name of one of calc's own words or of
-     a stored number, nor use itself. A mistake inside a program says the
-     program's name in front, and the line is undone as always:
+     Every word must be known when the program is made, so a typing
+     mistake is said at once. A program can't take the name of one of
+     calc's own words or of a stored number, nor use itself. A mistake
+     inside a program says the program's name in front, and the line is
+     undone as always:
           calc: hyp: sqrt: a negative number (-4)
 
      The programs are kept in /fram/calc.prog, one per line, plain text:
@@ -108,6 +117,107 @@ PROGRAMS
      So cat shows them, cat >> /fram/calc.prog adds one by hand, and
      cp /fram/calc.prog /n/alpha/fram/calc.prog gives another board all
      of them. At most 32 programs, and 1 KB together.
+
+IF AND LOOPS
+     As on the HP48, in a program or on a line (since 2026-12-07):
+
+          if <test> then <words> [else <words>] end
+          <from> <to> for <name> <words> next
+          while <test> repeat <words> end
+          do <words> until <test> end
+
+     A test is the number it leaves on the stack: 0 is false, any other
+     true. Then, repeat and until take it off. Inside a for, its name
+     puts the counter on the stack; the counter goes from <from> to <to>
+     in steps of 1, and the words aren't done at all if <from> is the
+     larger. They nest: an if inside a for inside a while.
+
+          calc -5 if dup 0 lt then neg end          5: no sign
+          calc 0 1 100 for n n + next               5050: 1 + 2 + ... + 100
+          calc def fact 1 swap 1 swap for i i * next
+          calc 5 fact                               120
+          calc def gcd while dup 0 ne repeat swap over mod end drop
+          calc 12 18 gcd                            6, the largest divisor
+          calc 1 do 2 * until dup 100 gt end        128: doubled past 100
+
+     How they work, word by word: HOW THE EXAMPLES WORK, below.
+
+     The structure is checked before a word is done (in a def: when the
+     program is made):
+          calc: 'if' without 'end'
+          calc: 'end' where 'then' was expected (after 'if')
+     A for's name must be new: not a word of calc's, a program or a
+     stored number, nor the name of the for around it.
+
+     While calc runs, the board does nothing else. A line that takes
+     longer than 0.5 s is stopped and undone, as any mistake:
+          calc: forever: stopped after 0.5 s (a loop that doesn't end?)
+
+HOW THE EXAMPLES WORK
+     Word by word; the stack after each one, its top at the right.
+
+     calc clear -5 if dup 0 lt then neg end: a number without its sign.
+
+          word      what it does                              stack after
+          clear     empty the stack                           (empty)
+          -5        a number                                  -5
+          if        marks where the test starts               -5
+          dup       copy the top: the test uses one up        -5 -5
+          0         a number                                  -5 -5 0
+          lt        less than: is -5 < 0? yes: 1              -5 1
+          then      takes the 1: true, so on to end           -5
+          neg       change the sign                           5
+          end       the end of the if                         5
+
+     With 5 instead of -5, lt gives 0, then jumps past end, and the 5
+     stays as it is.
+
+     calc def fact 1 swap 1 swap for i i * next makes a program, fact
+     (the factorial, 5! = 1 x 2 x 3 x 4 x 5); nothing is calculated yet.
+     calc 5 fact runs it:
+
+          word      what it does                              stack after
+          5         a number                                  5
+          1         the product so far starts at 1            5 1
+          swap      swap the top two                          1 5
+          1         where the counter starts                  1 5 1
+          swap      again: now "from 1 to 5"                  1 1 5
+          for i     takes 1 and 5: count i from 1 to 5        1
+          i         the counter (the first time: 1)           1 1
+          *         multiply                                  1
+          next      i is 2; 2 <= 5, so back after "for i"     1
+          i *       1 x 2                                     2
+          next i *  x 3                                       6
+          next i *  x 4                                       24
+          next i *  x 5                                       120
+          next      i is 6, past 5: the loop ends             120
+
+     The two swaps turn "5" into "product 1, from 1, to 5": for takes
+     its from and to off the top, the product stays under them.
+
+     calc def gcd while dup 0 ne repeat swap over mod end drop makes gcd,
+     the greatest common divisor, by Euclid's method (about 300 BC):
+     replace the pair a b by b and a mod b until b is 0; then a is the
+     answer. Mod is the remainder: 12 mod 18 is 12, 18 mod 12 is 6.
+     calc 12 18 gcd:
+
+          word        what it does                            stack after
+          12 18       two numbers: a and b                    12 18
+          while       marks where the test starts             12 18
+          dup 0 ne    b not equal to 0? 18: yes, 1            12 18 1
+          repeat      takes the 1: true, on to end            12 18
+          swap                                                18 12
+          over        copy the second to the top              18 12 18
+          mod         12 mod 18 is 12                         18 12
+          end         back to while: test again               18 12
+          dup 0 ne    12: not 0, so repeat goes on            18 12
+          swap over mod  18 mod 12 is 6                       12 6
+          end, test   6: not 0, go on                         12 6
+          swap over mod  12 mod 6 is 0                        6 0
+          end, test   0: repeat jumps past end                6 0
+          drop        throw the 0 away                        6
+
+     Each time round, a b becomes b (a mod b): 12 18, 18 12, 12 6, 6 0.
 
 THE SESSION
      Calc -i, typed alone at the prompt, starts a session: the prompt
@@ -149,6 +259,7 @@ SOURCE
      prog/calc.cpp, kernel/shell.cpp (calc -i)
 
 BUGS
-     16 levels, 8 names, 32 programs. Programs: words in a row only. The
-     12th digit shown can be 1 off for a number right at a halfway point
-     (about 1 in 20,000).
+     16 levels, 8 names, 32 programs; 8 if/for/while/do open at once;
+     0.5 s a line. A for counts in steps of 1 only. The 12th digit shown
+     can be 1 off for a number right at a halfway point (about 1 in
+     20,000).

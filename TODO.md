@@ -1933,8 +1933,20 @@ when made, 8 levels deep at most, errors naming the program; `calc
 help`, `help calc`, `man calc` updated. Tests: calctest (42 more checks),
 calcsim. Board-tested on beta. +3.8 KB flash, +0.5 KB RAM.
 
-**Open (IDEAS.md 8.3, steps 2b-4):** if and loops in programs (2b);
-complex numbers, lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
+**Step 2b, if and loops — built 2026-12-07 (branch `calc2b`):** decided
+(Leon): the HP48's order (`if <test> then ... else ... end`, `<from> <to>
+for <name> ... next`, `while ... repeat ... end`, `do ... until ...
+end`), in programs and on a line; tests as words `lt le gt ge eq ne`
+(`<`, `>` are the shell's; the symbols in `calc -i`), `and or not`; `mod
+abs ip fp min max`; a line stops after 0.5 s (rule 1), undone. Built:
+`check()` (the structure before anything runs, the for names new;
+in a def every word known), `run()` walks the packed words with a small
+control stack (8 open at once), `skip()` finds the matching word. Tests:
+calctest (59 more checks; a thread moves the fake clock for the 0.5 s
+stop). +6.1 KB flash, +0.4 KB RAM.
+
+**Open (IDEAS.md 8.3, steps 3-4):** a for with another step than 1
+(HP48 `STEP`); complex numbers, lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
 
 ### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)
@@ -1959,6 +1971,35 @@ on the real pages). Board-tested on beta. +10.6 KB flash, no RAM.
   the other chat's): "no help text yet" until then.
 - More pages: `fmt`, `hexdump`, `/fram`, `cron`, the devices (section 3).
 - `man` reads from `/n/pc`; from a board's own flash disk later (`MANDIR`).
+
+### 8. Forth on plan2040 (idea, Leon, 2026-12-07)
+
+calc with if and loops "starts to look like Forth" (Leon): a stack,
+words, new words of words. The idea: Forth itself (Charles H. Moore,
+around 1970) as a program `forth`, with a session as `calc -i`; files
+for words (the devices are files, Plan 9's way, so that reaches
+everything); the core in the plain C++ subset, dictionary and stacks in
+static arrays (a guess: 5-10 KB flash, 4-8 KB RAM); close to Forth 2012's
+core words; later the same words on the CDP1802 (6.). How calc and Forth
+differ, and the open questions: plan2040_ideas `IDEAS.md` 8.8.
+
+### 9. The daily Catholic readings (idea, Leon, 2026-12-06)
+
+A tool that shows the day's readings (first reading, psalm, second
+reading on Sundays, Gospel) in the Canisius: Sundays a 3-year cycle
+(A, B, C; B since Advent 2026), weekdays a 2-year cycle for the first
+reading. Needs the date (RTC), the calendar (Easter and the moveable
+feasts), a table of about 1,000 days -> references on the PC (first: a
+free source for it), and `bible` with lists of ranges ("jes
+40:1-5,9-11"). plan2040_ideas `IDEAS.md` 8.6.
+
+### 10. `cal`: a calendar, and appointments (idea, Leon, 2026-12-06)
+
+`cal [[month] year]` as in Unix and Plan 9 (today marked), appointments
+as a plain text file (`2026-12-07 10:00 dentist`) shown by a
+`calendar`-like word, reminders through cron. Open: where the
+appointments live (/fram is small, the PC not always there), repeated
+ones, how a reminder shows. plan2040_ideas `IDEAS.md` 8.7.
 
 ## Known open items
 

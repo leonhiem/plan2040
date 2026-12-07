@@ -30,8 +30,23 @@
  * of the line, kept in /fram/calc.prog, one per line ("par over over * rot
  * rot + /"): readable with cat, sent to another board with one cp. A
  * program is used by its name, as a built-in word; programs can use
- * programs, at most DEEP levels down. Only sequences of words (no if, no
- * loops: step 2b, if it's wanted).
+ * programs, at most DEEP levels down.
+ *
+ * If and loops (step 2b, 2026-12-07), in the HP48's order, in a program
+ * or on a line:
+ *
+ *   if <test> then <words> [else <words>] end
+ *   <from> <to> for <name> <words> next      <name>: the counter, on the stack
+ *   while <test> repeat <words> end
+ *   do <words> until <test> end
+ *
+ * A test is a number: 0 false, anything else true; lt le gt ge eq ne (the
+ * names of Unix test's -lt ...: < and > are the shell's) give 1 or 0. The
+ * structure is checked before a word is done (def: when the program is
+ * made). No list of words is kept to run them: the words are walked where
+ * they are, a jump back is a pointer, a jump forward a scan to the
+ * matching word. A line that runs longer than LIMIT_US is stopped (the
+ * board does nothing else meanwhile) and undone, as any mistake.
  *
  * A line is done as a whole or not at all: on a mistake the stack stays
  * as it was and the error says which word and why. Without /fram the
@@ -53,12 +68,14 @@
 #include <cstdlib>
 #include <cmath>
 #include <stdint.h>
+#include "pico/stdlib.h"           // the time, for LIMIT_US
 
 #define FILE_PATH "/fram/calc"
 #define PROG_PATH "/fram/calc.prog"
 #define NPROGS    32             // programs (the file: at most 1 KB)
 #define DEEP      8              // a program using a program using ...: levels
-#define STEPS     5000           // words done in one line, at most
+#define LIMIT_US  500000         // a line runs at most 0.5 s (Leon, 2026-12-07)
+#define NCTL      8              // if/for/while/do open at once, all programs together
 #define DEPTH     16             // stack levels
 #define NVARS     8              // sto names
 #define NAME_LEN  12
@@ -83,6 +100,13 @@ static struct { const char *name; const char *body; int nwords; } prog[NPROGS];
 static int nprogs;
 static bool progs_changed;       // def or purge on this line: write the file at the end
 static int steps;                // words done in this line
+static uint64_t deadline;        // the line stops when the time is past this
+
+// The open if/for/while/do's, of every program running (each one's from
+// its own base up): where a loop goes back to, a for's counter.
+typedef struct { char type; const char *start; const char *name; double i, to; } Ctl;
+static Ctl ctl[NCTL];
+static int nctl;
 
 static const double PI = 3.14159265358979323846;
 
@@ -389,6 +413,10 @@ static const char *const builtins[] = {
     "neg", "inv", "sq", "sqrt", "ln", "log", "exp", "pi", "sin", "cos", "tan",
     "asin", "acos", "atan", "deg", "rad", "dup", "drop", "swap", "over", "rot",
     "clear", "sto", "rcl", "purge", "help", "def", "q", "exit",
+    // step 2b
+    "if", "then", "else", "end", "for", "next", "while", "repeat", "do", "until",
+    "lt", "le", "gt", "ge", "eq", "ne", "<", "<=", ">", ">=", "==", "!=",
+    "and", "or", "not", "mod", "abs", "ip", "fp", "min", "max",
 };
 
 static bool builtin(const char *w)
@@ -418,6 +446,9 @@ static const char help[] =
     "functions   sq sqrt  ln log exp pi  sin cos tan asin acos atan  deg rad\n"
     "the stack   dup (copy the top) swap (the top two) drop (the top)\n"
     "            over (copy the second) rot (the third to the top) clear (all)\n"
+    "more        mod abs ip (integer part) fp (fraction part) min max\n"
+    "tests       lt le gt ge eq ne: 1 (true) or 0 (false); and or not\n"
+    "            (calc -i: also < <= > >= == !=; at the prompt < > are the shell's)\n"
     "\n"
     "memory: 8 numbers, each under a name you choose (a letter, then letters\n"
     "or digits, at most 11). sto <name> takes the top number and keeps it,\n"
@@ -426,38 +457,213 @@ static const char help[] =
     "  calc rcl g 2 *      19.62\n"
     "\n"
     "programs: def <name> <words...> makes a new word of the words after the\n"
-    "name; it is used like sqrt, and kept in /fram/calc.prog. Only words in a\n"
-    "row, no if or loops. calc def: your programs; purge <name>: one away.\n"
+    "name; it is used like sqrt, and kept in /fram/calc.prog. calc def: your\n"
+    "programs; purge <name>: one away. If and loops, as the HP48 (a test: 0 is\n"
+    "false), in programs and on a line; a line stops after 0.5 s:\n"
+    "  if <test> then ... [else ...] end      <from> <to> for <name> ... next\n"
+    "  while <test> repeat ... end            do ... until <test> end\n"
     "  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit\n"
     "  calc 37.5 c2f                            99.5\n"
     "  calc def par over over * rot rot + /     two resistors in parallel\n"
     "  calc 1000 470 par                        319.727891156\n"
+    "  calc def fact 1 swap 1 swap for i i * next   5 fact: 120 (i: the counter)\n"
+    "  calc def gcd while dup 0 ne repeat swap over mod end drop   12 18 gcd: 6\n"
     "\n"
     "calc -i: a session; lines as above, the stack shown after each one;\n"
     "an empty line copies the top (dup); q or Ctrl-D: back to the prompt.\n";
 
 static bool step(const char *in, const char *arg, bool *used, int depth);
 
-// A program's words, one by one, as if typed; a mistake inside says the
-// program's name in front: "hyp: sqrt: a negative number (-7)".
+// ---- if and loops (step 2b) ----
+
+static bool is(const char *w, const char *a) { return !strcmp(w, a); }
+static bool named(const char *w) { return is(w, "sto") || is(w, "rcl") || is(w, "purge") || is(w, "for"); }
+static const char *after(const char *p) { return p + strlen(p) + 1; }
+
+// The word that ends the structure opened before p (if/while/do: end, for:
+// next), or else/end for an if's then: from p on, the first `a` (or `b`)
+// not inside a structure opened after p. The words were checked, so it's
+// there.
+static const char *skip(const char *p, const char *lim, const char *a, const char *b)
+{
+    int depth = 0;
+    for (; p < lim; p = after(p)) {
+        if (depth == 0 && (is(p, a) || (b && is(p, b)))) return p;
+        if (is(p, "if") || is(p, "while") || is(p, "do") || is(p, "for")) depth++;
+        else if (is(p, "end") || is(p, "next")) depth--;
+        if (named(p)) p = after(p);                // its name isn't a word
+    }
+    return lim;
+}
+
+// The structure of a line's or a program's words, before any is done:
+// every if has its then and end, every for its name and next, ...; the
+// for names are new. In a def (prog: its name) every word must be known
+// now: a number, a word of calc's, a program, a for's name in reach.
+static bool check(char **w, int nw, const char *prog_name)
+{
+    struct { char type; const char *word; const char *name; } open[NCTL];
+    int n = 0;
+    // what each open structure waits for, by type: i(f) t(hen) e(lse) w(hile) r(epeat) d(o) u(ntil) f(or)
+    static const char wants[] = "i then\0t else or end\0e end\0w repeat\0r end\0d until\0u end\0f next\0";
+    for (int k = 0; k < nw; k++) {
+        const char *x = w[k];
+        char top = n ? open[n - 1].type : 0;
+        const char *misplaced = 0;                      // the word expected instead, if x is wrong here
+        if (is(x, "if") || is(x, "while") || is(x, "do") || is(x, "for")) {
+            if (n == NCTL) { werrstr("'%s': more than %d if/for/while/do inside each other", x, NCTL); return false; }
+            open[n].type = x[0] == 'i' ? 'i' : x[0] == 'w' ? 'w' : x[0] == 'd' ? 'd' : 'f';
+            open[n].word = x;
+            open[n].name = 0;
+            if (x[0] == 'f') {
+                const char *nm = k + 1 < nw ? w[k + 1] : 0;
+                int i;
+                if (!nm) { werrstr("for: needs a name after it (for i)"); return false; }
+                if (!valid_name(nm)) { werrstr("for %s: a name is a letter, then letters or digits, at most %d", nm, NAME_LEN - 1); return false; }
+                if (builtin(nm)) { werrstr("for %s: that's a word of calc's own", nm); return false; }
+                if (find_prog(nm) >= 0 || (prog_name && is(nm, prog_name))) { werrstr("for %s: that's a program's name", nm); return false; }
+                if (lookup(nm, &i)) { werrstr("for %s: that's a stored number's name", nm); return false; }
+                for (int j = 0; j < n; j++)
+                    if (open[j].name && is(open[j].name, nm)) { werrstr("for %s: already the name of the for around it", nm); return false; }
+                open[n].name = nm;
+                k++;
+            }
+            n++;
+            continue;
+        }
+        if (is(x, "then"))        { if (top == 'i') { open[n - 1].type = 't'; continue; } misplaced = "then"; }
+        else if (is(x, "else"))   { if (top == 't') { open[n - 1].type = 'e'; continue; } misplaced = "else"; }
+        else if (is(x, "repeat")) { if (top == 'w') { open[n - 1].type = 'r'; continue; } misplaced = "repeat"; }
+        else if (is(x, "until"))  { if (top == 'd') { open[n - 1].type = 'u'; continue; } misplaced = "until"; }
+        else if (is(x, "end"))    { if (top == 't' || top == 'e' || top == 'r' || top == 'u') { n--; continue; } misplaced = "end"; }
+        else if (is(x, "next"))   { if (top == 'f') { n--; continue; } misplaced = "next"; }
+        if (misplaced) {
+            if (!top) {
+                static const char *const opener[][2] = {{"then", "if"}, {"else", "if ... then"}, {"repeat", "while"},
+                                                        {"until", "do"}, {"end", "if, while or do"}, {"next", "for"}};
+                for (auto &o : opener)
+                    if (is(misplaced, o[0])) { werrstr("'%s' without '%s' before it", x, o[1]); return false; }
+            }
+            for (const char *p = wants; *p; p += strlen(p) + 1)
+                if (*p == top) { werrstr("'%s' where '%s' was expected (after '%s')", x, p + 2, open[n - 1].word); return false; }
+        }
+        if (is(x, "sto") || is(x, "rcl") || is(x, "purge")) { k++; continue; }
+        if (!prog_name) continue;                  // a line: its words are tried as they come
+        double v;
+        if (number(x, &v) || builtin(x)) continue;
+        bool loopname = false;
+        for (int j = 0; j < n; j++) if (open[j].name && is(open[j].name, x)) loopname = true;
+        if (loopname) continue;
+        if (is(x, prog_name)) { werrstr("a program can't use itself"); return false; }
+        if (find_prog(x) < 0) { werrstr("'%s': not a number, a word calc knows, or a program", x); return false; }
+    }
+    if (n) {
+        static const char *const closer[] = {"i then", "t end", "e end", "w repeat", "r end", "d until", "u end", "f next"};
+        for (const char *c : closer)
+            if (c[0] == open[n - 1].type) { werrstr("'%s' without '%s'", open[n - 1].word, c + 2); return false; }
+    }
+    return true;
+}
+
+// The time: a line may run LIMIT_US (checked every 256 words: cheap).
+static bool in_time(void)
+{
+    if ((++steps & 255) || to_us_since_boot(get_absolute_time()) < deadline) return true;
+    werrstr("stopped after %d.%d s (a loop that doesn't end?)", LIMIT_US / 1000000, LIMIT_US / 100000 % 10);
+    return false;
+}
+
+static bool step(const char *in, const char *arg, bool *used, int depth);
+
+// Words packed one after the other ("over\0over\0*\0"), from p up to lim,
+// as if typed, if and loops included. depth: inside how many programs.
+static bool run(const char *p, const char *lim, int depth)
+{
+    int base = nctl;
+    bool ok = true;
+    while (ok && p < lim) {
+        const char *x = p, *next = after(p);
+        const char *arg = next < lim ? next : 0;
+        word = x;
+        if (!(ok = in_time())) break;
+        Ctl *top = nctl > base ? &ctl[nctl - 1] : 0;
+        if (is(x, "if") || is(x, "while") || is(x, "do")) {
+            if (nctl == NCTL) { werrstr("%s: more than %d if/for/while/do open at once", x, NCTL); ok = false; break; }
+            ctl[nctl].type = x[0];
+            ctl[nctl].start = next;                // while/do: back to here
+            ctl[nctl++].name = 0;
+        } else if (is(x, "then") || is(x, "repeat")) {
+            if (!(ok = need(1))) break;
+            if (pop() == 0) {                      // false: on after else, or after end
+                const char *q = skip(next, lim, x[0] == 't' ? "else" : "end", x[0] == 't' ? "end" : 0);
+                if (is(q, "end")) nctl--;
+                next = after(q);
+            }
+        } else if (is(x, "else")) {                // the then part is done
+            next = after(skip(next, lim, "end", 0));
+            nctl--;
+        } else if (is(x, "end")) {
+            if (top->type == 'w') next = top->start;
+            else if (top->type == 'd') {
+                if (!(ok = need(1))) break;
+                if (pop() == 0) next = top->start; else nctl--;
+            } else nctl--;
+        } else if (is(x, "for")) {
+            if (!(ok = need(2))) break;
+            double to = pop(), from = pop();
+            next = after(arg);                     // past the name
+            if (from > to) next = after(skip(next, lim, "next", 0));   // not even once
+            else {
+                if (nctl == NCTL) { werrstr("for: more than %d if/for/while/do open at once", NCTL); ok = false; break; }
+                Ctl *c = &ctl[nctl++];
+                c->type = 'f'; c->start = next; c->name = arg; c->i = from; c->to = to;
+            }
+        } else if (is(x, "next")) {
+            if (++top->i <= top->to) next = top->start; else nctl--;
+        } else if (!is(x, "until")) {
+            const Ctl *loop = 0;                   // a for's name: its counter
+            for (int j = nctl - 1; j >= base && !loop; j--)
+                if (ctl[j].name && is(ctl[j].name, x)) loop = &ctl[j];
+            if (loop) ok = push(loop->i);
+            else {
+                bool used;
+                ok = step(x, arg, &used, depth);
+                if (used) next = after(arg);
+            }
+        }
+        p = next;
+    }
+    nctl = base;
+    return ok;
+}
+
+// A program's words, as if typed; a mistake inside says the program's
+// name in front: "hyp: sqrt: a negative number (-7)".
 static bool run_prog(int p, int depth)
 {
     if (depth >= DEEP) { werrstr("%s: too deep (a program using itself?)", prog[p].name); return false; }
-    const char *w = prog[p].body;
-    for (int k = 0; k < prog[p].nwords; k++) {
-        const char *next = w + strlen(w) + 1;
-        bool used;
-        if (!step(w, k + 1 < prog[p].nwords ? next : 0, &used, depth + 1)) {
-            static char why[120];
-            snprintf(why, sizeof(why), "%s", errstr());
-            if (strncmp(why, prog[p].name, strlen(prog[p].name)) || why[strlen(prog[p].name)] != ':')
-                werrstr("%s: %s", prog[p].name, why);
-            return false;
-        }
-        if (used) { next += strlen(next) + 1; k++; }
-        w = next;
+    const char *lim = prog[p].body;
+    for (int k = 0; k < prog[p].nwords; k++) lim = after(lim);
+    if (run(prog[p].body, lim, depth + 1)) return true;
+    static char why[120];
+    snprintf(why, sizeof(why), "%s", errstr());
+    if (strncmp(why, prog[p].name, strlen(prog[p].name)) || why[strlen(prog[p].name)] != ':')
+        werrstr("%s: %s", prog[p].name, why);
+    return false;
+}
+
+// Words in a line's buffer, packed where they are ("a\0b\0..."): each
+// moves only towards the front. The end returned.
+static char *pack(char **w, int nw)
+{
+    char *body = w[0];
+    int n = 0;
+    for (int k = 0; k < nw; k++) {
+        int l = strlen(w[k]);
+        memmove(body + n, w[k], l + 1);
+        n += l + 1;
     }
-    return true;
+    return body + n;
 }
 
 // One word; false with errstr set on a mistake. arg: the word after it;
@@ -470,7 +676,6 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     for (int i = 0; i <= len; i++) w[i] = in[i] >= 'A' && in[i] <= 'Z' ? in[i] + 'a' - 'A' : in[i];
     word = w;
     *used = false;
-    if (++steps > STEPS) { werrstr("%s: more than %d words in one line (a program using itself?)", w, STEPS); return false; }
     double x;
     if (number(w, &x)) return push(x);
     if (!w[1] && strchr("+-*/^%", w[0])) return two(w[0]);
@@ -532,6 +737,33 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         return true;
     }
     if (!strcmp(w, "clear")) { st.n = 0; return true; }
+    static const char *const tests[] = {"lt", "le", "gt", "ge", "eq", "ne", "<", "<=", ">", ">=", "==", "!="};
+    for (int t = 0; t < 12; t++)
+        if (!strcmp(w, tests[t])) {
+            if (!need(2)) return false;
+            x = pop();
+            double y = pop();
+            bool r[6] = {y < x, y <= x, y > x, y >= x, y == x, y != x};
+            return push(r[t % 6]);
+        }
+    if (!strcmp(w, "and") || !strcmp(w, "or")) {
+        if (!need(2)) return false;
+        bool a = pop() != 0, b = pop() != 0;
+        return push(w[0] == 'a' ? (a && b) : (a || b));
+    }
+    if (!strcmp(w, "not")) { if (!need(1)) return false; return push(pop() == 0); }
+    if (!strcmp(w, "abs")) { if (!need(1)) return false; return push(fabs(pop())); }
+    if (!strcmp(w, "ip")) { if (!need(1)) return false; return push(trunc(pop())); }
+    if (!strcmp(w, "fp")) { if (!need(1)) return false; x = pop(); return push(x - trunc(x)); }
+    if (!strcmp(w, "mod") || !strcmp(w, "min") || !strcmp(w, "max")) {
+        if (!need(2)) return false;
+        x = pop();
+        double y = pop();
+        if (w[1] == 'i') return push(y < x ? y : x);
+        if (w[1] == 'a') return push(y > x ? y : x);
+        if (x == 0) { werrstr("mod: division by zero"); return false; }
+        return push(y - x * floor(y / x));        // as the HP48: the sign of x
+    }
     if (!strcmp(w, "sto") || !strcmp(w, "rcl") || !strcmp(w, "purge")) {
         if (!arg) { werrstr("%s: needs a name after it (%s x)", w, w); return false; }
         static char name[NAME_LEN + 4];
@@ -558,6 +790,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         }
         if (!valid_name(name)) { werrstr("sto %s: a name is a letter, then letters or digits, at most %d", arg, NAME_LEN - 1); return false; }
         if (find_prog(name) >= 0) { werrstr("sto %s: that's a program's name (purge %s first)", name, name); return false; }
+        if (builtin(name)) { werrstr("sto %s: that's a word of calc's own", name); return false; }
         if (!need(1)) return false;
         if (!lookup(name, &i)) {
             if (st.nvars == NVARS) { werrstr("sto %s: all %d names are used (purge <name> frees one)", name, NVARS); return false; }
@@ -609,22 +842,15 @@ static int def(char **w, int nw, char *out, int outlen)
     if (!valid_name(name)) { werrstr("def %s: a name is a letter, then letters or digits, at most %d", name, NAME_LEN - 1); return -1; }
     if (builtin(name)) { werrstr("def %s: that's a word of calc's own", name); return -1; }
     if (lookup(name, &i)) { werrstr("def %s: that's a stored number's name (purge %s first)", name, name); return -1; }
-    for (int k = 2; k < nw; k++) {                 // every word known now: no surprises later
-        double x;
-        bool named = k > 2 && (!strcmp(w[k - 1], "sto") || !strcmp(w[k - 1], "rcl") || !strcmp(w[k - 1], "purge"));
-        if (named || number(w[k], &x) || builtin(w[k])) continue;
-        if (!strcmp(w[k], name)) { werrstr("def %s: a program can't use itself", name); return -1; }
-        if (find_prog(w[k]) < 0) { werrstr("def %s: '%s': not a number, a word calc knows, or a program", name, w[k]); return -1; }
+    if (!check(w + 2, nw - 2, name)) {             // every word known now: no surprises later
+        static char why[120];
+        snprintf(why, sizeof(why), "%s", errstr());
+        werrstr("def %s: %s", name, why);
+        return -1;
     }
-    // The words, packed ("over\0over\0*..."), where they are: in the
-    // line's buffer, in order, so each moves only towards the front.
     char *body = w[2];
-    int n = 0;
-    for (int k = 2; k < nw; k++) {
-        int l = strlen(w[k]);
-        memmove(body + n, w[k], l + 1);
-        n += l + 1;
-    }
+    pack(w + 2, nw - 2);
+    int n;
     bool replaced = p >= 0;
     if (p < 0) {
         if (nprogs == NPROGS) { werrstr("def %s: all %d programs are used (purge one)", name, NPROGS); return -1; }
@@ -676,9 +902,11 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     char *w[64];
     int nw = 0;
     for (char *p = strtok(words, " \t\r\n"); p && nw < 64; p = strtok(0, " \t\r\n")) w[nw++] = p;
+    for (int i = 0; i < nw; i++)                   // DUP, IF: as dup, if
+        for (char *p = w[i]; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
 
     if (nw == 0 && !session) return show(out, outlen, DEPTH);
-    if (nw >= 1 && (!strcmp(w[0], "def") || !strcmp(w[0], "DEF"))) {
+    if (nw >= 1 && !strcmp(w[0], "def")) {
         if (!kept) { werrstr("def: no /fram, so a program can't be kept"); return -1; }
         return def(w, nw, out, outlen);
     }
@@ -711,11 +939,11 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     static char dup[] = "dup";
     if (nw == 0) { w[0] = dup; nw = 1; }           // a session's empty Enter: DUP, as the HP48
     if (session && st.n == 0 && nw == 1 && w[0] == dup) return show(out, outlen, 4);
-    for (int i = 0; i < nw; i++) {
-        bool used;
-        if (!step(w[i], i + 1 < nw ? w[i + 1] : 0, &used, 0)) { st = saved; return -1; }  // nothing changed
-        if (used) i++;
-    }
+    if (!check(w, nw, 0)) return -1;
+    deadline = to_us_since_boot(get_absolute_time()) + LIMIT_US;
+    nctl = 0;
+    char *lim = pack(w, nw);
+    if (!run(w[0], lim, 0)) { st = saved; return -1; }     // nothing changed
 
     if (progs_changed && !save_progs(out, outlen)) { st = saved; return -1; }   // a purge
     int n;

@@ -10,6 +10,8 @@ uint64_t fake_now = 0;
 #include <cstring>
 #include <cstdlib>
 #include <cmath>
+#include <thread>
+#include <chrono>
 
 static const program_t *reg[4]; static int nreg;
 void prog_register(const program_t *p) { reg[nreg++] = p; }
@@ -264,6 +266,78 @@ int main()
     printf("-- the file: readable, one program a line; typed in by hand works too\n");
     memcpy(pfile + pfile_len, "dbl   2   *\n", 12); pfile_len += 12;
     run("clear 21 dbl", "42\n");
+
+    printf("-- step 2b (2026-12-07): tests, 1 or 0\n");
+    run("clear 3 4 lt", "1\n");
+    run("clear 4 3 lt", "0\n");
+    run("clear 2 2 le 2 2 ge and", "1\n");
+    run("clear 5 3 gt 5 3 eq or", "1\n");
+    run("clear 5 3 ne not", "0\n");
+    run("-s|clear 3 4 <", "1:  1\n");                          // the symbols: in calc -i
+    run("-s|clear 3 4 >= 1 1 == and", "1:  0\n");
+    printf("-- mod abs ip fp min max\n");
+    run("clear 7 3 mod", "1\n");
+    run("clear -7 3 mod", "2\n");                              // as the HP48: the sign of the divisor
+    run("clear 7 -3 mod", "-2\n");
+    run("clear 7 0 mod", "calc: mod: division by zero\n");
+    run("clear -2.5 abs", "2.5\n");
+    run("clear -2.5 ip", "-2\n");
+    run("clear -2.5 fp", "-0.5\n");
+    run("clear 3 8 min", "3\n");
+    run("clear 3 8 max", "8\n");
+    printf("-- if\n");
+    run("clear -5 if dup 0 lt then neg end", "5\n");
+    run("clear 5 if dup 0 lt then neg end", "5\n");
+    run("clear 3 if dup 2 mod 0 eq then 100 else 200 end", "200\n");
+    run("clear 4 if dup 2 mod 0 eq then 100 else 200 end", "100\n");
+    run("clear 3 IF DUP 2 GT THEN 10 * END", "30\n");              // upper case too
+    run("def sign if dup 0 lt then drop -1 else 0 gt end", "sign     if dup 0 lt then drop -1 else 0 gt end\n");
+    run("clear -4 sign", "-1\n");
+    run("clear 0 sign", "0\n");
+    run("clear 9 sign", "1\n");
+    printf("-- for ... next\n");
+    run("clear 0 1 100 for n n + next", "5050\n");               // on a line too
+    run("clear 1 2 for k next", "calc: for k: that's a stored number's name\n");
+    run("def fact 1 swap 1 swap for i i * next", "fact     1 swap 1 swap for i i * next\n");
+    run("clear 5 fact", "120\n");
+    run("clear 0 fact", "1\n");                                // 1 to 0: not even once
+    run("def sumfact 0 1 4 for m m fact + next", "sumfact  0 1 4 for m m fact + next\n");
+    run("clear sumfact", "33\n");                              // 1+2+6+24: fact's own i inside
+    run("clear 0 1 3 for i 1 3 for j i j * + next next", "36\n");   // nested: i and j
+    run("def grow 1 swap for y 1.05 * next", "grow     1 swap for y 1.05 * next\n");
+    run("clear 100 10 grow", "162.889462678\n");                // 10 years at 5%
+    printf("-- while ... repeat ... end, do ... until ... end\n");
+    run("def gcd while dup 0 ne repeat swap over mod end drop", "gcd      while dup 0 ne repeat swap over mod end drop\n");
+    run("clear 12 18 gcd", "6\n");
+    run("clear 1071 462 gcd", "21\n");
+    run("clear 1 do 2 * until dup 100 gt end", "128\n");
+    run("clear 0 1 5 for i if i 2 mod then i + end next", "9\n");     // if inside for: 1+3+5
+    printf("-- mistakes in the structure: said before anything is done\n");
+    run("clear 7", "7\n");
+    run("clear 1 if 1 then 2", "calc: 'if' without 'end'\n");
+    run("1 2 end", "calc: 'end' without 'if, while or do' before it\n");
+    run("1 if 2 end", "calc: 'end' where 'then' was expected (after 'if')\n");
+    run("next", "calc: 'next' without 'for' before it\n");
+    run("1 2 for", "calc: for: needs a name after it (for i)\n");
+    run("1 2 for sqrt next", "calc: for sqrt: that's a word of calc's own\n");
+    run("1 3 for i 1 2 for i next next", "calc: for i: already the name of the for around it\n");
+    run("1 2 for fact next", "calc: for fact: that's a program's name\n");
+    run("def bad2 if 1 then 2", "calc: def bad2: 'if' without 'end'\n");
+    run("def bad3 1 3 for i j next", "calc: def bad3: 'j': not a number, a word calc knows, or a program\n");
+    run("def bad4 i", "calc: def bad4: 'i': not a number, a word calc knows, or a program\n");   // i only inside its for
+    run("1 sto if", "calc: sto if: that's a word of calc's own\n");
+    run("", "1:  7\n");                                          // untouched by all of these
+    printf("-- a mistake inside a loop: the line undone\n");
+    run("1 3 for i 0 / next", "calc: /: division by zero\n");
+    run("", "1:  7\n");
+    printf("-- a loop that doesn't end: stopped after 0.5 s, undone\n");
+    run("def forever while 1 repeat end", "forever  while 1 repeat end\n");
+    {
+        std::thread clock([] { std::this_thread::sleep_for(std::chrono::milliseconds(100)); fake_now += 1000000; });
+        run("clear 1 forever", "calc: forever: stopped after 0.5 s (a loop that doesn't end?)\n");
+        clock.join();
+    }
+    run("", "1:  7\n");
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }

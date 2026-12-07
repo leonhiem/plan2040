@@ -28,25 +28,41 @@ VERSIONS
 BUGS
      Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33
      verses holds the board 0.25 s. No search yet.
-ok   % man calc   (3913 bytes)
+ok   % man calc   (4059 bytes)
 CALC(1)                          plan2040                            CALC(1)
 
 NAME
      ...
-          calc def vat 1.21 *            calc def gross 100 vat
+          calc 3 4 hyp                   5
 
 (more: man calc 2)
      (6 reads of at most 1 KB)
-ok   % man calc 2   (2807 bytes)
-     calc def                 your programs, with their words
-     calc def par             one of them
-     calc def par <words>     again: replaces it
+ok   % man calc 2   (3943 bytes)
+     How par works on 1000 470, word by word:
+
+          word        the stack after it
      ...
-     16 levels, 8 names, 32 programs. Programs: words in a row only. The
-     12th digit shown can be 1 off for a number right at a halfway point
-     (about 1 in 20,000).
-ok   % man calc 3   (22 bytes)
-man: calc has 2 parts
+     stays as it is.
+
+(more: man calc 3)
+ok   % man calc 3   (3824 bytes)
+     calc def fact 1 swap 1 swap for i i * next makes a program, fact
+     (the factorial, 5! = 1 x 2 x 3 x 4 x 5); nothing is calculated yet.
+     calc 5 fact runs it:
+     ...
+     "(the stack isn't kept: ...)".
+
+(more: man calc 4)
+ok   % man calc 4   (819 bytes)
+FILES
+     /fram/calc.prog  the programs, one per line: name, then its words
+     /fram/calc     the angle mode, the stack and the names, plain text:
+     ...
+     0.5 s a line. A for counts in steps of 1 only. The 12th digit shown
+     can be 1 off for a number right at a halfway point (about 1 in
+     20,000).
+ok   % man calc 5   (22 bytes)
+man: calc has 4 parts
 -- mistakes, in words
 ok   % man wc   (144 bytes)
 man: no page for 'wc' yet (man alone lists them). Meanwhile, help:

@@ -1158,8 +1158,8 @@ calc> q                         # or exit, or Ctrl-D
   Every word is checked when the program is made; a program can't take a
   built-in's or a stored number's name, nor use itself (an indirect loop
   stops after 8 levels). A mistake inside names the program:
-  `root2: sqrt: a negative number (-4)`. Words in a row only, no if or
-  loops. 32 programs, 1 KB together. +3.8 KB flash, +0.5 KB RAM.
+  `root2: sqrt: a negative number (-4)`. 32 programs, 1 KB together.
+  +3.8 KB flash, +0.5 KB RAM.
 
   ```
   beta% calc def par over over * rot rot + /     # two resistors in parallel
@@ -1169,6 +1169,96 @@ calc> q                         # or exit, or Ctrl-D
   beta% calc 37.5 c2f
   99.5
   ```
+- **If and loops** (step 2b, since 2026-12-07), as the HP48, in a program
+  or on a line: `if <test> then ... [else ...] end`, `<from> <to> for
+  <name> ... next` (the name puts the counter on the stack), `while <test>
+  repeat ... end`, `do ... until <test> end`; nested. Tests `lt le gt ge
+  eq ne` (Unix `test`'s names: `<` and `>` are the shell's; in `calc -i`
+  the symbols work too) give 1 or 0; `and or not`; also `mod abs ip fp
+  min max`. The structure is checked before a word is done (`'if' without
+  'end'`); a line running longer than 0.5 s is stopped and undone (the
+  board does nothing else meanwhile). The words are walked where they
+  are stored: a jump back is a pointer, a jump forward a scan to the
+  matching word. +6.1 KB flash, +0.4 KB RAM.
+
+  ```
+  beta% calc def fact 1 swap 1 swap for i i * next
+  beta% calc 5 fact
+  120
+  beta% calc def gcd while dup 0 ne repeat swap over mod end drop
+  beta% calc 12 18 gcd
+  6
+  beta% calc 0 1 100 for n n + next
+  5050
+  ```
+
+  **How the examples work**, word by word (the stack after each word, its
+  top at the right; also in `man calc`):
+
+  `calc clear -5 if dup 0 lt then neg end`: a number without its sign.
+
+  | word | what it does | stack after |
+  |---|---|---|
+  | `clear` | empty the stack | *(empty)* |
+  | `-5` | a number | -5 |
+  | `if` | marks where the test starts | -5 |
+  | `dup` | copy the top: the test uses one up | -5 -5 |
+  | `0` | a number | -5 -5 0 |
+  | `lt` | less than: is -5 < 0? yes: 1 | -5 1 |
+  | `then` | takes the 1: true, so on to `end` | -5 |
+  | `neg` | change the sign | 5 |
+  | `end` | the end of the if | 5 |
+
+  With 5 instead of -5, `lt` gives 0, `then` jumps past `end`, and the 5
+  stays as it is.
+
+  `calc def fact 1 swap 1 swap for i i * next` makes `fact` (the
+  factorial, 5! = 1×2×3×4×5); nothing is calculated yet. `calc 5 fact`:
+
+  | word | what it does | stack after |
+  |---|---|---|
+  | `5` | a number | 5 |
+  | `1` | the product so far starts at 1 | 5 1 |
+  | `swap` | swap the top two | 1 5 |
+  | `1` | where the counter starts | 1 5 1 |
+  | `swap` | again: now "from 1 to 5" | 1 1 5 |
+  | `for i` | takes 1 and 5: count i from 1 to 5 | 1 |
+  | `i` | the counter (the first time: 1) | 1 1 |
+  | `*` | multiply | 1 |
+  | `next` | i is 2; 2 ≤ 5, so back after `for i` | 1 |
+  | `i *` | 1 × 2 | 2 |
+  | `next`, `i *` | × 3 | 6 |
+  | `next`, `i *` | × 4 | 24 |
+  | `next`, `i *` | × 5 | 120 |
+  | `next` | i is 6, past 5: the loop ends | 120 |
+
+  The two `swap`s turn "5" into "product 1, from 1, to 5": `for` takes its
+  from and to off the top, the product stays under them.
+
+  `calc def gcd while dup 0 ne repeat swap over mod end drop` makes `gcd`,
+  the greatest common divisor, by Euclid's method (about 300 BC): replace
+  the pair (a, b) by (b, a mod b) until b is 0; then a is the answer. `mod`
+  is the remainder: 12 mod 18 is 12, 18 mod 12 is 6. `calc 12 18 gcd`:
+
+  | word | what it does | stack after |
+  |---|---|---|
+  | `12 18` | two numbers: a and b | 12 18 |
+  | `while` | marks where the test starts | 12 18 |
+  | `dup 0 ne` | b not equal to 0? 18: yes, 1 | 12 18 1 |
+  | `repeat` | takes the 1: true, on to `end` | 12 18 |
+  | `swap` | | 18 12 |
+  | `over` | copy the second to the top | 18 12 18 |
+  | `mod` | 12 mod 18 is 12 | 18 12 |
+  | `end` | back to `while`: test again | 18 12 |
+  | `dup 0 ne`, `repeat` | 12: not 0, go on | 18 12 |
+  | `swap over mod` | 18 mod 12 is 6 | 12 6 |
+  | `end`, test, `repeat` | 6: not 0, go on | 12 6 |
+  | `swap over mod` | 12 mod 6 is 0 | 6 0 |
+  | `end`, test, `repeat` | 0: `repeat` jumps past `end` | 6 0 |
+  | `drop` | throw the 0 away | 6 |
+
+  Each time round, (a, b) becomes (b, a mod b): (12, 18) → (18, 12) →
+  (12, 6) → (6, 0).
 - **What it costs**: +18.3 KB flash (most of it the C library's math and
   `strtod`), +2.2 KB RAM.
 
@@ -3107,6 +3197,21 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `echo dra > /fram/bible`, `bible joh 3:16` | ok: the Douay-Rheims |
 | `echo nab > /fram/bible`, `bible joh 3:16`; `rm /fram/bible` | ok: `nab (the default, in /fram/bible): no such version in /n/pc/files`; the Canisius again |
 | `help bible`, `man bible` | ok: the versions, Dutch names, `/fram/bible`; the page 5 KB: `(more: man bible 2)` |
+
+**2026-12-07, `calc` step 2b: if and loops** (branch `calc2b`, build "calc2b 1" on beta):
+
+| Test | Result |
+|---|---|
+| `calc clear -5 if dup 0 lt then neg end` | ok: 5 |
+| `calc def fact 1 swap 1 swap for i i * next`, `calc 5 fact` | ok: 120 |
+| `calc def gcd while dup 0 ne repeat swap over mod end drop`, `calc 12 18 gcd` | ok: 6 |
+| `calc 0 1 100 for n n + next`, `calc 1 do 2 * until dup 100 gt end` | ok: 5050, 128 |
+| `calc 1 if 2 end` | ok: `'end' where 'then' was expected (after 'if')` |
+| `calc def forever while 1 repeat end`, `calc forever` | ok: `forever: stopped after 0.5 s (a loop that doesn't end?)`, the stack unchanged |
+| `calc 0 1 1000 for n n + next`, `... 10000 ...` | ok: 500500, 50005000 (30,000 words in under 0.5 s: more than 60,000 words a second) |
+| `cat /dev/tasks \| grep shell` | `max 510610 us`: the stopped `forever` line, 0.5 s |
+| `calc -i`: `3 4 <` | ok: 1 (at the prompt `<` is the shell's: `< needs a path`) |
+| `calc help`, `man calc 2` | ok: the new words, the IF AND LOOPS section |
 
 ## `bringup` — board test
 
