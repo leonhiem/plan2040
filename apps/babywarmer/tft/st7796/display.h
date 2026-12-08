@@ -15,22 +15,20 @@
  *                                         console, centred, see `text` below
  *                                         and text_console.h.
  *
- * Graphical layout (480x320 landscape, ST7796): the ST7735's 128x160
- * screen at 2x on the left, a new panel on the right.
+ * Graphical layout (480x320 landscape, ST7796), dim grey lines between
+ * the parts (exact coordinates: the top of display.c):
  *
- *   x 0..255, the ST7735 UI at 2x:
- *     icon column           (x = 0..63, full height, 4 icons:
- *                            FAIL / ALARM / SENSOR / MODE top to bottom)
- *     grey vertical divider (x = 66)
- *     heater bar + heat rays (centered above the face)
- *     baby face (emoji)     (centered, a bit below screen middle)
- *     APGAR timer (MM:SS)   (centered, between the face and the bottom edge)
- *   grey vertical divider   (x = 256)
- *   x 257..479, the panel (panel.h):
- *     heater power          (a 10-segment bargraph, then HEATER  70%)
- *     SET                   (auto: the setpoint, 36.5 °C; manual: the
- *                            heater power, big, 70%, and no small 70%
- *                            above; blinks while being adjusted)
+ *   icon column           (x = 0..63, full height, 4 icons:
+ *                          FAIL / ALARM / SENSOR / MODE top to bottom,
+ *                          as the ST7735's at 2x)
+ *   the baby picture      (x 67..389, y 0..261: the baby on its back,
+ *                          head right, for `baby`, with the skin probe
+ *                          for `sensor_connected`; baby.h)
+ *   heater column         (x 391..479: vertical bargraph, HEATER, 70%)
+ *   bottom row            (y 263..319: the APGAR timer MM:SS left; SET
+ *                          right - auto: the setpoint, 36.5 °C; manual:
+ *                          the heater power, 70%, and no small 70% in
+ *                          the column; blinks while being adjusted)
  *
  * Changes to this struct have been additive so far; the one exception
  * is `apgar_start`, replaced by `apgar_press` + `apgar_reset` (start /
@@ -81,8 +79,8 @@ typedef struct {
     bool         warning;            /* yellow triangle (safe mode) */
     bool         alarm;              /* red bell (urgent) */
     uint8_t      heater_percent;     /* 0..100 PID output */
-    baby_state_t baby;               /* baby color/expression, or
-                                       * BABY_NONE for no face */
+    baby_state_t baby;               /* which baby picture; BABY_NONE
+                                       * is the neutral one, no state */
 
     /* APGAR MM:SS clock. The display owns the clock itself (it tracks
      * now_ms); the caller only forwards two momentary inputs, each

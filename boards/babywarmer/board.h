@@ -75,7 +75,8 @@
 #define PIN_SSR_BARGRPH    16  // heater bargraph, PWM (slice 0 A)
 #define PIN_HEATERSAFE     17  // mechanical safety relay, 1 = energized (heater may run)
 
-// ST7735 TFT on spi0 (drivers/st7735, step 3f).
+// The TFT on spi0: the 4" ST7796 or the 1.8" ST7735, the same pins
+// (apps/babywarmer/tft/, chosen when building: BABYWARMER_TFT).
 #define PIN_TFT_LED        20  // backlight
 #define PIN_TFT_RST        21
 #define PIN_TFT_SCK        22

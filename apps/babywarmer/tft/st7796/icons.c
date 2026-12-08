@@ -10,8 +10,8 @@
  * icon needed to actually read as a bell (previous version was a
  * shapeless blob) - see input/art/render_icons.py for the render
  * pipeline. The heater icon (flame) was dropped from this column
- * entirely - heater state is now the horizontal bar + rays above the
- * face instead (heat_indicator.c).
+ * entirely - heater state is now the bargraph in its own column
+ * (panel.c).
  *
  * A failed sensor used to be shown as the bright bitmap plus a red
  * diagonal slash drawn on top - that slash made the thermometer shape

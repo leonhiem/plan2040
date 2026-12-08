@@ -1,43 +1,23 @@
 /*
- * heat_indicator.h - Heater "resistor" (heating element) + radiating heat
- * rays, drawn above the baby's face.
+ * heat_indicator.h - The heater-power colour scale.
  *
- * The element is drawn like a resistor: two wire leads plus a capsule
- * body. Its fill color, and the color of all 5 heat rays below it, come
- * from the same 6-stop palette keyed by heater percent:
- *
+ * Was also the heater element ("resistor") with heat rays above the
+ * face; that was dropped with the baby pictures (2026-12-08: staff read
+ * the rays as hair). What's left is the palette the bargraph's lit
+ * segments use (panel.c), per direction:
  *   0%   grey       (matches the icon "off" grey - idle)
  *   20%  light grey
  *   40%  dark red
  *   60%  red
  *   80%  dark orange
- *   100% orange
- *
- * All 5 rays are always drawn (not hidden at low percent) - only their
- * color changes. `heater_failed` forces the element solid red with all
- * rays off, regardless of percent (a fault, not genuine heat).
+ *   100% orange     (full power)
+ * linearly interpolated between the stops.
  */
 #ifndef HEAT_INDICATOR_H
 #define HEAT_INDICATOR_H
 
 #include <stdint.h>
-#include <stdbool.h>
 
-/* Redraws the whole element+rays region (bounding box, so partial
- * states never leave stale pixels). Call whenever percent/heater_failed
- * change.
- *
- *   elem_cx, elem_y  - element top-left is (elem_cx - elem_w/2, elem_y)
- *   elem_w, elem_h   - element bounding size (leads + body)
- *   rays_top_y       - where the rays start (just below the element)
- *   rays_bot_y       - where the rays end (just above the face)
- */
-void heat_indicator_update(int16_t elem_cx, int16_t elem_y, int16_t elem_w, int16_t elem_h,
-                            int16_t rays_top_y, int16_t rays_bot_y,
-                            uint8_t percent, bool heater_failed, uint16_t bg);
-
-/* The element's colour for `percent` (the palette above). Also used by
- * the landscape panel's bargraph (panel.c), so both read the same. */
 uint16_t heat_color_for_percent(uint8_t percent);
 
 #endif /* HEAT_INDICATOR_H */

@@ -14,7 +14,6 @@
 #include "gfx.h"
 #include "icons.h"
 #include "baby.h"
-#include "heat_indicator.h"
 #include "apgar_timer.h"
 #include "text_console.h"
 #include "cue_icons.h"
@@ -24,10 +23,19 @@
 #define BG_COLOR              COLOR_BLACK
 
 #define ICON_COL_X            0       /* icon column starts at left edge */
-/* 480x320 landscape layout. The left 256x320 is the ST7735 (128x160)
- * UI at exactly 2x - every size and position doubled, the artwork
- * re-rendered at 2x (input/art). The right 223x320 is the panel with
- * the setpoint and the heater bargraph (panel.c). */
+/* 480x320 landscape layout:
+ *
+ *   x 0..65   the icon column, as the ST7735's at 2x
+ *   x 66      grey vertical divider, full height
+ *   x 67..389 the baby picture (323x262, baby.h), y 0..261
+ *   x 390     grey vertical divider, down to the horizontal one
+ *   x 391..479 the heater column: vertical bargraph, HEATER, percent
+ *   y 262     grey horizontal divider, x 66..479
+ *   y 263..319 the bottom row: the APGAR clock left, SET right, with a
+ *             grey vertical divider between them at x 260
+ *
+ * The heater element and rays above the face are gone with the
+ * pictures (staff read the rays as hair). */
 #define ICON_SLOT_H           80      /* 4 slots x 80 = 320 (full height) */
 #define ICON_OFFSET_X         4       /* small inset from left edge */
 #define ICON_OFFSET_Y         12      /* (80 - ICON_H) / 2: centred in slot */
@@ -41,59 +49,33 @@
 #define MODE_WORD_X           1       /* "AUTO"/"MANUAL" is 62 wide: x 1..62,
                                        * left of the divider at 66 */
 
-#define DIVIDER_X             66      /* grey vertical line, icons | content */
-#define PANEL_DIVIDER_X       256     /* grey vertical line, content | panel */
+#define DIVIDER_X             66      /* icons | picture */
+#define PIC_X                 (DIVIDER_X + 1)
+#define PIC_Y                 0
+#define COLUMN_DIVIDER_X      (PIC_X + BABY_PIC_W)          /* 390: picture | heater */
+#define BOTTOM_DIVIDER_Y      (PIC_Y + BABY_PIC_H)          /* 262: picture | bottom row */
+#define BOTTOM_Y              (BOTTOM_DIVIDER_Y + 1)        /* 263 */
+#define BOTTOM_H              (ST7796_HEIGHT - BOTTOM_Y)    /* 57 */
+#define SET_DIVIDER_X         260     /* APGAR | SET */
 
-/* the panel: right of PANEL_DIVIDER_X, full height */
-static const panel_box_t PANEL = {
-    PANEL_DIVIDER_X + 1, 0, ST7796_WIDTH - PANEL_DIVIDER_X - 1, ST7796_HEIGHT
+static const panel_t PANEL = {
+    .heater = { COLUMN_DIVIDER_X + 1, 0,
+                ST7796_WIDTH - COLUMN_DIVIDER_X - 1, BOTTOM_DIVIDER_Y },
+    .set    = { SET_DIVIDER_X + 1, BOTTOM_Y,
+                ST7796_WIDTH - SET_DIVIDER_X - 1, BOTTOM_H },
 };
 
-/* 2nd divider: horizontal, between the face row and the APGAR row,
- * from DIVIDER_X to PANEL_DIVIDER_X - touches both vertical dividers,
- * so the lines read as one connected frame rather than a floating stray
- * line. Sits 12px above the timer, inside the face's 160x160 box's
- * own empty bottom margin (the visible circle stops well above this,
- * see baby.c) - not in the gap right above the timer, that read as
- * touching the digits. Being inside the face's box means it has to be
- * redrawn whenever the face is, so it's folded into render_baby() too
- * (like THERM_CUE below) rather than drawn once in render_graphical_frame(). */
-#define DIVIDER2_Y            272
-
-#define FACE_CENTER_X         158
-#define FACE_CENTER_Y         200     /* center, but a bit below screen middle;
-                                       * the 160x160 box is y 120..279 */
-
-/* Thermometer/clock cue icons: plain, neutral, permanent labels (not
- * status indicators) disambiguating "this row is about temperature"
- * (the face) from "this row is a clock reading" (the APGAR timer) -
- * see art/render_cue_icons.py. Positioned in the empty margin to the
- * right of each row's actual content - the face bitmap's visible
- * circle only fills the center of its 160x160 box, and the timer only
- * spans 92px of its row, leaving room on both without shrinking
- * either. THERM_CUE overlaps the tail end of the face's 160x160 blit
- * box, so it's folded into render_baby() rather than drawn separately
- * - see the comment there. */
-#define THERM_CUE_X            210
-#define THERM_CUE_Y            180    /* (200 - 40/2): THERM_ICON_SIZE is 40 */
-#define THERM_CUE_SIZE         40     /* = THERM_ICON_SIZE (cue_icon_bitmaps.h) */
-#define CLOCK_CUE_X            212
-#define CLOCK_CUE_Y             TIMER_Y
-
-/* heater bar + heat rays, centered above the face */
-#define BAR_CX                158
-#define BAR_Y                 28
-#define BAR_W                 140
-#define BAR_H                 16
-#define RAYS_TOP_Y            54
-#define RAYS_BOT_Y            116     /* just above the face (face top = 120) */
-
-/* APGAR timer (MM:SS), centered below the face and above the bottom edge.
- * Face bottom sits at FACE_CENTER_Y + 80 = 280; screen bottom is 320.
- * The digit glyphs are baked at 32px tall (art/render_timer.py), so the
- * timer spans y 284..315. */
-#define TIMER_CX              158
-#define TIMER_Y               284
+/* APGAR timer (MM:SS, 92 wide: 4 digits of 20 + the 12 colon, 32 tall,
+ * art/render_timer.py) with the clock cue (32) 8px right of it,
+ * centred as one block in the bottom row's left part, x 67..259. */
+#define TIMER_W               92
+#define CLOCK_GAP             8
+#define CLOCK_W               32      /* CLOCK_ICON_SIZE, art/render_cue_icons.py */
+#define APGAR_BLOCK_X         (PIC_X + ((SET_DIVIDER_X - PIC_X) - (TIMER_W + CLOCK_GAP + CLOCK_W)) / 2)
+#define TIMER_CX              (APGAR_BLOCK_X + TIMER_W / 2)
+#define TIMER_Y               (BOTTOM_Y + (BOTTOM_H - 32) / 2)
+#define CLOCK_CUE_X           (APGAR_BLOCK_X + TIMER_W + CLOCK_GAP)
+#define CLOCK_CUE_Y           TIMER_Y
 
 /* ---- blink timing ---- */
 #define BLINK_PERIOD_WARNING_MS  500   /* slow */
@@ -187,55 +169,46 @@ static void render_alarm_icon(const warmer_display_state_t *s, bool blink_phase)
     icon_alarm(x, y, st, BG_COLOR);
 }
 
-static void render_baby(const warmer_display_state_t *s) {
-    baby_draw(FACE_CENTER_X, FACE_CENTER_Y, s->baby, BG_COLOR);
-    /* baby_draw() is a full 160x160 blit that overlaps both THERM_CUE and
-     * DIVIDER2_Y (see the layout comments above), so redraw them every
-     * time the face does or they get overwritten with black.
-     *
-     * Except the thermometer with no face: it labels the face as "about
-     * temperature", and next to an empty box it's a lonely label for
-     * nothing. It sticks out past the 160x160 box (x 210..249 vs. ..237),
-     * so baby_draw()'s fill doesn't erase all of it - clear it here. */
-    if (s->baby == BABY_NONE) {
-        st7796_fill_rect(THERM_CUE_X, THERM_CUE_Y, THERM_CUE_SIZE, THERM_CUE_SIZE, BG_COLOR);
-    } else {
-        cue_icon_thermometer_draw(THERM_CUE_X, THERM_CUE_Y, BG_COLOR);
-    }
-    gfx_hline(DIVIDER_X, DIVIDER2_Y, PANEL_DIVIDER_X - DIVIDER_X, COLOR_DIM_GREY);
+/* The probe on the picture follows the skin sensor: taped on while
+ * connected; when not, the red alarm probe blinks on and off with the
+ * SENSOR icon (same slow phase). */
+static baby_probe_t probe_for(const warmer_display_state_t *s, bool blink_phase) {
+    if (s->sensor_connected) return BABY_PROBE_OK;
+    return blink_phase ? BABY_PROBE_ALARM : BABY_PROBE_NONE;
 }
 
-/* Static graphical-mode frame: the vertical dividers, the clock cue and
- * the panel's captions -
- * neither ever changes, but they need repainting whenever the screen is
- * wiped (display_init(), and re-entering GRAPHICAL mode from TEXT mode).
- * The horizontal divider and thermometer cue are NOT here - both are
- * folded into render_baby() instead, since they overlap the face's blit
- * box and must be redrawn on every face update, not just on a full wipe. */
+static void render_baby(const warmer_display_state_t *s, bool blink_phase) {
+    baby_draw(PIC_X, PIC_Y, s->baby, probe_for(s, blink_phase));
+}
+
+static void render_probe(const warmer_display_state_t *s, bool blink_phase) {
+    baby_draw_probe(PIC_X, PIC_Y, s->baby, probe_for(s, blink_phase));
+}
+
+/* Static graphical-mode frame: the dividers, the clock cue and the
+ * panel's captions - none ever changes, but they need repainting
+ * whenever the screen is wiped (display_init(), and re-entering
+ * GRAPHICAL mode from TEXT mode). None overlaps the picture. */
 static void render_graphical_frame(void) {
     gfx_vline(DIVIDER_X, 0, ST7796_HEIGHT, COLOR_DIM_GREY);
-    gfx_vline(PANEL_DIVIDER_X, 0, ST7796_HEIGHT, COLOR_DIM_GREY);
+    gfx_vline(COLUMN_DIVIDER_X, 0, BOTTOM_DIVIDER_Y, COLOR_DIM_GREY);
+    gfx_hline(DIVIDER_X, BOTTOM_DIVIDER_Y, ST7796_WIDTH - DIVIDER_X, COLOR_DIM_GREY);
+    gfx_vline(SET_DIVIDER_X, BOTTOM_Y, BOTTOM_H, COLOR_DIM_GREY);
     cue_icon_clock_draw(CLOCK_CUE_X, CLOCK_CUE_Y, BG_COLOR);
     panel_draw_frame(&PANEL, BG_COLOR);
 }
 
-/* the heater element + rays above the face and the panel's percent +
- * bargraph show the same two fields, so they're always redrawn together.
- * The small percent under the bargraph is auto mode only: in manual
- * mode the big number in the SET row shows it (render_setpoint). */
+/* The bargraph and the percent under HEATER. The percent is auto mode
+ * only: in manual mode the big number in SET shows it (render_setpoint). */
 static void render_heat_indicator(const warmer_display_state_t *s) {
-    heat_indicator_update(BAR_CX, BAR_Y, BAR_W, BAR_H,
-                           RAYS_TOP_Y, RAYS_BOT_Y,
-                           s->heater_percent, s->heater_failed, BG_COLOR);
     panel_draw_heater(&PANEL, s->heater_percent, s->heater_failed,
                       s->mode != MODE_MANUAL, BG_COLOR);
 }
 
-/* The SET row. Auto mode: the temperature setpoint. Manual mode: the
- * heater power, big - the setpoint doesn't apply there, the power is
- * what staff set. Either blinks (shown / blank) on the shared slow
- * blink while being adjusted (setpoint_editing), like the paused APGAR
- * clock. */
+/* SET. Auto mode: the temperature setpoint. Manual mode: the heater
+ * power, big - the setpoint doesn't apply there, the power is what
+ * staff set. Either blinks (shown / blank) on the shared slow blink
+ * while being adjusted (setpoint_editing), like the paused APGAR clock. */
 static void render_setpoint(const warmer_display_state_t *s, bool blink_phase) {
     bool visible = !s->setpoint_editing || blink_phase;
     if (s->mode == MODE_MANUAL) {
@@ -277,7 +250,7 @@ void display_init(void) {
     render_sensor_icon(&blank, true);
     render_warning_icon(&blank, true);
     render_alarm_icon(&blank, true);
-    render_baby(&blank);
+    render_baby(&blank, true);
     render_heat_indicator(&blank);
     render_setpoint(&blank, true);
     render_apgar_timer(APGAR_STOPPED, 0, true);
@@ -366,7 +339,7 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
             render_sensor_icon(state, ctx.blink_warn_phase);
             render_warning_icon(state, ctx.blink_warn_phase);
             render_alarm_icon(state, ctx.blink_alarm_phase);
-            render_baby(state);
+            render_baby(state, ctx.blink_warn_phase);
             render_heat_indicator(state);
             render_setpoint(state, ctx.blink_warn_phase);
             render_apgar_timer(ctx.apgar_state, apgar_elapsed_s, ctx.blink_warn_phase);
@@ -421,8 +394,11 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
             render_alarm_icon(state, ctx.blink_alarm_phase);
         }
 
-        if (state->baby != ctx.last.baby) {
-            render_baby(state);
+        if (state->baby != ctx.last.baby ||
+            state->sensor_connected != ctx.last.sensor_connected) {
+            render_baby(state, ctx.blink_warn_phase);
+        } else if (!state->sensor_connected && warn_changed) {
+            render_probe(state, ctx.blink_warn_phase);
         }
 
         bool mode_changed = state->mode != ctx.last.mode;
@@ -433,7 +409,7 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
         }
 
         if (mode_changed) {
-            /* "36.5 °C" and "70%" have different layouts: blank the row */
+            /* "36.5 °C" and "70%" have different layouts: blank the number */
             panel_clear_set_row(&PANEL, BG_COLOR);
         }
         if (mode_changed ||

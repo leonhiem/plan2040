@@ -1,7 +1,8 @@
 /*
  * cue_icons.h - Two tiny static label icons, always drawn once and
- * never changing: a thermometer next to the baby's face, a clock next
- * to the APGAR timer. Purely to disambiguate "this row is about
+ * never changing: a thermometer next to the baby's face (not drawn
+ * since the baby pictures, which show cold and hot themselves), a
+ * clock next to the APGAR timer. Purely to disambiguate "this row is about
  * temperature" from "this row is a clock reading" at a glance - see
  * art/render_cue_icons.py for the full rationale.
  *

@@ -76,6 +76,54 @@ grew from 2026-11-10 to 2026-11-21 (that repo is archived now).
   pull-ups are switched on in software (`buttons_init()`): 3.3 V
   released, 0 V pressed.
 
+### babywarmer GPIOs (now)
+
+Every GPIO of the RP2040 on the babywarmer (the cpu_rp2040 board wired
+into the babywarmer PCB; the next PCB the same without the wires), as
+`boards/babywarmer/board.h` has them (2026-12-07). The outputs are
+switched off first thing at boot (`board_pins_init()`). The buttons are
+active low, with the internal pull-ups on (`buttons_init()`), on the
+same GPIOs as cpu_rp2040.
+
+| GPIO | Name in `board.h` | What | Direction, polarity |
+|---:|---|---|---|
+| 0 | `PIN_ALARM` | buzzer | out, 1 = sounding |
+| 1 | `PIN_ALARM_LED` | alarm LED | out, 0 = lit |
+| 2 | `BUTTON_PIN_MUTE` | MUTE button | in, 0 = pressed |
+| 3 | `PIN_SEG_SER` | 7-segment 74HC595 chain: data | out |
+| 4 | `PIN_SEG_LATCH` | 7-segment 74HC595 chain: latch | out |
+| 5 | `PIN_SEG_SCK` | 7-segment 74HC595 chain: clock | out |
+| 6 | `PIN_LAMP` | baby light | out, 1 = on |
+| 7 | `BUTTON_PIN_UP` | UP button | in, 0 = pressed |
+| 8 | `BUTTON_PIN_DOWN` | DOWN button | in, 0 = pressed |
+| 9 | `BUTTON_PIN_MANUAL` | MANUAL button | in, 0 = pressed |
+| 10 | `BUTTON_PIN_START` | START button (was GPIO28 on the old PCB: wired over) | in, 0 = pressed |
+| 11 | `PIN_SSR` | heater SSR | out, 1 = on |
+| 12 | `HEADER_I2C_SDA` | header bus, i2c0 SDA, 200 kHz: ADS1115 0x48, EEPROM 0x52 (on the babywarmer PCB) | I2C |
+| 13 | `HEADER_I2C_SCL` | header bus, i2c0 SCL | I2C |
+| 14 | `BOARD_I2C_SDA` | local bus, i2c1 SDA, 400 kHz: FRAM 0x50, RTC 0x51 (on the cpu_rp2040 board) | I2C |
+| 15 | `BOARD_I2C_SCL` | local bus, i2c1 SCL | I2C |
+| 16 | `PIN_SSR_BARGRPH` | heater bargraph (PWM slice 0 A) | out, PWM |
+| 17 | `PIN_HEATERSAFE` | mechanical safety relay | out, 1 = energised (the heater may run) |
+| 18 | | free | |
+| 19 | | free | |
+| 20 | `PIN_TFT_LED` | TFT backlight | out, 1 = on |
+| 21 | `PIN_TFT_RST` | TFT reset | out |
+| 22 | `PIN_TFT_SCK` | TFT spi0 SCK | out, SPI |
+| 23 | `PIN_TFT_MOSI` | TFT spi0 TX (MOSI) | out, SPI |
+| 24 | `PIN_TFT_DC` | TFT data/command | out |
+| 25 | `PIN_TFT_CS` | TFT chip select | out |
+| 26 | `PIN_CURRENT_ADC` | heater current sense (ADC0) | in, analog |
+| 27 | `BUTTON_PIN_LAMP` | LAMP button (was GPIO29 on the old PCB: wired over) | in, 0 = pressed |
+| 28 | | free: kept for the 9P UART to other boards (UART0 TX) | |
+| 29 | | free: kept for the 9P UART to other boards (UART0 RX) | |
+
+The TFT pins (20-25) are the same for both panels, the 4" ST7796 and
+the 1.8" ST7735. The ST7796 module's MISO and touch interrupt (PEN) are
+not connected; its touch chip select (CS2) is tied to 3.3 V (touch unused).
+The NTCs (skin, room) aren't on GPIOs: they're on the ADS1115, on the
+header bus. Not in the firmware: the old PCB's own RP2040 (RUN held low).
+
 ### RTC (PCF8563T)
 
 - **Voltages:** the clock keeps time down to about **1.0 V**. The I2C
@@ -2042,6 +2090,32 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
 
+**2026-12-08, the baby pictures on the ST7796** (branch `st7796`;
+`build-babywarmer/plan2040.uf2`; `tft/st7796/` = st7796 `5800306`,
+branch `babies`, copied as its HANDOFF.md says; `tft/st7735/`
+unchanged): the emoji face is replaced by a picture of the whole baby
+(OK / cold / hot; warming and none the neutral one), the skin probe on
+it taped on, or blinking red while `chk` is on (`sensor_connected` =
+!chk); no heater rod and rays, the heater power a vertical bargraph on
+the right; APGAR bottom left, SET bottom right. `display.h`'s API is
+the same, so no plan2040 code changed. On the PC: 36 tests ok; `bwsim`
+differs only in the bytes sent (1.51 MB in the first 3 minutes, was
+1.26 MB; 153 MB by 51:00, was 78 MB: the probe blinking while `chk` was
+on, 6:03-17:00, ~12 ms of SPI every 500 ms). Firmware: st7796 527 KB
+(was 535 KB: the pictures are run-length encoded, 4 pictures + 2
+probes 170 KB against 154 KB raw for the 3 faces; the smaller digits
+and panel save 24 KB), st7735 232 KB. On the board:
+
+| Test | Result |
+|---|---|
+| The screen: icons, the baby picture, heater bargraph, APGAR and SET at the bottom, orientation and colours | pending |
+| The pictures: cold at boost, OK in pid; neutral in manual, safe, none | pending |
+| The probe: taped on normally; blinking red with the SENSOR icon while `chk` is on (safe mode, or the skin sensor off the baby) | pending |
+| No sluggishness while the probe blinks and at a picture change (~45 ms): buttons, 7-segment displays, the shell | pending |
+| Start-up time against the 12-05 build | pending |
+
+Leon, 2026-12-09: tested on the board, works very nice.
+
 **2026-12-05, the 4" ST7796 TFT** (branch `st7796`;
 `build-babywarmer/plan2040.uf2`, and `build-babywarmer-st7735/plan2040.uf2`
 for the way back; `tft/st7796/` = st7796 `79edc7f`, branch `landscape`;
@@ -2065,6 +2139,11 @@ running up to ~50 ms (3 bursts over 50 ms in 2 hours, at mode changes;
 | Text mode (`run tftmon`) and back (`echo graphical > /dev/tft/mode`) | pending |
 | No sluggishness: buttons, the 7-segment displays, the shell while the screen redraws (alarm blinking, a mode change) | pending |
 | ST7735 build (`build-babywarmer-st7735`) on the 1.8" panel: as before, `cat /dev/tft/panel` says `st7735` | pending |
+
+Leon, 2026-12-08: the 4" display works well. Start-up is 1-2 s slower
+than with the st7735. Known: the st7796's init sleeps 240 ms longer
+(two more 120 ms waits), and its first full-screen fill is ~4x the
+st7735's; the rest of the 1-2 s is not explained yet.
 
 **2026-12-01, the TFT: no face, APGAR pause and reset**
 (`build-babywarmer_v1/plan2040.uf2`; `tft/` = st7735 `5c562d7`, then

@@ -39,7 +39,7 @@ Sun Nov 22 10:00:00 2026
   1:40  auto on  boost guard ok   set 35.0 skin 27.11* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face cold
   1:50  auto on  boost guard ok   set 35.0 skin 27.17* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face cold
   2:00  auto on  boost guard ok   set 35.0 skin 27.25* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face cold
-        tft: st7796, mode graphical, aut on, setpoint 35.0, 1258599 bytes sent to the display so far
+        tft: st7796, mode graphical, aut on, setpoint 35.0, 1506539 bytes sent to the display so far
   3:00  auto on  boost guard ok   set 35.0 skin 28.29* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face cold
   4:00  auto on  boost guard ok   set 35.0 skin 30.16* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face cold
   5:00  auto on  boost guard ok   set 35.0 skin 32.41* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face cold
@@ -149,7 +149,7 @@ run tftmon
 %      50:41  /dev/alarm/templow: warn: skin 34.2 C, 1.8 C below the setpoint
 --- 51:00 press START again (APGAR: pause)
  51:00  auto on  pid   guard ok   set 36.0 skin 34.35  heater  37.1 ff 31.5 autopower 37.1   relay 1 buzzer 0  big 34.3  small 36.0 chk off alarms heater off high off low warn face cold
-        tft: st7796, mode text, aut on, setpoint 36.0, 77998830 bytes sent to the display so far
+        tft: st7796, mode text, aut on, setpoint 36.0, 152825433 bytes sent to the display so far
      51:00  /dev/tft/apgar: press
 --- 51:20 hold START 3 s (APGAR: reset to 00:00 at 2 s)
      51:22  /dev/tft/apgarreset: reset
@@ -158,7 +158,7 @@ run tftmon
 echo graphical > /dev/tft/mode
 %      52:44  /dev/alarm/templow: off
  53:00  auto on  pid   guard ok   set 36.0 skin 35.25  heater  34.8 ff 31.5 autopower 34.8   relay 1 buzzer 0  big 35.2  small 36.0 chk off alarms heater off high off low off face ok
-        tft: st7796, mode graphical, aut on, setpoint 36.0, 80646246 bytes sent to the display so far
+        tft: st7796, mode graphical, aut on, setpoint 36.0, 155243342 bytes sent to the display so far
  54:00  auto on  pid   guard ok   set 36.0 skin 35.51  heater  34.4 ff 31.5 autopower 34.4   relay 1 buzzer 0  big 35.5  small 36.0 chk off alarms heater off high off low off face ok
 --- 55:00 the heater element breaks (no current)
  55:00  auto on  pid   guard ok   set 36.0 skin 35.69  heater  34.1 ff 31.5 autopower 34.1   relay 1 buzzer 0  big 35.7  small 36.0 chk off alarms heater off high off low off face ok
