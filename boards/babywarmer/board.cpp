@@ -83,7 +83,9 @@ static void lamp_test_now(void)
         }
     gpio_put(PIN_SEG_LATCH, 1);
     gpio_put(PIN_SEG_LATCH, 0);
-    gpio_put(PIN_TFT_LED, 1);
+#if !defined(TFT_ST7796)
+    gpio_put(PIN_TFT_LED, 1);                  // the 1.8" ST7735: lit, as always
+#endif                                         // the 4": dark until the boot script's hours (dev/tft.cpp)
     gpio_put(PIN_ALARM_LED, 0);                // lit (inverted)
     gpio_put(PIN_ALARM, 1);                    // the power-on beep
     sleep_ms(POWER_ON_BEEP_MS);

@@ -131,8 +131,16 @@ typedef struct {
 } warmer_display_state_t;
 
 /* Initialize the display layer (calls st7796_init internally
- * and paints the static frame). */
+ * and paints the static frame). Leaves the backlight OFF: the screen
+ * is drawn in the dark, and the caller lights it with
+ * display_backlight(true) when it wants it seen - e.g. after first
+ * putting a text screen up, so the user doesn't see the warmer screen
+ * flash by first (2026-12-10, plan2040's request). */
 void display_init(void);
+
+/* The backlight: true = lit. Drawing (display_update()) goes on as
+ * normal either way. */
+void display_backlight(bool on);
 
 /* Call this often (e.g. every main-loop tick).
  * It will only do work if state changed or blink phase changed.

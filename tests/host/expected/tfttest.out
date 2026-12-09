@@ -1,0 +1,12 @@
+dev_tft_register(): display_init(), the warmer screen drawn
+   0.785 s  backlight dark (display_init()'s ~0.8 s of panel waits)
+nothing writes /dev/tft/backlight for 12 s:
+tft: backlight on by itself: nothing lit it in 10 s
+  10.803 s  backlight lit
+echo off > /dev/tft/backlight:
+  12.798 s  backlight dark
+echo text > /dev/tft/mode, echo on > /dev/tft/backlight (written together):
+  12.903 s  backlight lit
+  the text screen drawn before it was lit: yes
+cat /dev/tft/backlight: on
+exit 0

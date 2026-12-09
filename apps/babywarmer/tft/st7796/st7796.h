@@ -80,7 +80,7 @@
 #define RGB565(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 
 /* ---- low-level API ---- */
-void st7796_init(void);
+void st7796_init(void);              /* leaves the backlight off */
 void st7796_backlight(bool on);
 void st7796_set_addr_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
 void st7796_write_cmd(uint8_t cmd);

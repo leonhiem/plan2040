@@ -26,6 +26,12 @@
  *   text           text mode: a line at the cursor, which then moves down
  *                  (`echo Heater: 42 % > /dev/tft/text`)
  *   clear          text mode: clear the screen, cursor home
+ *   backlight      on / off. Dark from power-up until something lights it
+ *                  (the boot script, after its hours screen); lit after
+ *                  the next redraw, so a mode switch written before it is
+ *                  already on screen. Nothing lit it BACKLIGHT_AUTO_MS
+ *                  after the display started (a /fram/boot without the
+ *                  line): lit anyway, and said on the console
  *
  * The drawing is tft/<panel>/ (a blackbox copy of the panel's repo, see
  * tft/README.md), used only through display.h, the same API for both;
@@ -80,6 +86,29 @@ static uint8_t          text_row  = 0;
 static char             text_line[TEXT_COLS + 1] = "";
 
 #define FAIL_BLINK_MS 500
+
+// The backlight: the 4" panel's display_init() leaves it off, until written,
+// or on by itself if no one has. The 1.8" one lights it in its own init, as
+// before (its repo has no display_backlight(); kept as it was).
+#define BACKLIGHT_AUTO_MS 10000
+#if defined(TFT_ST7796)
+static bool            backlight        = false;   // as written
+static bool            backlight_shown  = false;   // as on the panel
+#else
+static bool            backlight        = true;
+static bool            backlight_shown  = true;
+#endif
+static bool            backlight_written = false;
+static absolute_time_t backlight_auto;
+
+static void panel_backlight(bool on)
+{
+#if defined(TFT_ST7796)
+    display_backlight(on);
+#else
+    st7735_backlight(on);   // the st7735's display.h has no display_backlight()
+#endif
+}
 static bool            fail_blink_phase = false;
 static absolute_time_t fail_blink_next;
 
@@ -179,6 +208,14 @@ static int mode_write(const char *buf, int len)
     return -1;
 }
 
+static int backlight_read(char *buf, int len) { return bool_read(backlight, buf, len); }
+static int backlight_write(const char *buf, int len)
+{
+    int r = bool_write(&backlight, buf, len);
+    if (r >= 0) backlight_written = true;
+    return r;
+}
+
 // seek, text, clear: write-only, and refused unless mode is "text"
 // (display.c would ignore them silently).
 static int seek_write(const char *buf, int len)
@@ -238,6 +275,7 @@ static const device_t dev_tft_mode   = {"/dev/tft/mode",   0, 0, mode_read,   mo
 static const device_t dev_tft_seek   = {"/dev/tft/seek",   0, 0, 0,           seek_write};
 static const device_t dev_tft_text   = {"/dev/tft/text",   0, 0, text_read,   text_write};
 static const device_t dev_tft_clear  = {"/dev/tft/clear",  0, 0, 0,           clear_write};
+static const device_t dev_tft_backlight = {"/dev/tft/backlight", 0, 0, backlight_read, backlight_write};
 
 static void tft_init(void);
 static void tft_flush_task(void);
@@ -262,12 +300,14 @@ void dev_tft_register(void)
     fs_register(&dev_tft_seek);
     fs_register(&dev_tft_text);
     fs_register(&dev_tft_clear);
+    fs_register(&dev_tft_backlight);
 }
 
 // SPI, GPIOs, the panel's init sequence; ~0.5 s, at boot only.
 static void tft_init(void)
 {
     display_init();
+    backlight_auto = make_timeout_time_ms(BACKLIGHT_AUTO_MS);
     fail_blink_next = make_timeout_time_ms(FAIL_BLINK_MS);
 }
 
@@ -323,4 +363,11 @@ static void tft_flush_task(void)
     state.text.line[TEXT_COLS] = '\0';
 
     display_update(&state, to_ms_since_boot(get_absolute_time()));
+
+    // The backlight after the redraw: what was written before it is drawn.
+    if (!backlight_written && time_reached(backlight_auto)) {
+        backlight = backlight_written = true;
+        printf("tft: backlight on by itself: nothing lit it in %d s\n", BACKLIGHT_AUTO_MS / 1000);
+    }
+    if (backlight != backlight_shown) { panel_backlight(backlight); backlight_shown = backlight; }
 }

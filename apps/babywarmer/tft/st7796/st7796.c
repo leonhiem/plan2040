@@ -205,7 +205,9 @@ void st7796_init(void) {
 
     gpio_init(ST7796_LED_PIN);
     gpio_set_dir(ST7796_LED_PIN, GPIO_OUT);
-    gpio_put(ST7796_LED_PIN, 1);   /* backlight on */
+    gpio_put(ST7796_LED_PIN, 0);   /* backlight off: the caller lights it
+                                    * (display_backlight()), when there's
+                                    * something to show (2026-12-10) */
 
     /* hardware reset pulse */
     st7796_hw_reset();

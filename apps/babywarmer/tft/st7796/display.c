@@ -279,6 +279,10 @@ void display_init(void) {
     ctx.blink_alarm_phase = true;
 }
 
+void display_backlight(bool on) {
+    st7796_backlight(on);
+}
+
 void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
     if (!ctx.initialized) return;
     if (!state) return;

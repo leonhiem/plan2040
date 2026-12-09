@@ -39,6 +39,13 @@ list(APPEND tft_src gfx.c icons.c baby.c apgar_timer.c
 list(TRANSFORM tft_src PREPEND tft/${BABYWARMER_TFT}/)
 string(TOUPPER "TFT_${BABYWARMER_TFT}" tft_define)
 add_compile_definitions(${tft_define})
+
+# The crystal: wait 64x the SDK's default for it to start (a few ms more at
+# power-up). Since the 4" TFT, about 1 power-up in 10 hung before main():
+# the backlight on, the alarm LED dim (an unconfigured pin), no lamp test,
+# no USB. A slow-starting crystal on a rail still settling under the
+# backlight's load is the usual cause (2026-12-09, a first, cheap test).
+add_compile_definitions(PICO_XOSC_STARTUP_DELAY_MULTIPLIER=64)
 message(STATUS "plan2040: babywarmer TFT ${BABYWARMER_TFT}")
 
 set(PLAN2040_DEVS

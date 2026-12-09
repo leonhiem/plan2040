@@ -415,13 +415,19 @@ number (in manual mode in the setpoint's place).
 | `/dev/tft/panel` | read | `st7796` or `st7735`: the panel this firmware is built for. |
 | `/dev/tft/apgar`, `apgarreset` | read/write | Pulses (`on` for a tick) the display edge-detects: `apgar` starts, pauses or continues the APGAR clock (a paused clock blinks); `apgarreset` sets it to 00:00, stopped. `tftwire`: START's short press (on release) and START held 2 s. |
 | `/dev/tft/mode` | read/write | `graphical` (the warmer screen) or `text` (the console). |
+| `/dev/tft/backlight` | read/write | `on` / `off`. The 4" panel is dark from power-up until written (the boot script lights it once the hours are on the text screen), lit after the next redraw so what was written before is on screen; nothing lit it 10 s after the display started (a `/fram/boot` without the line): lit anyway, `tft: backlight on by itself` on the console. The 1.8" panel is lit from power-up, as before. |
 | `/dev/tft/seek`, `text`, `clear` | write; read/write; write | Text mode: cursor row 0-15, a line at the cursor (then the next row), clear the screen. `echo Heater: 42 > /dev/tft/text`. |
 
 `tftwire` feeds the screen; the `tftflush` kernel task redraws it every
 20 ms (a task, not a job, so `kill` can't freeze the screen). `run tftmon`
 (`apps/babywarmer/scripts/tftmon`) shows ten values on the text console
 once, `loop tftmon` every second; `echo graphical > /dev/tft/mode` goes
-back. `scripts` lists both built-in scripts.
+back. `scripts` lists both built-in scripts. At power-up the boot script
+shows the machine hours for 2 s on the text console's first line
+(`hours = 1234:30`, from `/dev/hours`), then the warmer screen; its jobs
+already run meanwhile (since 2026-12-09). The 4" panel stays dark until
+the hours are drawn (`/dev/tft/backlight`, 2026-12-10), so the warmer
+screen no longer flashes by first.
 
 **The guard** (`apps/babywarmer/dev/guard.cpp`, since 2026-11-24): all
 of the heater's safety in one kernel task, once a second. `kill` can't
@@ -2276,6 +2282,68 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-10, the 4" TFT dark until the hours are up** (`build-babywarmer/plan2040.uf2`,
+together with the entry below; `tft/st7796/` = st7796 `6a65f6b`, branch
+`babies`: `display_backlight()`, `display_init()` leaves the backlight
+off, asked for by plan2040): power-up was graphical, text, graphical.
+Now `/dev/tft/backlight`: the boot script lights it after the hours
+line, and the `tftflush` task lights it only after its next redraw, so
+the first thing seen is the hours. The lamp test in `board_init()` no
+longer lights the 4" backlight (the 1.8" one: as before). Nothing lit
+it 10 s after the display started (a `/fram/boot` without the line): on
+by itself, `tft: backlight on by itself` on the console. The st7735
+didn't get `display_backlight()` (Leon: no trouble there): lit from
+power-up as always. On the PC: 38 tests ok, the new `tfttest` (dark
+after `display_init()`, on by itself at 10 s, the text drawn before it
+lights); `bwsim` logs the pin: lit at 0:03 with the hours screen,
+`bwsim7735` lit from the start. Firmware: st7796 515 KB, st7735 240 KB.
+On the board:
+
+| Test | Result |
+|---|---|
+| Power-up: the TFT dark (7-segment lamp test and beep as before), then `hours = ...` on the first line, 2 s later the warmer screen; no warmer screen before the hours | pending |
+| `echo off > /dev/tft/backlight`, `echo on > /dev/tft/backlight` | pending |
+
+**2026-12-09, the hours on one line; the crystal's start-up delay x64**
+(`build-babywarmer/plan2040.uf2`): the users want only the machine
+hours, so the boot script writes one line, `  hours = 1234:30` (`label`
+can only put words before a value; `10:40 hours` would need a suffix in
+`label`, an OS change for `../plan2040_ideas`). A hang at power-up since
+the 4" TFT, about 1 in 10 (Leon): the backlight on, the alarm LED dimly
+lit, the rest dark, no USB; only power off and on helps. The firmware
+never ran: its first act, `board_init()`'s lamp test (all digits, the
+alarm LED fully, a beep), didn't happen; a dim alarm LED is a pin at its
+reset state (the ~50 kΩ pull-down against the LED to 3V3), and the
+backlight lights by itself (BLK drives the module's NPN; its own
+pull-up). So it hangs in the boot ROM or the clock start-up, before
+`main()` (no watchdog yet). A first, cheap test:
+`PICO_XOSC_STARTUP_DELAY_MULTIPLIER=64` (`configs/babywarmer.cmake`):
+the crystal gets ~64 ms to start instead of ~1 ms (the `STARTUP` count
+3008, checked in the firmware's `xosc_init`). On the PC: 37 tests ok.
+On the board:
+
+| Test | Result |
+|---|---|
+| Power-up: `hours` and the value on the first line for 2 s, then the warmer screen | pending |
+| Power on and off ~20 times: any hang (backlight on, alarm LED dim, no beep)? | pending |
+
+**2026-12-09, the machine hours at power-up** (`build-babywarmer/plan2040.uf2`):
+the end of `apps/babywarmer/scripts/boot` puts the TFT in text mode,
+`babywarmer` and `machine hours` with `/dev/hours` under it (centred,
+`label`'s quoted spaces indent the value), `sleep 2000`, then back to
+graphical. The jobs start before it, so nothing in the control waits.
+Not changed: the panel's `display_init()` draws the warmer screen first
+(the st7796 repo's). On the PC: 37 tests ok; `bwsim` has a fake
+`/dev/hours` (1234:30) and logs the TFT mode: text at 0:03, graphical at
+0:05; the warmer's status lines are the same, the display gets ~666 KB
+more (two full-screen redraws). On the board:
+
+| Test | Result |
+|---|---|
+| Power-up: text screen with `babywarmer`, `machine hours` and the same value as `cat /dev/hours`, for ~2 s, then the warmer screen | ok (Leon): the warmer screen first (the panel's `display_init()`), then the text, 2 s later the warmer screen. Users: only the hours, on the first line |
+| The buttons, buzzer and 7-segment displays work during those 2 s | pending |
+| A board with a `/fram/boot` doesn't show it (that script replaces the built-in one; `ls /fram`) | pending |
 
 **2026-12-09, HIGH and the hot face only above 35.5 °C skin**
 (`build-babywarmer/plan2040.uf2`): Leon: a skin above the setpoint but

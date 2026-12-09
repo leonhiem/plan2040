@@ -20,6 +20,8 @@
 // Story (each step with what the guard should do):
 //   0:00  power-up in auto (as the field warmer); 0:02 MANUAL -> manual
 //         10 %; the skin sensor is NOT on the baby (reads the room)
+//   0:03  the boot script's TFT splash: the machine hours as text for 2 s
+//         (a fake /dev/hours), then the warmer screen; the jobs run meanwhile
 //   1:00  MANUAL -> auto: boost; scenario (2), sensor out during warm-up:
 //         "no rise" after 5 min -> safe, heating from the room (33.5 %)
 //  10:00  MANUAL, 10:30 MANUAL: auto again within 5 min of the boost and
@@ -134,6 +136,10 @@ static int cur_read(char *buf, int len)
 static const device_t d_skin = {"/dev/skintemp", 0, 0, skin_read, 0};
 static const device_t d_amb  = {"/dev/ambient",  0, 0, amb_read,  0};
 static const device_t d_cur  = {"/dev/current",  0, 0, cur_read,  0};
+// the machine hours (in place of dev/hours.cpp, which needs the FRAM): the
+// boot script shows them on the TFT for 2 s
+static int hours_read(char *buf, int len) { return snprintf(buf, len, "1234:30\n"); }
+static const device_t d_hours = {"/dev/hours", 0, 0, hours_read, 0};
 static int date_run(const char*, int, int, char**, char *out, int outlen) { return snprintf(out, outlen, "Sun Nov 22 10:00:00 2026\n"); }
 static const program_t p_date = {"date", date_run};
 
@@ -223,7 +229,7 @@ int main()
     fake_gpio_hook = hook;
     out = fdopen(dup(1), "w");
     fake_gpio[PIN_ALARM_LED] = 1;
-    fs_register(&d_skin); fs_register(&d_amb); fs_register(&d_cur);
+    fs_register(&d_skin); fs_register(&d_amb); fs_register(&d_cur); fs_register(&d_hours);
     dev_lamp_register(); dev_buttons_register(); dev_heater_register(); dev_relay_register(); dev_alarm_register();
     dev_seg7_register(); dev_setpoint_register(); dev_heaterauto_register(); dev_percent_register();
     dev_warmer_register(); dev_guard_register(); dev_tft_register();
@@ -328,6 +334,23 @@ int main()
         if (sec == 104 * 60) { SAY("--- 104:00 type `jobs`\n"); unquiet(); type("jobs\n"); }
         if (sec == 105 * 60) { SAY("--- 105:00 the ADS1115 answers again\n"); adc_dead = false; }
         if (sec % 60 == 0 || (sec < 120 && sec % 10 == 0)) status(sec);
+        {   // the TFT's backlight pin, logged as it changes (the 4": dark until the hours are up)
+            static int lastbl = -1;
+            if (fake_gpio[PIN_TFT_LED] != lastbl) {
+                lastbl = fake_gpio[PIN_TFT_LED];
+                SAY("%7d:%02d  TFT backlight %s\n", sec / 60, sec % 60, lastbl ? "lit" : "dark");
+            }
+        }
+        {   // the TFT's mode, logged as it changes (the power-up splash: text, then graphical)
+            static char lastm[16] = "graphical";
+            char m[16], t[32];
+            rd("/dev/tft/mode", m, sizeof m);
+            if (strcmp(m, lastm)) {
+                rd("/dev/tft/text", t, sizeof t);
+                SAY("%7d:%02d  /dev/tft/mode: %.*s (last text line '%s')\n", sec / 60, sec % 60, (int)strcspn(m, "\n"), m, t);
+                strcpy(lastm, m);
+            }
+        }
         if (sec == 2 * 60 || sec == 51 * 60 || sec == 53 * 60) {
             char m[16], a[8], sp[8], pn[8];
             rd("/dev/tft/mode", m, sizeof m); rd("/dev/tft/aut", a, sizeof a);

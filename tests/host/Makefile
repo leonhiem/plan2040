@@ -23,7 +23,7 @@ UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest b
 # whole-shell simulations (-w: the fakes are quick and dirty)
 SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim
 # babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
-APP  = outtest bwsim bwsim7735 adctest eetest drvtest btntest sptest resumetest alarmtest
+APP  = outtest bwsim bwsim7735 tfttest adctest eetest drvtest btntest sptest resumetest alarmtest
 ALL  = $(UNIT) $(SIMS) bootsim $(APP)
 
 all: $(ALL)
@@ -82,6 +82,8 @@ drvtest:  drvtest.cpp $(P)/drivers/fm24cl64.cpp $(P)/drivers/pcf8563.cpp $(P)/de
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -o $@ $^
 bwsim:    bwsim.cpp $(BWSRC) $(TFTO96)
 	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer"' -DFS_MAX_DEVICES=96 -DTFT_ST7796 -o $@ $^
+tfttest:  tfttest.cpp $(BW)/dev/tft.cpp $(P)/kernel/task.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp $(TFTO96)
+	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DTFT_ST7796 -o $@ $^
 bwsim7735: bwsim.cpp $(BWSRC) $(TFTO35)
 	$(CXX) -w -I fake_bw -I fake -I $(P) -I $(BW) -DPLAN2040_BOARD='"babywarmer"' -DFS_MAX_DEVICES=96 -DTFT_ST7735 -o $@ $^
 sim:      sim.cpp      $(SIM) $(call pr,cat echo ls grep wc headtail tee rm mkfs df)

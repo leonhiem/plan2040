@@ -5,7 +5,7 @@ Two panels, the same pins, one chosen when building
 
 | Folder | Panel | Copied from |
 |---|---|---|
-| `st7796/` (the default) | 4.0" ST7796S, 480×320 landscape (ZJY400S110TTG01; its touch screen is not used) | Leon's `st7796` repo (`../st7796/input/`), branch `babies` @ `b0e85e1`, 2026-12-09 (the baby pictures) |
+| `st7796/` (the default) | 4.0" ST7796S, 480×320 landscape (ZJY400S110TTG01; its touch screen is not used) | Leon's `st7796` repo (`../st7796/input/`), branch `babies` @ `6a65f6b`, 2026-12-10 (the baby pictures; `display_backlight()`) |
 | `st7735/` | 1.8" ST7735, 160×128 | Leon's `st7735` repo (`../st7735/input/`, github.com/leonhiem/st7735) @ `7ca8f22`, 2026-12-05 |
 
 The babywarmer PCB takes either, whichever is soldered in. Build the
@@ -47,6 +47,13 @@ Rules:
   compile-time only: `dev/tft.cpp` includes `st7796.h` or `st7735.h` to
   check that the panel's pins (`ST77xx_*_PIN`, defined there) are the
   board's (`PIN_TFT_*` in `boards/babywarmer/board.h`).
+- The backlight (2026-12-10): the st7796's `display.h` has
+  `display_backlight()`, and its `display_init()` leaves the backlight
+  off; `dev/tft.cpp` lights it when `/dev/tft/backlight` says so (the
+  boot script, after its hours screen), or by itself after 10 s. The
+  st7735 didn't get it (no start-up trouble there, Leon): it lights in
+  its own init as before, and `dev/tft.cpp` calls its driver's
+  `st7735_backlight()` for `/dev/tft/backlight` (a second exception).
 - The setpoint (`/dev/tft/setpoint`, filled by tftwire) is shown by the
   st7796 in auto mode; in manual mode its SET row shows the heater
   power. `setpoint_editing` (blinking while it's being set) is left
