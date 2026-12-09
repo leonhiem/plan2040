@@ -702,6 +702,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `import` | `import /dev/eia0 \| /dev/usb9p [/n/<name>]` | The other board's files (`/dev/eia0`) or the PC's (`/dev/usb9p`, see [/n/pc](#the-pcs-files-on-a-board-npc)) here, one import per link, as `/n/<its /dev/sysname>` (or the name given): `cat /n/beta/dev/rtc`, `echo on > /n/beta/dev/lamp`. If it doesn't answer, says so; with a name given it mounts anyway and keeps trying every second (`/n/beta: ok again`). Plan 9's `import`. Writing a file that isn't there creates it; `rm`, `ls /n/beta/dev` (a directory ends in `/`), `mv` within a directory and `hexdump -s` of `/n/beta/dev/fram` work too. Not yet: hops through a board (`/n/alpha/n/beta`), serving part of the tree. |
 | `cpu` | `cpu <board> <command line>`, `cpu <board> jobs`, `cpu <board> kill <n>` | Run a command line on another board (imported as `/n/<board>`), over its `/proc`; the output is `cpu`'s, so it pipes. A quoted `&` starts a background job there. See [cpu](#cpu-running-work-on-another-board). Plan 9's `cpu`. |
 | `unmount` | `unmount /n/<name>` | Undo an `import`: `/n/beta` is gone, and `import` can run again. |
+| `man` | `man [<name> [<part>]]` | The manual page of a program or device, from the PC (`/n/pc/files/man`): the whole story, with examples. `man` alone lists the pages. See [help and man](#help-and-man-two-levels-of-help). |
 | `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
 | `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
 | `calc` | `calc [word...]`, `calc -i` | A stack (RPN) calculator, HP48 style: `calc 3 4 +` prints 7, the stack is kept in `/fram/calc` (`calc 2 *` gives 14), `calc` alone shows it, `calc -i` a session. See [calc](#calc-a-stack-calculator). |
@@ -1043,42 +1044,119 @@ Since 2026-12-05 (cpu_rp2040; plan2040_ideas `IDEAS.md` 8.2): the
 Douay-Rheims (1899 American edition of Challoner's revision, from the
 Latin Vulgate: Catholic, 73 books; public domain, from eBible.org,
 `engDRA`), one file per verse on the PC, looked up by reference on a
-board:
+board. Since 2026-12-06 also the King James Version (`kjv`: the 1769
+text with the Apocrypha, 80 books; public domain, from eBible.org,
+`eng-kjv`), and the Petrus Canisius translation (`can`: the Dutch
+Catholic translation of 1939, 73 books; public domain, from eBible.org,
+`nld1939`), **the default**, with Dutch book names. All three versions
+are public domain.
 
 ```
-alpha% bible john 3:16
+alpha% bible joh 3:16            # the Canisius, the default
+Johannes 3:16  Want zo lief heeft God de wereld gehad, dat Hij zijn eengeboren
+               Zoon heeft gegeven: opdat allen die in Hem geloven, niet
+               verloren zouden gaan, maar het eeuwige leven zouden hebben.
+alpha% bible -v dra john 3:16
 John 3:16  For God so loved the world, as to give his only begotten Son; that
            whosoever believeth in him, may not perish, but may have life
            everlasting.
 alpha% bible jn 3:16-18          # a range, verse numbers in front
-alpha% bible john 3              # the chapter (more than 4 KB: it says where to go on)
+alpha% bible -v dra john 3       # the chapter (more than 4 KB: it says where to go on)
 ...
 33  He that hath received his testimony, hath set to his seal that God is true.
-(more: bible jn 3:34-)
-alpha% bible ps 22               # the Vulgate's numbering: "The Lord ruleth me"
-alpha% bible -v kjv john 3:16    # another version, once it's there
+(more: bible -v dra jn 3:34-)
+alpha% bible -v dra ps 22        # the Vulgate's numbering: "The Lord ruleth me"
+alpha% bible -v kjv ps 23        # the KJV: "The LORD is my shepherd"
+alpha% bible sus 1:1
+bible: Susanna: not in can (Daniel 13 there)
+alpha% echo dra > /fram/bible     # another default (rm /fram/bible: the Canisius again)
 ```
 
 - **The text** is made on the PC by `tools/bible` from eBible.org's
   verse-per-line file: `~/plan2040-pc/<version>/<book>/<chapter>/<verse>`
   (73 books, 1,334 chapters, 35,811 verses for `dra`; 146 MB on disk, as
-  every file takes a 4 KB block). `tools/bible engDRA_vpl.txt dra`;
+  every file takes a 4 KB block; `kjv` 80 books, 36,822 verses, 150 MB;
+  `can` 73 books, 35,335 verses, 144 MB). `tools/bible engDRA_vpl.txt
+  dra`, `tools/bible eng-kjv_vpl.txt kjv`, `tools/bible nld1939_vpl.txt can`;
   building again replaces only a folder it made. A board reads it through
   `/n/pc` (`import /dev/usb9p /n/pc`, `tools/p9pc` on the PC).
 - **Books**: the full name (`john`, `1samuel`), the usual short form
   (`jn`, `1sam`, `ps`, `tob`), or any beginning that fits only one book;
   `1 john` with a space too. The familiar names in every version: the
   Douay-Rheims' "1 Kings" is `1samuel`, its "Apocalypse" `revelation`.
+  The KJV's Apocrypha add `esthergreek` (`addesth`), `azariah`,
+  `susanna`, `bel`, `1esdras`, `2esdras` and `manasseh` (`prman`); a book
+  a version doesn't have says so, and where the Douay-Rheims or the
+  Canisius has it.
+- **Dutch names** in every version: the Canisius' titles (`johannes`,
+  `1koningen`, `apokalyps`) and the usual short forms (`joh`, `1kon`,
+  `hand`, `1kor`, `apk`, `re` Rechters, `ez` Ezechiel, `jud` Judas). The
+  Canisius shows its titles in Dutch (`Johannes 3:16`), the others in
+  English.
+- **The default version** is `can`; another one goes in `/fram/bible`, one
+  word (`echo dra > /fram/bible`). `(more: ...)` repeats a `-v` typed.
+- **Plain ASCII**: the converter straightens quotes, writes æ as ae
+  ("Caesar") and accented letters plain (the Canisius' "Daniël", "één":
+  Daniel, een), drops the KJV's paragraph marks (¶) and the brackets
+  around the words the KJV's and the Canisius' translators added. A few
+  section headings stand inside the Canisius' verses, as in eBible's
+  source (Sirach, Daniel 13:1).
 - **Verse numbers are the version's own**: the Douay-Rheims' Psalms follow
   the Vulgate (Psalms 10-147 mostly one lower than in Hebrew-based Bibles).
 - **At most 4 KB** (one pipe buffer): a long chapter stops at a whole verse
   with `(more: bible jn 3:34-)`; `3:34-` means to the end of the chapter.
 - **In words**: `'jo': joshua, job, joel, jonah, john?`, `John 22: no such
-  chapter`, `John 3:40: no such verse`, `kjv: no such version`, and
+  chapter`, `John 3:40: no such verse`, `nab: no such version`, and
   without `/n/pc` how to import it.
 - **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
   33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
   flash, +1 KB RAM.
+
+### help and man: two levels of help
+
+Since 2026-12-05 (cpu_rp2040), as in Plan 9: a usage line in every
+program, and a manual.
+
+| | `help <name>` | `man <name>` |
+|---|---|---|
+| For | "how do I type it again?" | "how does it work, what can it do?" |
+| Length | 1-4 lines | a page, with examples |
+| Where | in the firmware, every board | text files on the PC (`~/plan2040-pc/man`, read as `/n/pc/files/man`) |
+| Without the PC | always there | says so, shows the help text |
+
+```
+beta% help calc
+calc [word...]      calc -i
+    a stack (RPN) calculator: calc 3 4 + gives 7; the stack is kept (/fram/calc)
+    calc help: every word, with examples; calc -i: a session (calc> prompt)
+beta% help lamp                # a device: /dev/lamp
+beta% help sleep               # a builtin
+beta% help /fram               # a mount
+beta% cp /fram/a               # used wrong: the same first line
+cp: usage: cp <from> <to>
+beta% man                      # the pages there are
+beta% man calc                 # longer than 4 KB: ends between sections
+...
+(more: man calc 2)
+beta% man calc 2
+```
+
+- **`help <name>`**: every program (`program_t`'s third field), the
+  builtins (a table in `kernel/shell.cpp`), every shared device and the
+  mounts (`device_t`'s and `mount_t`'s last field). `help lamp` finds
+  `/dev/lamp`. A program used wrong says its first line (`prog_usage()`),
+  so the text is written once. The babywarmer's own devices and programs
+  say "no help text yet" until they get one. +8.6 KB flash.
+- **`man <name> [<part>]`**: the pages are written in the source tree,
+  `man/<name>`, plain text laid out for 80 columns, in Plan 9's layout
+  (NAME, SYNOPSIS, DESCRIPTION, EXAMPLES, FILES, SEE ALSO, SOURCE, BUGS;
+  (1) programs, (3) devices). `tools/man-install` checks them (ASCII, 79
+  columns) and puts them in `~/plan2040-pc/man`, replacing only a folder
+  it made. A page longer than one output (4 KB) comes in parts, ending
+  between sections where it can. No flash for the pages (`man` itself:
+  +2 KB), no RAM; a 4 KB part is 4-5 reads of 1 KB from the PC, ~0.11 s.
+- **Pages so far**: `shell`, `calc`, `bible`, `cpu`, `proc`, `import`
+  (and `unmount`), `serve`, `man`. More as questions come up.
 
 ### calc: a stack calculator
 
@@ -1129,6 +1207,115 @@ calc> q                         # or exit, or Ctrl-D
   Not through `printf`: the Pico SDK's own printf (`pico_printf`) gives at
   most 9 significant digits and keeps `%g`'s trailing zeros (`7.00000000000`),
   so `calc` writes its numbers itself, the same code on the PC and the board.
+- **Programs** (step 2, since 2026-12-06): `calc def <name> <words...>`
+  makes a new word, used like `sqrt`, kept in `/fram/calc.prog`, one per
+  line (`par over over * rot rot + /`): `cat` shows them, one `cp` gives
+  another board all of them. `calc def` lists them, `calc def <name>`
+  shows one, `purge <name>` removes one; `def` works in `calc -i` too.
+  Every word is checked when the program is made; a program can't take a
+  built-in's or a stored number's name, nor use itself (an indirect loop
+  stops after 8 levels). A mistake inside names the program:
+  `root2: sqrt: a negative number (-4)`. 32 programs, 1 KB together.
+  +3.8 KB flash, +0.5 KB RAM.
+
+  ```
+  beta% calc def par over over * rot rot + /     # two resistors in parallel
+  beta% calc 1000 470 par
+  319.727891156
+  beta% calc def c2f 1.8 * 32 +                   # Celsius to Fahrenheit
+  beta% calc 37.5 c2f
+  99.5
+  ```
+- **If and loops** (step 2b, since 2026-12-07), as the HP48, in a program
+  or on a line: `if <test> then ... [else ...] end`, `<from> <to> for
+  <name> ... next` (the name puts the counter on the stack), `while <test>
+  repeat ... end`, `do ... until <test> end`; nested. Tests `lt le gt ge
+  eq ne` (Unix `test`'s names: `<` and `>` are the shell's; in `calc -i`
+  the symbols work too) give 1 or 0; `and or not`; also `mod abs ip fp
+  min max`. The structure is checked before a word is done (`'if' without
+  'end'`); a line running longer than 0.5 s is stopped and undone (the
+  board does nothing else meanwhile). The words are walked where they
+  are stored: a jump back is a pointer, a jump forward a scan to the
+  matching word. +6.1 KB flash, +0.4 KB RAM.
+
+  ```
+  beta% calc def fact 1 swap 1 swap for i i * next
+  beta% calc 5 fact
+  120
+  beta% calc def gcd while dup 0 ne repeat swap over mod end drop
+  beta% calc 12 18 gcd
+  6
+  beta% calc 0 1 100 for n n + next
+  5050
+  ```
+
+  **How the examples work**, word by word (the stack after each word, its
+  top at the right; also in `man calc`):
+
+  `calc clear -5 if dup 0 lt then neg end`: a number without its sign.
+
+  | word | what it does | stack after |
+  |---|---|---|
+  | `clear` | empty the stack | *(empty)* |
+  | `-5` | a number | -5 |
+  | `if` | marks where the test starts | -5 |
+  | `dup` | copy the top: the test uses one up | -5 -5 |
+  | `0` | a number | -5 -5 0 |
+  | `lt` | less than: is -5 < 0? yes: 1 | -5 1 |
+  | `then` | takes the 1: true, so on to `end` | -5 |
+  | `neg` | change the sign | 5 |
+  | `end` | the end of the if | 5 |
+
+  With 5 instead of -5, `lt` gives 0, `then` jumps past `end`, and the 5
+  stays as it is.
+
+  `calc def fact 1 swap 1 swap for i i * next` makes `fact` (the
+  factorial, 5! = 1×2×3×4×5); nothing is calculated yet. `calc 5 fact`:
+
+  | word | what it does | stack after |
+  |---|---|---|
+  | `5` | a number | 5 |
+  | `1` | the product so far starts at 1 | 5 1 |
+  | `swap` | swap the top two | 1 5 |
+  | `1` | where the counter starts | 1 5 1 |
+  | `swap` | again: now "from 1 to 5" | 1 1 5 |
+  | `for i` | takes 1 and 5: count i from 1 to 5 | 1 |
+  | `i` | the counter (the first time: 1) | 1 1 |
+  | `*` | multiply | 1 |
+  | `next` | i is 2; 2 ≤ 5, so back after `for i` | 1 |
+  | `i *` | 1 × 2 | 2 |
+  | `next`, `i *` | × 3 | 6 |
+  | `next`, `i *` | × 4 | 24 |
+  | `next`, `i *` | × 5 | 120 |
+  | `next` | i is 6, past 5: the loop ends | 120 |
+
+  The two `swap`s turn "5" into "product 1, from 1, to 5": `for` takes its
+  from and to off the top, the product stays under them.
+
+  `calc def gcd while dup 0 ne repeat swap over mod end drop` makes `gcd`,
+  the greatest common divisor, by Euclid's method (about 300 BC): replace
+  the pair (a, b) by (b, a mod b) until b is 0; then a is the answer. `mod`
+  is the remainder: 12 mod 18 is 12, 18 mod 12 is 6. `calc 12 18 gcd`:
+
+  | word | what it does | stack after |
+  |---|---|---|
+  | `12 18` | two numbers: a and b | 12 18 |
+  | `while` | marks where the test starts | 12 18 |
+  | `dup 0 ne` | b not equal to 0? 18: yes, 1 | 12 18 1 |
+  | `repeat` | takes the 1: true, on to `end` | 12 18 |
+  | `swap` | | 18 12 |
+  | `over` | copy the second to the top | 18 12 18 |
+  | `mod` | 12 mod 18 is 12 | 18 12 |
+  | `end` | back to `while`: test again | 18 12 |
+  | `dup 0 ne`, `repeat` | 12: not 0, go on | 18 12 |
+  | `swap over mod` | 18 mod 12 is 6 | 12 6 |
+  | `end`, test, `repeat` | 6: not 0, go on | 12 6 |
+  | `swap over mod` | 12 mod 6 is 0 | 6 0 |
+  | `end`, test, `repeat` | 0: `repeat` jumps past `end` | 6 0 |
+  | `drop` | throw the 0 away | 6 |
+
+  Each time round, (a, b) becomes (b, a mod b): (12, 18) → (18, 12) →
+  (12, 6) → (6, 0).
 - **What it costs**: +18.3 KB flash (most of it the C library's math and
   `strtod`), +2.2 KB RAM.
 
@@ -3095,6 +3282,71 @@ alpha; the Douay-Rheims on the PC in `~/plan2040-pc/dra`):
 | power off and on, `calc`, `calc rcl r2 sq` | ok: the stack (9, 0.5) and `r2` still there; `2` |
 | the file of build 1 (no `=` part) | read as typed |
 | build "calc 3": `calc help` (one screen, examples, the names in use), `calc 9.81 sto g`, `calc rcl g 2 *`, `calc purge r2`, `calc rcl r2` | ok: 19.62; the names line `r2 = 1.41421356237, g = 9.81`; after purge `rcl r2: no such name` |
+
+**2026-12-05, `help <name>` and `man`** (branch `help`, on beta; the pages
+in `~/plan2040-pc/man` by `tools/man-install`):
+
+| Test | Result |
+|---|---|
+| build "help 1": `help`, `help calc`, `help cpu`, `help sleep`, `help lamp`, `help /dev/rtc`, `help /fram`, `help /n/alpha`, `help nope` | ok: the usage line, then indented lines within 80 columns; `lamp` found as `/dev/lamp`; `nope`: not a program, a builtin or a device |
+| `cp /fram/a`, `cpu` | ok: `cp: usage: cp <from> <to>`, `cpu: usage: ...`, the same line as `help` |
+| build "help 2": `man`, `man calc`, `man calc 2`, `man calc 3` | ok: the 8 pages; calc in two parts with `(more: man calc 2)`; `calc has 2 parts` |
+| `man cpu`, `man shell`, `man wc`, `man nope` | ok: whole pages; no page yet: the help text instead |
+| `unmount /n/pc`, `man calc`, `import /dev/usb9p` | ok: where the manual is, and `help calc` meanwhile |
+| `cat /dev/tasks \| grep shell` | `max 109712 us`: a 4 KB part, 4-5 reads from the PC |
+| build "help 3" (PC tests only): a part ends between sections | `man calc 2` starts at FILES |
+
+**2026-12-06, `calc` step 2: programs** (branch `calc2`, build "calc2 1" on beta):
+
+| Test | Result |
+|---|---|
+| `calc def c2f 1.8 * 32 +`, `calc 37.5 c2f`; `calc def par over over * rot rot + /`, `calc 1000 470 par` | ok: 99.5; 319.727891156 |
+| `calc def`, `cat /fram/calc.prog` | ok: both programs, one per line |
+| `calc def bad 2 foo`; `calc def root2 sqrt 2 *`, `calc clear -4 root2` | ok: `'foo': not a number, a word calc knows, or a program`; `root2: sqrt: a negative number (-4)` |
+| `calc help`, `man calc 2` | ok: the programs section; `programs: c2f par root2` at the end; the man page's PROGRAMS part |
+| `calc -i`: `def dbl 2 *`, `21 dbl`, `q` | ok: 42 |
+| power off and on, `calc 1000 470 par` | ok: 319.727891156, the programs kept |
+
+**2026-12-06, the King James Version** (branch `kjv`, build "kjv 1" on
+alpha; `~/plan2040-pc/kjv` made by `tools/bible` from eBible.org `eng-kjv`):
+
+| Test | Result |
+|---|---|
+| `bible -v kjv john 3:16`, `bible -v kjv ps 23` | ok: no ¶ marks or brackets; Psalm 23 "The LORD is my shepherd" (Hebrew numbering) |
+| `bible ps 22` | ok: the same psalm in the Douay-Rheims (Vulgate numbering) |
+| `bible -v kjv mt 22:17` | ok: "Caesar" (æ written ae) |
+| `bible -v kjv sus 1` | ok: Susanna a book of its own; verses 1-33, `(more: bible sus 1:34-)` |
+| `bible sus 1:1`, `bible 1esd 1:1`, `bible -v nab john 3:16` | ok: `Susanna: not in dra (Daniel 13 there)`, `1 Esdras: not in dra`, `nab: no such version in /n/pc/files` |
+| `help bible`, `man bible` | ok: the versions dra and kjv; the page 3.6 KB, one part |
+
+**2026-12-06, the Canisius** (branch `canisius`, build "canisius 1" on
+alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
+
+| Test | Result |
+|---|---|
+| `bible joh 3:16`, `bible ps 23`, `bible 1 kor 13` | ok: the Canisius as the default (no `/fram/bible`), Dutch titles, plain ASCII |
+| `bible jo 3:16`, `bible sus 1:1` | ok: `'jo': jozua, job, joel, jonas, johannes?`, `Susanna: not in can (Daniel 13 there)` |
+| `bible dan 13:1` | ok: with the source's heading "Supplement. ..." inside the verse, as expected |
+| `bible -v kjv joh 3:16` | ok: `John 3:16`, the English title for the KJV |
+| `bible -v dra ps 118` | ok: verses 1-49, `(more: bible -v dra ps 118:50-)`: the `-v` kept |
+| `echo dra > /fram/bible`, `bible joh 3:16` | ok: the Douay-Rheims |
+| `echo nab > /fram/bible`, `bible joh 3:16`; `rm /fram/bible` | ok: `nab (the default, in /fram/bible): no such version in /n/pc/files`; the Canisius again |
+| `help bible`, `man bible` | ok: the versions, Dutch names, `/fram/bible`; the page 5 KB: `(more: man bible 2)` |
+
+**2026-12-07, `calc` step 2b: if and loops** (branch `calc2b`, build "calc2b 1" on beta):
+
+| Test | Result |
+|---|---|
+| `calc clear -5 if dup 0 lt then neg end` | ok: 5 |
+| `calc def fact 1 swap 1 swap for i i * next`, `calc 5 fact` | ok: 120 |
+| `calc def gcd while dup 0 ne repeat swap over mod end drop`, `calc 12 18 gcd` | ok: 6 |
+| `calc 0 1 100 for n n + next`, `calc 1 do 2 * until dup 100 gt end` | ok: 5050, 128 |
+| `calc 1 if 2 end` | ok: `'end' where 'then' was expected (after 'if')` |
+| `calc def forever while 1 repeat end`, `calc forever` | ok: `forever: stopped after 0.5 s (a loop that doesn't end?)`, the stack unchanged |
+| `calc 0 1 1000 for n n + next`, `... 10000 ...` | ok: 500500, 50005000 (30,000 words in under 0.5 s: more than 60,000 words a second) |
+| `cat /dev/tasks \| grep shell` | `max 510610 us`: the stopped `forever` line, 0.5 s |
+| `calc -i`: `3 4 <` | ok: 1 (at the prompt `<` is the shell's: `< needs a path`) |
+| `calc help`, `man calc 2` | ok: the new words, the IF AND LOOPS section |
 
 ## `bringup` — board test
 

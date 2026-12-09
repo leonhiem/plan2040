@@ -194,6 +194,56 @@ static pipeline_t watch_pipeline;
 static uint32_t watch_interval_ms;
 static absolute_time_t watch_next;
 
+// `help <name>` for the builtins (2026-12-05): as a program's help text,
+// the usage line, then what it does.
+static const struct { const char *name, *help; } builtin_help[] = {
+    {"help",    "help [name]\nhelp: the grammar, the builtins, often needed; help <name>: how to use a\nprogram, a builtin or a device (help calc, help sleep, help /dev/lamp)"},
+    {"jobs",    "jobs\nthe background jobs (started with &), their numbers and command lines"},
+    {"kill",    "kill %<n>\nstop background job <n> (jobs lists them)"},
+    {"sleep",   "sleep <ms>\npause the shell for <ms> milliseconds; everything else keeps running"},
+    {"run",     "run <name>\nreplay a script: the lines of /fram/<name>, else a built-in one (scripts)"},
+    {"loop",    "loop <name>\nreplay a script forever, until Ctrl-C"},
+    {"scripts", "scripts\nthe built-in scripts (the scripts in files: ls /fram)"},
+    {"watch",   "watch <ms> <pipeline>\nrun a pipeline every <ms> milliseconds and show it, until Ctrl-C:\nwatch 1000 cat /dev/cputemp"},
+};
+
+// Lines of a help text, each indented by 4 after the first `skip` lines.
+static void print_lines(const char *t, int skip)
+{
+    for (int i = 0; *t; i++) {
+        int n = strcspn(t, "\n");
+        printf("%s%.*s\n", i < skip ? "" : "    ", n, t);
+        t += n;
+        if (*t) t++;
+    }
+}
+
+// help calc, help sleep, help /dev/lamp, help /fram.
+static void help_one(const char *name)
+{
+    for (const auto &b : builtin_help)
+        if (!strcmp(b.name, name)) { print_lines(b.help, 1); printf("    (a shell builtin)\n"); return; }
+    const program_t *p = prog_find(name);
+    const char *t = 0;
+    if (p) {
+        if (p->help) print_lines(p->help, 1);
+        else printf("%s: no help text yet\n", name);
+        return;
+    }
+    if (fs_help(name, &t)) {
+        printf("%s\n", name);
+        if (t) print_lines(t, 0);
+        else printf("    no help text yet (cat %s shows its value)\n", name);
+        return;
+    }
+    if (name[0] != '/') {
+        char dev[40];
+        snprintf(dev, sizeof(dev), "/dev/%s", name);           // help lamp: /dev/lamp
+        if (fs_help(dev, &t)) { help_one(dev); return; }
+    }
+    printf("help: '%s': not a program, a builtin or a device (ls lists them)\n", name);
+}
+
 static void print_help(void)
 {
     // One screen, under 80 columns. Builtins first (they're not in `ls`),
@@ -206,7 +256,7 @@ static void print_help(void)
            "               type lines, end with '.' or Ctrl-D\n"
            "\n"
            "internal commands (shell builtins, not in ls; output can't be piped):\n"
-           "  help                 this text\n"
+           "  help                 this text; help <name>: a program, builtin or device\n"
            "  jobs                 list background jobs\n"
            "  kill %%<id>           stop a background job\n"
            "  sleep <ms>           pause the shell, everything else keeps running\n"
@@ -525,7 +575,9 @@ static void dispatch(char *line)
     bool word0 = !op[0];   // builtins are words, never operators
 
     if (word0 && strcmp(tok[0], "help") == 0) {
-        print_help();
+        if (ntok == 1) print_help();
+        else if (ntok == 2 && !op[1]) help_one(tok[1]);
+        else printf("usage: help [name]\n");
         return;
     }
     if (word0 && strcmp(tok[0], "jobs") == 0) {

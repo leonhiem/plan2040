@@ -1,0 +1,60 @@
+CPU(1)                           plan2040                             CPU(1)
+
+NAME
+     cpu - run a command line on another board, or on the PC
+
+SYNOPSIS
+     cpu <board> <command line>
+     cpu <board>
+     cpu <board> jobs
+     cpu <board> kill <n>
+
+DESCRIPTION
+     Cpu runs a command line on another board and prints its output here.
+     The board must be imported (import /dev/eia0 gives /n/alpha), and
+     must serve (serve, there). Cpu pc runs a command on the PC, through
+     /n/pc, if tools/p9pc there allows it (~/.config/p9pc/allow).
+
+          beta% cpu alpha cat /dev/sysname
+          alpha
+          beta% cpu alpha 'cat /dev/rtc | grep 2026'   the pipeline on alpha
+          beta% cpu alpha cat /dev/rtc | grep 2026     grep here, on beta
+          beta% cpu alpha 'toggle /dev/buttons/lamp /dev/lamp &'
+          alpha: job 3                                 a job there
+          beta% cpu alpha jobs
+          beta% cpu alpha kill 3
+
+     The words are read again on the other board, as ssh does: quote what
+     this board's shell would act on (| > < &), and quote again inside for
+     the other board: cpu alpha 'echo "a  b"'.
+
+     Cpu <board> alone, at the prompt: every line typed after it runs on
+     that board, as typed, and the prompt shows its name (alpha%), as
+     Plan 9's cpu does. Jobs and kill <n> mean that board's; help says
+     what works; exit or Ctrl-D on an empty line comes back.
+
+HOW IT WORKS
+     Cpu uses the other board's /proc (man proc): it reads
+     /n/alpha/proc/clone for a free job slot, writes "run <line>" to that
+     slot's ctl, waits for its status, prints its out, and writes kill.
+     The other board starts the job at once; a cpu takes milliseconds.
+
+LIMITS
+     Busy (another board's run holds the output) is retried for 1 s.
+     A job not done after 5 s is left running there:
+          cpu: job 7 not done after 5 s; see /n/alpha/proc/7/status
+     While cpu waits, this board keeps answering 9P, but its own jobs
+     wait. Two boards running cpu on each other at the same moment both
+     wait the 5 s (the cooperative scheduler's limit). Cpu on this board
+     itself is refused: type the command without cpu.
+
+ERRORS
+     cpu: alpha: cat: /dev/nope: no such device or file
+     cpu: /n/gamma: not imported (import /dev/eia0 /n/gamma)
+
+SEE ALSO
+     man proc, man import, man serve, jobs; Plan 9's cpu(1) (Bell Labs),
+     here without the remote shell.
+
+SOURCE
+     prog/cpu.cpp, kernel/shell.cpp (cpu <board> alone), dev/proc.cpp

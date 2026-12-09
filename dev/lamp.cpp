@@ -44,7 +44,8 @@ static const device_t dev_lamp = {
     0,             // no open needed -- board_lamp_init() already configured PIN_LAMP
     0,             // no close needed
     lamp_read,
-    lamp_write,
+    lamp_write, 0,
+    "read: on or off; write: on or off. The lamp output",
 };
 
 void dev_lamp_register(void)

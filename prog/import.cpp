@@ -20,7 +20,7 @@
 static int import_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 1 || argc > 2) { werrstr("usage: import /dev/eia0 | /dev/usb9p [/n/<name>]"); return -1; }
+    if (argc < 1 || argc > 2) return prog_usage("import");
     int link = link_find(argv[0]);
     if (link < 0) { werrstr("%s: not a 9P link (/dev/eia0: another board, /dev/usb9p: the PC)", argv[0]); return -1; }
     char msg[ERRMAX + 40];
@@ -31,7 +31,7 @@ static int import_run(const char *in, int inlen, int argc, char **argv, char *ou
     return snprintf(out, outlen, "%s", msg);
 }
 
-static const program_t prog_import = {"import", import_run};
+static const program_t prog_import = {"import", import_run, "import /dev/eia0 | /dev/usb9p [/n/<name>]\nanother board's files (over the UART: /n/beta) or the PC's (USB: /n/pc)\nhere. The other side must serve (help serve). Undo: unmount"};
 
 void prog_import_register(void)
 {

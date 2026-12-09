@@ -15,7 +15,7 @@
 static int mkfs_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 1) return snprintf(out, outlen, "usage: mkfs /fram\n");
+    if (argc < 1) return prog_usage("mkfs");
     int f, t;
     errstr_clear();
     if (fs_format(argv[0]) < 0)      // why, if the mount said: /proc "job slots, not a disk"
@@ -24,7 +24,7 @@ static int mkfs_run(const char *in, int inlen, int argc, char **argv, char *out,
     return snprintf(out, outlen, "%s: formatted, %d bytes free\n", argv[0], f);
 }
 
-static const program_t prog_mkfs = {"mkfs", mkfs_run};
+static const program_t prog_mkfs = {"mkfs", mkfs_run, "mkfs /fram\nformat the filesystem: every file on it is gone (the power-on hours stay)"};
 
 void prog_mkfs_register(void)
 {

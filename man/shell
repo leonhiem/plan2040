@@ -1,0 +1,84 @@
+SHELL(1)                         plan2040                           SHELL(1)
+
+NAME
+     shell - the command line
+
+SYNOPSIS
+     stage [| stage ...] [< path] [> path | >> path] [&]     # comment
+     stage := program [arg...]
+
+DESCRIPTION
+     The shell reads a line and runs it. The prompt names the board
+     (alpha%), from /dev/sysname. Everything is a program or a file: ls
+     lists the devices (/dev/...), the mounts (/fram/, /n/beta/) and the
+     programs (bin/...). Help <name> says how to use one; man <name> is
+     the whole story.
+
+          cat /dev/rtc                     read a device
+          echo on > /dev/lamp              write one
+          ls /fram | grep boot             a pipe: one program's output is
+                                           the next one's input
+          date >> /fram/log                add to the end of a file
+          grep cron < /fram/boot           a file as the input
+          toggle /dev/buttons/lamp /dev/lamp &
+                                           a background job
+
+QUOTES
+     "..." and '...' mean the same: everything inside is plain text,
+     spaces and | < > & # included: echo "a > b" prints a > b. Use one
+     kind to quote the other: echo "it's". Quoted and unquoted parts next
+     to each other are one word: a"b c"d is "ab cd". No backslashes. # at
+     the start of a word starts a comment.
+
+BACKGROUND JOBS
+     A line ending in & is a job: it runs again every 150 ms, forever,
+     until killed. Up to 20 at once. Jobs lists them, kill %<n> stops one.
+     Their output goes nowhere unless redirected (> /dev/cons shows it).
+     A job that keeps failing says so in jobs: running, failing: <why>.
+
+BUILTINS
+     The shell's own commands. They print straight to the terminal; they
+     can't be piped or redirected.
+          help [name]        the grammar, the builtins; help <name>
+          jobs, kill %<n>    the background jobs
+          sleep <ms>         wait; everything else keeps running
+          run <name>         run a script: /fram/<name>, else a built-in one
+          loop <name>        run a script forever, Ctrl-C to stop
+          scripts            the built-in scripts
+          watch <ms> <pipeline>
+                             run a pipeline every <ms> ms, Ctrl-C to stop
+
+MODES
+     cat > <path>       type lines into a file; end with a line "." or
+                        Ctrl-D. cat >> <path> adds to its end.
+     cpu <board>        lines typed run on another board (man cpu)
+     calc -i            lines typed go to calc (man calc)
+
+SCRIPTS
+     A script is a file of lines, run one line per shell tick; sleep
+     inside it really waits. /fram/boot runs at power-on (without it,
+     the built-in boot script). Make one by typing it:
+          cat > /fram/boot
+          > date
+          > toggle /dev/buttons/lamp /dev/lamp &
+          > serve
+          > .
+     /fram/crontab runs lines at their times (help /dev/cron).
+
+ERRORS
+     A failure says what failed, where and why, in words (Plan 9's
+     errstr):
+          cat: /fram/nope: no such file
+          cat: /dev/rtc: RTC (0x51, local bus) not answering
+          cp: usage: cp <from> <to>
+
+LIMITS
+     A line: 95 characters. 4 stages in a pipe, 15 arguments each. One
+     output (a pipe buffer): 4 KB. A file on /fram: 1 KB, 11-character
+     names, 32 files.
+
+SEE ALSO
+     help, man man; Plan 9's rc(1), whose quotes and errstr this follows.
+
+SOURCE
+     kernel/shell.cpp, kernel/jobs.cpp, scripts/boot

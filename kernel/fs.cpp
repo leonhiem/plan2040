@@ -267,3 +267,17 @@ const char *fs_name(int index)
     if (index < 0 || index >= device_count) return 0;
     return devices[index]->name;
 }
+
+bool fs_help(const char *path, const char **text)
+{
+    for (int i = 0; i < device_count; i++)
+        if (!strcmp(devices[i]->name, path)) { *text = devices[i]->help; return true; }
+    for (int i = 0; i < mount_count; i++) {
+        int n = strlen(mounts[i]->prefix);
+        if (!strncmp(mounts[i]->prefix, path, n) && (!path[n] || (path[n] == '/' && !path[n + 1]))) {
+            *text = mounts[i]->help;
+            return true;
+        }
+    }
+    return false;
+}

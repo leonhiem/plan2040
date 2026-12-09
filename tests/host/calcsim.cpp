@@ -1,4 +1,4 @@
-// calcsim: calc at the real shell, 2026-12-05: one line at a time (the
+// calcsim: calc at the real shell, 2026-12-05 (programs: 2026-12-06): one line at a time (the
 // stack kept in the real FRAM filesystem), and the calc -i session (the
 // calc> prompt, empty Enter, help, q and Ctrl-D back to the % prompt).
 #include <cstdio>
@@ -41,5 +41,18 @@ int main(){
       "\x04"                     // Ctrl-D: back
       "calc\n"
       "calc -i | wc\n", 400);
+  printf("\n--- programs (step 2), in the real FRAM filesystem ---\n");
+  run("calc def c2f 1.8 * 32 +\n"
+      "calc clear 37.5 c2f\n"
+      "calc def par over over * rot rot + /\n"
+      "calc 1000 470 par\n"
+      "cat /fram/calc.prog\n"
+      "calc -i\n"
+      "def dbl 2 *\n"
+      "clear 21 dbl\n"
+      "def\n"
+      "q\n"
+      "calc purge dbl\n"
+      "cat /fram/calc.prog\n", 400);
   printf("\n");
 }

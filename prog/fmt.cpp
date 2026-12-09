@@ -52,7 +52,7 @@ static int fmt_run(const char *in, int inlen, int argc, char **argv, char *out, 
     return n;
 }
 
-static const program_t prog_fmt = {"fmt", fmt_run};
+static const program_t prog_fmt = {"fmt", fmt_run, "fmt [width]\nrewrap piped text at word boundaries, 79 columns or <width> (10-200):\ncat /n/pc/files/dra/john/3/16 | fmt"};
 
 void prog_fmt_register(void)
 {

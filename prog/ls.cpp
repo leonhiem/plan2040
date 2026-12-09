@@ -83,7 +83,7 @@ static int ls_run(const char *in, int inlen, int argc, char **argv, char *out, i
     return pos;
 }
 
-static const program_t prog_ls = {"ls", ls_run};
+static const program_t prog_ls = {"ls", ls_run, "ls [-l] [path]\nls: every device, mount and program (bin/...); ls /fram: the files there\n(-l: with sizes); ls /n/pc/files: a directory on the PC"};
 
 void prog_ls_register(void)
 {

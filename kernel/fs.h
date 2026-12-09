@@ -44,6 +44,9 @@ typedef struct {
     // /dev/mem). Returns bytes read, 0 past the end, -1 on error. Devices
     // that leave it 0 still work with fs_pread(), see there.
     int  (*pread)(char *buf, int len, uint32_t offset);
+    // `help /dev/lamp` (2026-12-05): what a read gives and a write takes,
+    // lines under 76 columns. 0: no help text yet.
+    const char *help;
 } device_t;
 
 // Register a device. Call before fs_open() can find it (typically from
@@ -81,6 +84,8 @@ typedef struct {
     // /dev/fram, /dev/mem). Without it, fs_pread() reads the whole file
     // (at most 1 KB) and returns the part from offset on.
     int (*pread)(const char *name, char *buf, int len, uint32_t offset);
+    // `help /fram` (2026-12-05), as device_t's. 0: none yet.
+    const char *help;
 } mount_t;
 
 #define FS_MAX_MOUNTS 4
@@ -120,6 +125,11 @@ int fs_mount_count(void);
 const char *fs_mount_name(int index);
 
 void fs_close(int fd);
+
+// `help <path>`: a device's or a mount's help text (exact path, "/fram"
+// or "/fram/"). True if there is such a device or mount; *text: its
+// help, or 0 if it has none yet.
+bool fs_help(const char *path, const char **text);
 
 // Both return the number of bytes produced/consumed, or -1 on a bad fd.
 int fs_read(int fd, char *buf, int len);

@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""
+man-install: put the manual pages where the boards read them
+(plan2040_ideas IDEAS.md 8.5, 2026-12-05).
+
+    tools/man-install [<folder>]          (default ~/plan2040-pc)
+
+Copies the source tree's man/<name> files to <folder>/man/, which
+tools/p9pc serves to the boards as /n/pc/files/man: `man calc` there.
+Run it again after changing a page. Each page is checked first: plain
+ASCII, lines at most 79 columns (a page is shown as it is, on an
+80-column terminal). Replaces <folder>/man as a whole, but only a folder
+this program made (it leaves a .made-by-man-install file in it):
+anything else is never touched. Plain Python 3, no extra packages.
+"""
+import os
+import shutil
+import sys
+
+MARK = ".made-by-man-install"
+
+
+def say(msg):
+    sys.stderr.write("man-install: %s\n" % msg)
+
+
+def main():
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1].startswith("-")):
+        sys.stderr.write(__doc__.split("\n\n")[1] + "\n")
+        sys.exit(2)
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "man")
+    top = os.path.expanduser(sys.argv[1] if len(sys.argv) == 2 else "~/plan2040-pc")
+    pages = sorted(p for p in os.listdir(src) if not p.startswith(".") and os.path.isfile(os.path.join(src, p)))
+    if not pages:
+        say("%s: no pages" % src)
+        sys.exit(1)
+
+    bad = 0
+    for p in pages:
+        raw = open(os.path.join(src, p), "rb").read()
+        for n, line in enumerate(raw.split(b"\n"), 1):
+            if any(b > 127 for b in line):
+                say("man/%s line %d: not plain ASCII" % (p, n))
+                bad += 1
+            if len(line) > 79:
+                say("man/%s line %d: %d columns, at most 79" % (p, n, len(line)))
+                bad += 1
+    if bad:
+        say("nothing installed: fix the pages first")
+        sys.exit(1)
+
+    os.makedirs(top, exist_ok=True)
+    final = os.path.join(top, "man")
+    if os.path.exists(final) and not os.path.exists(os.path.join(final, MARK)):
+        say("%s exists and wasn't made by this program: not touching it (move it away first)" % final)
+        sys.exit(1)
+    new = os.path.join(top, ".man.new")
+    if os.path.exists(new):
+        if not os.path.exists(os.path.join(new, MARK)):
+            say("%s exists and wasn't made by this program: not touching it" % new)
+            sys.exit(1)
+        shutil.rmtree(new)
+    os.makedirs(new)
+    open(os.path.join(new, MARK), "w").close()
+    for p in pages:
+        shutil.copyfile(os.path.join(src, p), os.path.join(new, p))
+    if os.path.exists(final):
+        old = os.path.join(top, ".man.old")
+        if os.path.exists(old) and os.path.exists(os.path.join(old, MARK)):
+            shutil.rmtree(old)
+        os.rename(final, old)
+        os.rename(new, final)
+        shutil.rmtree(old)
+    else:
+        os.rename(new, final)
+    print("%s: %d pages (%s)" % (final, len(pages), " ".join(pages)))
+
+
+if __name__ == "__main__":
+    main()

@@ -54,7 +54,7 @@ static int thresh_run(const char *in, int inlen, int argc, char **argv, char *ou
     return snprintf(out, outlen, (val >= threshold) ? "on\n" : "off\n");
 }
 
-static const program_t prog_thresh = {"thresh", thresh_run};
+static const program_t prog_thresh = {"thresh", thresh_run, "thresh <threshold>\na piped number in: on if it is >= threshold, else off. The threshold is a\nnumber or a device, read each time: cat /dev/cputemp | thresh 40 > /dev/led"};
 
 void prog_thresh_register(void)
 {

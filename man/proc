@@ -1,0 +1,58 @@
+PROC(3)                          plan2040                            PROC(3)
+
+NAME
+     proc - the job slots as files
+
+SYNOPSIS
+     /proc/clone
+     /proc/<n>/ctl
+     /proc/<n>/cmd
+     /proc/<n>/status
+     /proc/<n>/out
+
+DESCRIPTION
+     The shell's job slots are files, as in Plan 9's /proc: job [3] is
+     /proc/3, and kill %3 is echo kill > /proc/3/ctl. Served over 9P like
+     every other file, so another board (or the PC) can start work here:
+     that is what cpu does.
+
+     file         read                           write
+     clone        a free slot, reserved for you   -
+     <n>/ctl      <n>                             run <command line>; kill
+     <n>/cmd      the command line                -
+     <n>/status   reserved, starting, running,    -
+                  running, failing: <why>,
+                  done, failed: <why>
+     <n>/out      a run-once job's output         -
+
+     A command line without & runs once, within 150 ms, its output kept in
+     out; with & it is a background job, exactly as typed at the prompt,
+     and jobs lists it.
+
+EXAMPLES
+     % cat /proc/clone
+     7
+     % echo run cat /dev/sysname > /proc/7/ctl
+     % cat /proc/7/status
+     done
+     % cat /proc/7/out
+     alpha
+     % echo kill > /proc/7/ctl
+
+RULES
+     One run-once job at a time holds the output (4 KB); a second one is
+     refused: busy: one run at a time (job 7), try again.
+
+     Nothing is left hanging: a slot reserved but never given a run is
+     freed after 60 s, a finished run-once job after 60 s or at kill.
+
+     Programs only: builtins (sleep, run, watch) are refused in words,
+     and so is cat > path (typing needs the prompt).
+
+     Writing ctl only fills the slot; the job starts at the next tick.
+
+SEE ALSO
+     man cpu, jobs, kill; Plan 9's proc(3).
+
+SOURCE
+     dev/proc.cpp, kernel/jobs.cpp

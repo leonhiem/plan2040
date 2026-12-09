@@ -22,7 +22,7 @@ static int echo_run(const char *in, int inlen, int argc, char **argv, char *out,
     return pos;
 }
 
-static const program_t prog_echo = {"echo", echo_run};
+static const program_t prog_echo = {"echo", echo_run, "echo [word...]\nprint the words: echo on > /dev/lamp"};
 
 void prog_echo_register(void)
 {

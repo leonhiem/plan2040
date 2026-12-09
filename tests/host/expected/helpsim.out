@@ -1,3 +1,4 @@
+fram: no filesystem, run: mkfs /fram
 
 plan2040 on cpu_rp2040
   ls            list /dev and bin/
@@ -15,7 +16,7 @@ write a file:  cat > <path>   (replace)    cat >> <path>   (add to end)
                type lines, end with '.' or Ctrl-D
 
 internal commands (shell builtins, not in ls; output can't be piped):
-  help                 this text
+  help                 this text; help <name>: a program, builtin or device
   jobs                 list background jobs
   kill %<id>           stop a background job
   sleep <ms>           pause the shell, everything else keeps running
@@ -34,4 +35,38 @@ often needed:
   cat /dev/hours                       power-on hours (set: /dev/hours/ctl)
   cat > /fram/crontab                  timed jobs (on/off: /dev/cron)
   hexdump [-s off] [-n len] <path>     raw bytes, e.g. /dev/fram, /dev/mem
+% help wc
+wc [-l]
+    count the lines, words and bytes of piped input (-l: lines only)
+% help cp
+cp <from> <to>
+    copy a file, or a device's value, into a file (at most 1 KB):
+    cp /fram/boot /fram/boot.old; cp /fram/boot /n/pc/files/alpha-boot
+% cp /fram/a
+cp: usage: cp <from> <to>
+% help sleep
+sleep <ms>
+    pause the shell for <ms> milliseconds; everything else keeps running
+    (a shell builtin)
+% help /dev/lamp
+/dev/lamp
+    read: on or off; write: on or off. The lamp output
+% help lamp
+/dev/lamp
+    read: on or off; write: on or off. The lamp output
+% help /dev/heater
+/dev/heater
+    no help text yet (cat /dev/heater shows its value)
+% help /fram
+/fram
+    the files on the FRAM (kept without power): ls /fram, cat, echo > /fram/x,
+    rm, cp, mv. Space: df. /fram/boot runs at power-on. Format: mkfs /fram
+% help /fram/
+/fram/
+    the files on the FRAM (kept without power): ls /fram, cat, echo > /fram/x,
+    rm, cp, mv. Space: df. /fram/boot runs at power-on. Format: mkfs /fram
+% help nope
+help: 'nope': not a program, a builtin or a device (ls lists them)
+% help a b
+usage: help [name]
 % exit 0

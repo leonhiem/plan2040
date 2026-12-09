@@ -57,7 +57,7 @@ static int label_run(const char *in, int inlen, int argc, char **argv, char *out
     return pos;
 }
 
-static const program_t prog_label = {"label", label_run};
+static const program_t prog_label = {"label", label_run, "label <word...> <device>\nthe words, then the device's value: label auto = /dev/heaterauto: auto = on"};
 
 void prog_label_register(void)
 {

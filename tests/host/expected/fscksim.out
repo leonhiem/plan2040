@@ -13,7 +13,7 @@ ok
 % cat /fram/boot
 date
 % fsck
-usage: fsck /fram
+fsck: usage: fsck /fram
 % fsck /dev
 fsck: /dev: not a mount, or not formatted
 % 

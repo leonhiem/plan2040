@@ -49,7 +49,7 @@ static int follow_run(const char *in, int inlen, int argc, char **argv, char *ou
     return snprintf(out, outlen, "%s -> %s\n", source, target);
 }
 
-static const program_t prog_follow = {"follow", follow_run};
+static const program_t prog_follow = {"follow", follow_run, "follow <gate> <on-source> <off-source> <target>\ncopy <on-source> to <target> while <gate> reads on, else <off-source>;\nsources are devices or numbers. Runs as a job (&)"};
 
 void prog_follow_register(void)
 {

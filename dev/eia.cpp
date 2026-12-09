@@ -60,8 +60,8 @@ bad:
     return -1;
 }
 
-static const device_t dev_eia0    = {"/dev/eia0",    0, 0, eia0_read, eia0_write};
-static const device_t dev_eia0ctl = {"/dev/eia0ctl", 0, 0, ctl_read,  ctl_write};
+static const device_t dev_eia0    = {"/dev/eia0",    0, 0, eia0_read, eia0_write, 0, "read: what arrived from the other board since the last read (never waits);\nwrite: send it. The raw UART link; in use by 9P after serve or import"};
+static const device_t dev_eia0ctl = {"/dev/eia0ctl", 0, 0, ctl_read,  ctl_write, 0, "read: speed, flow control, counters. write: b115200 (speed, both boards\nthe same), m0 / m1 (flow control off / on)"};
 
 void dev_eia_register(void)
 {

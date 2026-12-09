@@ -55,7 +55,7 @@ static int say(char *out, int outlen, const char *prog, const char *hint, const 
 static int cp_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 2) return snprintf(out, outlen, "usage: cp <from> <to>\n");
+    if (argc < 2) return prog_usage("cp");
     char tbuf[40];
     const char *to = target(argv[0], argv[1], tbuf, sizeof(tbuf));
     if (strcmp(argv[0], to) == 0) return snprintf(out, outlen, "cp: %s and %s are the same file\n", argv[0], to);
@@ -77,7 +77,7 @@ static int cp_run(const char *in, int inlen, int argc, char **argv, char *out, i
 static int mv_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
-    if (argc < 2) return snprintf(out, outlen, "usage: mv <from> <to>\n");
+    if (argc < 2) return prog_usage("mv");
     char tbuf[40];
     const char *to = target(argv[0], argv[1], tbuf, sizeof(tbuf));
     if (strcmp(argv[0], to) == 0) return snprintf(out, outlen, "mv: %s and %s are the same file\n", argv[0], to);
@@ -88,8 +88,8 @@ static int mv_run(const char *in, int inlen, int argc, char **argv, char *out, i
     return 0;
 }
 
-static const program_t prog_cp = {"cp", cp_run};
-static const program_t prog_mv = {"mv", mv_run};
+static const program_t prog_cp = {"cp", cp_run, "cp <from> <to>\ncopy a file, or a device's value, into a file (at most 1 KB):\ncp /fram/boot /fram/boot.old; cp /fram/boot /n/pc/files/alpha-boot"};
+static const program_t prog_mv = {"mv", mv_run, "mv <from> <to>\nrename a file in one mount: mv /fram/boot.old /fram/boot (replaces boot)"};
 
 void prog_cpmv_register(void)
 {

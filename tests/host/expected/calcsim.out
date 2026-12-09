@@ -68,4 +68,35 @@ calc>
 % calc -i | wc
 calc: calc -i: a session is typed at the prompt (calc -i alone)
 % 
+--- programs (step 2), in the real FRAM filesystem ---
+calc def c2f 1.8 * 32 +
+c2f      1.8 * 32 +
+% calc clear 37.5 c2f
+99.5
+% calc def par over over * rot rot + /
+par      over over * rot rot + /
+% calc 1000 470 par
+319.727891156
+% cat /fram/calc.prog
+c2f 1.8 * 32 +
+par over over * rot rot + /
+% calc -i
+(calc: words on the stack; empty line: dup; help; q or Ctrl-D: back)
+2:  99.5
+1:  319.727891156
+calc> def dbl 2 *
+dbl      2 *
+calc> clear 21 dbl
+1:  42
+calc> def
+c2f      1.8 * 32 +
+par      over over * rot rot + /
+dbl      2 *
+calc> q
+% calc purge dbl
+42
+% cat /fram/calc.prog
+c2f 1.8 * 32 +
+par over over * rot rot + /
+% 
 exit 0

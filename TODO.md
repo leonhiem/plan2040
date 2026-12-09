@@ -1869,11 +1869,33 @@ value. Tests: `bibletest` (19 checks, on a public domain sample in
 +1 KB RAM. The source zip is kept outside the repo
 (`plan2040_ideas/bible-sources/`).
 
+**The KJV, 2026-12-06 (branch `kjv`; Leon chose `eng-kjv` of eBible's
+three):** the 1769 Oxford text with the Apocrypha (80 books), folder
+`kjv`: `bible -v kjv ps 23`. Converter: ¶ dropped, æ -> ae, the brackets
+round the translators' added words dropped (KJV only: the Douay-Rheims'
+brackets are cross-references), a README note per version. `bible`: 7
+more books (`esthergreek azariah susanna bel 1esdras 2esdras manasseh`);
+a book a version lacks says so: `Susanna: not in dra (Daniel 13 there)`
+(found by listing the book's folder). Tests: a KJV sample
+`tests/host/bible-sample-kjv.txt`, 6 more checks in `bibletest`.
+
+**The Canisius, 2026-12-06 (branch `canisius`; Leon: "I often use
+Canisius"):** De Heilige Schrift, Petrus Canisiusvertaling 1939 (eBible.org
+`nld1939`, "Public Domain": the publisher, KVO and KBS raised no
+objection), folder `can`, **the default version** (another in
+`/fram/bible`, one word). Plain ASCII (accents dropped: Leon, no UTF-8).
+Dutch titles and short forms for every book, understood in every version;
+the Canisius shows its own titles (`Johannes 3:16`). `(more: ...)` now
+repeats a typed `-v`. The source has a few section headings inside verses
+(Sirach, Daniel 13:1), not marked even in its USFM: left as they are.
+Tests: `tests/host/bible-sample-can.txt`, a fake `/fram/bible`, 12 more
+checks in `bibletest`.
+
 **Open:**
 - A chapter costs 0.25 s on the board (a 9P round trip per verse): the
   client could ask for several verses at once (it sends up to 8 requests
   in one burst).
-- The KJV and Dutch texts; search (`bible -s 'eternal life'`); the book
+- Search (`bible -s 'eternal life'`); the book
   titles and "about" texts per version; `bible` without `/n/pc`, from a
   board's own flash disk later.
 
@@ -1901,10 +1923,83 @@ PC's printf and can't see it. Numbers that need more digits are written
 without printf (calc's `num()`). The other float output (cputemp,
 adjust, select) uses 1-2 decimals: fine.
 
-**Open (IDEAS.md 8.3, steps 2-4):** programs between « » stored as
-files; complex numbers, lists, vectors, units; plotting on `term`'s
-screen. Smaller: the 12th digit is 1 off for a number right at a
+**Step 2, programs — built 2026-12-06 (branch `calc2`):** decided (Leon):
+`def <name> <words...>`, the rest of the line (not « », whose ASCII form
+`<< >>` is a redirection in our shell); all programs in one file,
+`/fram/calc.prog`, one per line; only words in a row (if and loops: step
+2b, if wanted); `def` in `calc -i` too; useful help text. Built: programs
+as words, `calc def` (list, show, replace), `purge` for programs, checks
+when made, 8 levels deep at most, errors naming the program; `calc
+help`, `help calc`, `man calc` updated. Tests: calctest (42 more checks),
+calcsim. Board-tested on beta. +3.8 KB flash, +0.5 KB RAM.
+
+**Step 2b, if and loops — built 2026-12-07 (branch `calc2b`):** decided
+(Leon): the HP48's order (`if <test> then ... else ... end`, `<from> <to>
+for <name> ... next`, `while ... repeat ... end`, `do ... until ...
+end`), in programs and on a line; tests as words `lt le gt ge eq ne`
+(`<`, `>` are the shell's; the symbols in `calc -i`), `and or not`; `mod
+abs ip fp min max`; a line stops after 0.5 s (rule 1), undone. Built:
+`check()` (the structure before anything runs, the for names new;
+in a def every word known), `run()` walks the packed words with a small
+control stack (8 open at once), `skip()` finds the matching word. Tests:
+calctest (59 more checks; a thread moves the fake clock for the 0.5 s
+stop). +6.1 KB flash, +0.4 KB RAM.
+
+**Open (IDEAS.md 8.3, steps 3-4):** a for with another step than 1
+(HP48 `STEP`); complex numbers, lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
+
+### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)
+
+Two levels of help, as Plan 9 (Leon: "more info in help ... per command a
+help"; `sto r2` / `rcl r2 sq` hadn't been clear).
+
+**Decided (Leon, 2026-12-05):** short help in the firmware, long pages on
+the PC; the pages put there by `tools/man-install`; plain text, laid out
+already (not troff); one branch, `help` first, then `man`.
+
+**Built:** `help <name>` for programs, builtins, the shared devices and
+the mounts (a help field at the end of `program_t`, `device_t`,
+`mount_t`; `fs_help()`); `prog_usage()` (11 usage messages now say the
+help's first line); `prog/man.cpp` (parts of at most 4 KB, ending
+between sections where possible); `man/` with 8 pages;
+`tools/man-install`. Tests: `helpsim` (help <name>), `mantest` (13 checks
+on the real pages). Board-tested on beta. +10.6 KB flash, no RAM.
+
+**Open:**
+- Help texts for the babywarmer's own devices and programs (`apps/babywarmer`,
+  the other chat's): "no help text yet" until then.
+- More pages: `fmt`, `hexdump`, `/fram`, `cron`, the devices (section 3).
+- `man` reads from `/n/pc`; from a board's own flash disk later (`MANDIR`).
+
+### 8. Forth on plan2040 (idea, Leon, 2026-12-07)
+
+calc with if and loops "starts to look like Forth" (Leon): a stack,
+words, new words of words. The idea: Forth itself (Charles H. Moore,
+around 1970) as a program `forth`, with a session as `calc -i`; files
+for words (the devices are files, Plan 9's way, so that reaches
+everything); the core in the plain C++ subset, dictionary and stacks in
+static arrays (a guess: 5-10 KB flash, 4-8 KB RAM); close to Forth 2012's
+core words; later the same words on the CDP1802 (6.). How calc and Forth
+differ, and the open questions: plan2040_ideas `IDEAS.md` 8.8.
+
+### 9. The daily Catholic readings (idea, Leon, 2026-12-06)
+
+A tool that shows the day's readings (first reading, psalm, second
+reading on Sundays, Gospel) in the Canisius: Sundays a 3-year cycle
+(A, B, C; B since Advent 2026), weekdays a 2-year cycle for the first
+reading. Needs the date (RTC), the calendar (Easter and the moveable
+feasts), a table of about 1,000 days -> references on the PC (first: a
+free source for it), and `bible` with lists of ranges ("jes
+40:1-5,9-11"). plan2040_ideas `IDEAS.md` 8.6.
+
+### 10. `cal`: a calendar, and appointments (idea, Leon, 2026-12-06)
+
+`cal [[month] year]` as in Unix and Plan 9 (today marked), appointments
+as a plain text file (`2026-12-07 10:00 dentist`) shown by a
+`calendar`-like word, reminders through cron. Open: where the
+appointments live (/fram is small, the PC not always there), repeated
+ones, how a reminder shows. plan2040_ideas `IDEAS.md` 8.7.
 
 ## Known open items
 

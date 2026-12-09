@@ -84,8 +84,8 @@ static int tasks_read(char *buf, int len)
     return n;
 }
 
-static const device_t dev_sysstat = {"/dev/sysstat", 0, 0, sysstat_read, 0};
-static const device_t dev_tasks   = {"/dev/tasks", 0, 0, tasks_read, 0};
+static const device_t dev_sysstat = {"/dev/sysstat", 0, 0, sysstat_read, 0, 0, "read: how busy the board is: jobs, uptime, busy %, the slowest task call,\n9P links and imports, FRAM space. Per task: /dev/tasks"};
+static const device_t dev_tasks   = {"/dev/tasks", 0, 0, tasks_read, 0, 0, "read: each task: its interval, how often it ran, its longest call (us)"};
 
 void dev_sysstat_register(void)
 {

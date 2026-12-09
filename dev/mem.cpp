@@ -49,7 +49,7 @@ static int mem_read(char *buf, int len)
     return mem_pread(buf, len, 0);
 }
 
-static const device_t dev_mem = {"/dev/mem", 0, 0, mem_read, 0, mem_pread};
+static const device_t dev_mem = {"/dev/mem", 0, 0, mem_read, 0, mem_pread, "read: memory by address (read only): hexdump -s 0x20000000 -n 64 /dev/mem.\nBoot ROM at 0, flash at 0x10000000, RAM at 0x20000000; nothing else"};
 
 void dev_mem_register(void)
 {

@@ -1,0 +1,40 @@
+SERVE(1)                         plan2040                           SERVE(1)
+
+NAME
+     serve - let another board, or the PC, use this board's files
+
+SYNOPSIS
+     serve [-r | off] [/dev/eia0 | /dev/usb9p]
+
+DESCRIPTION
+     Serve answers 9P (Plan 9's file protocol) on a link, so the other side
+     can import this board: read and write its files and devices, and run
+     commands with cpu (man cpu, man proc).
+
+          serve                  over /dev/eia0, the UART to another board
+          serve /dev/usb9p       over the USB cable's second serial port,
+                                 to the PC (tools/p9pc there)
+          serve -r               read only: nothing can be written
+          serve off              stop: the other side gets
+                                 "<name> doesn't serve"
+
+     Each link is served on its own, so another board and the PC at the
+     same time. Nothing is served until a serve line says so: typed, or in
+     /fram/boot. A board also serves what it has imported (hops): the PC
+     can read beta's files through alpha, /mnt/alpha/n/beta/...
+
+     Cat /dev/9p shows each link served, with its frames and errors.
+
+EXAMPLES
+     In /fram/boot, a board that the PC and another board may use:
+          serve
+          serve /dev/usb9p
+     On the PC (from the repo):
+          tools/p9mount alpha        mounts it on /mnt/alpha
+          cat /mnt/alpha/dev/rtc
+
+SEE ALSO
+     man import, man cpu, cat /dev/9p, tools/p9pc; Plan 9's exportfs(4).
+
+SOURCE
+     prog/serve.cpp, 9p/srv.cpp, 9p/link.cpp

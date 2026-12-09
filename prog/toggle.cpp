@@ -52,7 +52,7 @@ static int toggle_run(const char *in, int inlen, int argc, char **argv, char *ou
     return snprintf(out, outlen, "%s\n", next);
 }
 
-static const program_t prog_toggle = {"toggle", toggle_run};
+static const program_t prog_toggle = {"toggle", toggle_run, "toggle <button> <target>\neach press of the button flips the target on/off; runs as a job (&):\ntoggle /dev/buttons/lamp /dev/lamp &"};
 
 void prog_toggle_register(void)
 {

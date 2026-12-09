@@ -29,7 +29,7 @@ static int cputemp_read(char *buf, int len)
     return snprintf(buf, len, "%.1f\n", t);
 }
 
-static const device_t dev_cputemp = {"/dev/cputemp", 0, 0, cputemp_read, 0};
+static const device_t dev_cputemp = {"/dev/cputemp", 0, 0, cputemp_read, 0, 0, "read: the chip's own temperature in degrees C (rough: a few degrees)"};
 
 void dev_cputemp_register(void)
 {

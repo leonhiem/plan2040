@@ -1,0 +1,265 @@
+CALC(1)                          plan2040                            CALC(1)
+
+NAME
+     calc - a stack calculator (RPN, as the HP48)
+
+SYNOPSIS
+     calc [word...]
+     calc def [<name> [<words...>]]
+     calc -i
+
+DESCRIPTION
+     Calc reads its words from left to right. A number goes onto the
+     stack; a word takes numbers off the stack and puts its result back.
+     After the line, calc prints the number on top of the stack (level 1).
+
+     The stack is kept between calls, in /fram/calc, so the last answer is
+     ready for the next line, and is still there after a power-off. Calc
+     alone shows the whole stack, level 1 at the bottom.
+
+     How "3 4 +" works:
+
+          word    what it does                      the stack after it
+          3       a number: onto the stack          3
+          4       a number: onto the stack          3 4
+          +       takes 3 and 4, puts back 7        7
+
+     A word that needs two numbers takes the one typed first as the first:
+     "37.5 36.8 -" is 37.5 minus 36.8, "1 3 /" is one third.
+
+     Numbers: 3, -3, 0.5, .5, 1.5e3. A minus sign alone is the word "-".
+     Shown with 12 significant digits; inside, ~16 (a C double).
+
+WORDS
+     + - * /        add, subtract, multiply, divide
+     ^              power: 2 10 ^ is 1024
+     %              y x %: x percent of y (200 15 % is 30)
+     neg inv        change the sign; 1/x
+     sq sqrt        square; square root
+     ln log exp     natural and base-10 logarithm; e to the power x
+     pi             3.14159265359
+     sin cos tan    in degrees (exact at multiples of 90), or radians
+     asin acos atan the other way: from a number, an angle
+     deg rad        angles in degrees (the start) or radians, kept
+     dup            copy the top                  1 2 dup  -> 1 2 2
+     drop           throw the top away            1 2 drop -> 1
+     swap           swap the top two              1 2 swap -> 2 1
+     over           copy the second to the top    1 2 over -> 1 2 1
+     rot            the third to the top          1 2 3 rot -> 2 3 1
+     clear          empty the stack
+     mod            y x mod: the remainder, with the sign of x (as the
+                    HP48): 7 3 mod is 1, -7 3 mod is 2
+     abs ip fp      without sign; integer part; fraction part (-2.5: -2, -0.5)
+     min max        the smaller, the larger of two
+     lt le gt ge    tests: y x lt is 1 if y < x, else 0; le <=, gt >, ge >=,
+     eq ne          eq equal, ne not equal (the names of Unix test's -lt
+                    ...; in calc -i also < <= > >= == !=, but at the prompt
+                    < and > are the shell's, so there the names)
+     and or not     on tests: 0 is false, any other number true
+     sto <name>     take the top number and keep it under <name>
+     rcl <name>     put a copy of <name>'s number on the stack
+     purge <name>   forget <name>
+     help           one screen with these words, and the names in use
+
+     Upper case works too (DUP, STO).
+
+NAMES
+     Up to 8 numbers can be kept under names, besides the stack. A name is
+     your own choice: a letter, then letters or digits, at most 11
+     (g, price, vat, r2). There are no numbered registers: r2 is just a
+     name. Sto with a name in use replaces its number.
+
+          calc 9.81 sto g          9.81 off the stack, kept as g
+          calc rcl g 2 *           g back on the stack, times 2: 19.62
+          calc purge g             g is gone
+
+PROGRAMS
+     Def makes a new word of your own: a program. The words after its
+     name are kept, and from then on the name works like sqrt: it takes
+     its numbers from the stack and puts its result back.
+
+          calc def c2f 1.8 * 32 +        Celsius to Fahrenheit
+          calc 37.5 c2f                  99.5
+          calc def par over over * rot rot + /
+                                         two resistors in parallel
+          calc 1000 470 par              319.727891156
+          calc def hyp sq swap sq + sqrt the long side of a right angle
+          calc 3 4 hyp                   5
+
+     How par works on 1000 470, word by word:
+
+          word        the stack after it
+          (start)     1000 470
+          over over   1000 470 1000 470
+          *           1000 470 470000
+          rot rot     470000 1000 470
+          +           470000 1470
+          /           319.727891156      (1000 * 470) / (1000 + 470)
+
+     A program can use other programs, numbers, and sto/rcl:
+          calc def vat 1.21 *            calc def gross 100 vat
+
+     calc def                 your programs, with their words
+     calc def par             one of them
+     calc def par <words>     again: replaces it
+     calc purge par           away
+
+     Every word must be known when the program is made, so a typing
+     mistake is said at once. A program can't take the name of one of
+     calc's own words or of a stored number, nor use itself. A mistake
+     inside a program says the program's name in front, and the line is
+     undone as always:
+          calc: hyp: sqrt: a negative number (-4)
+
+     The programs are kept in /fram/calc.prog, one per line, plain text:
+          c2f 1.8 * 32 +
+          par over over * rot rot + /
+     So cat shows them, cat >> /fram/calc.prog adds one by hand, and
+     cp /fram/calc.prog /n/alpha/fram/calc.prog gives another board all
+     of them. At most 32 programs, and 1 KB together.
+
+IF AND LOOPS
+     As on the HP48, in a program or on a line (since 2026-12-07):
+
+          if <test> then <words> [else <words>] end
+          <from> <to> for <name> <words> next
+          while <test> repeat <words> end
+          do <words> until <test> end
+
+     A test is the number it leaves on the stack: 0 is false, any other
+     true. Then, repeat and until take it off. Inside a for, its name
+     puts the counter on the stack; the counter goes from <from> to <to>
+     in steps of 1, and the words aren't done at all if <from> is the
+     larger. They nest: an if inside a for inside a while.
+
+          calc -5 if dup 0 lt then neg end          5: no sign
+          calc 0 1 100 for n n + next               5050: 1 + 2 + ... + 100
+          calc def fact 1 swap 1 swap for i i * next
+          calc 5 fact                               120
+          calc def gcd while dup 0 ne repeat swap over mod end drop
+          calc 12 18 gcd                            6, the largest divisor
+          calc 1 do 2 * until dup 100 gt end        128: doubled past 100
+
+     How they work, word by word: HOW THE EXAMPLES WORK, below.
+
+     The structure is checked before a word is done (in a def: when the
+     program is made):
+          calc: 'if' without 'end'
+          calc: 'end' where 'then' was expected (after 'if')
+     A for's name must be new: not a word of calc's, a program or a
+     stored number, nor the name of the for around it.
+
+     While calc runs, the board does nothing else. A line that takes
+     longer than 0.5 s is stopped and undone, as any mistake:
+          calc: forever: stopped after 0.5 s (a loop that doesn't end?)
+
+HOW THE EXAMPLES WORK
+     Word by word; the stack after each one, its top at the right.
+
+     calc clear -5 if dup 0 lt then neg end: a number without its sign.
+
+          word      what it does                              stack after
+          clear     empty the stack                           (empty)
+          -5        a number                                  -5
+          if        marks where the test starts               -5
+          dup       copy the top: the test uses one up        -5 -5
+          0         a number                                  -5 -5 0
+          lt        less than: is -5 < 0? yes: 1              -5 1
+          then      takes the 1: true, so on to end           -5
+          neg       change the sign                           5
+          end       the end of the if                         5
+
+     With 5 instead of -5, lt gives 0, then jumps past end, and the 5
+     stays as it is.
+
+     calc def fact 1 swap 1 swap for i i * next makes a program, fact
+     (the factorial, 5! = 1 x 2 x 3 x 4 x 5); nothing is calculated yet.
+     calc 5 fact runs it:
+
+          word      what it does                              stack after
+          5         a number                                  5
+          1         the product so far starts at 1            5 1
+          swap      swap the top two                          1 5
+          1         where the counter starts                  1 5 1
+          swap      again: now "from 1 to 5"                  1 1 5
+          for i     takes 1 and 5: count i from 1 to 5        1
+          i         the counter (the first time: 1)           1 1
+          *         multiply                                  1
+          next      i is 2; 2 <= 5, so back after "for i"     1
+          i *       1 x 2                                     2
+          next i *  x 3                                       6
+          next i *  x 4                                       24
+          next i *  x 5                                       120
+          next      i is 6, past 5: the loop ends             120
+
+     The two swaps turn "5" into "product 1, from 1, to 5": for takes
+     its from and to off the top, the product stays under them.
+
+     calc def gcd while dup 0 ne repeat swap over mod end drop makes gcd,
+     the greatest common divisor, by Euclid's method (about 300 BC):
+     replace the pair a b by b and a mod b until b is 0; then a is the
+     answer. Mod is the remainder: 12 mod 18 is 12, 18 mod 12 is 6.
+     calc 12 18 gcd:
+
+          word        what it does                            stack after
+          12 18       two numbers: a and b                    12 18
+          while       marks where the test starts             12 18
+          dup 0 ne    b not equal to 0? 18: yes, 1            12 18 1
+          repeat      takes the 1: true, on to end            12 18
+          swap                                                18 12
+          over        copy the second to the top              18 12 18
+          mod         12 mod 18 is 12                         18 12
+          end         back to while: test again               18 12
+          dup 0 ne    12: not 0, so repeat goes on            18 12
+          swap over mod  18 mod 12 is 6                       12 6
+          end, test   6: not 0, go on                         12 6
+          swap over mod  12 mod 6 is 0                        6 0
+          end, test   0: repeat jumps past end                6 0
+          drop        throw the 0 away                        6
+
+     Each time round, a b becomes b (a mod b): 12 18, 18 12, 12 6, 6 0.
+
+THE SESSION
+     Calc -i, typed alone at the prompt, starts a session: the prompt
+     becomes "calc> ", every line goes to calc as above, and the last 4
+     levels of the stack are shown after each line. An empty line copies
+     the top (dup, as the HP48's ENTER key). Q, exit or Ctrl-D: back.
+
+EXAMPLES
+     calc 37.5 36.8 -            0.7: a temperature difference
+     calc 230 0.5 *              115: watts from volts and amps
+     calc 100 1.21 /             82.6446280992: a price without 21% VAT
+     calc 3 sq 4 sq + sqrt       5: Pythagoras
+     calc 0.5 asin               30: degrees
+     cat /fram/x | calc 2 *      piped words come first
+     calc 2 sqrt > /fram/x       the answer is a plain number
+
+ERRORS
+     A line is done whole or not at all: on a mistake the stack stays as
+     it was, and the error says which word and why:
+          calc: /: division by zero
+          calc: +: needs two numbers, the stack has 1
+          calc: 'foo': not a number or a word calc knows (calc help)
+     Without /fram (or with it full) the answer still comes, with
+     "(the stack isn't kept: ...)".
+
+FILES
+     /fram/calc.prog  the programs, one per line: name, then its words
+     /fram/calc     the angle mode, the stack and the names, plain text:
+                    each number readable, then '=' and its 64 bits in hex,
+                    so it reads back exact. A number typed in by hand,
+                    without '=...', works too.
+
+SEE ALSO
+     help calc; dc(1) on Unix, the desk calculator (Robert Morris and
+     Lorinda Cherry, Bell Labs), the first RPN calculator in software;
+     the HP48 (Hewlett-Packard, 1990).
+
+SOURCE
+     prog/calc.cpp, kernel/shell.cpp (calc -i)
+
+BUGS
+     16 levels, 8 names, 32 programs; 8 if/for/while/do open at once;
+     0.5 s a line. A for counts in steps of 1 only. The 12th digit shown
+     can be 1 off for a number right at a halfway point (about 1 in
+     20,000).

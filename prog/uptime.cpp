@@ -28,7 +28,7 @@ static int uptime_run(const char *in, int inlen, int argc, char **argv, char *ou
                     s / 86400, (s / 3600) % 24, (s / 60) % 60, s % 60);
 }
 
-static const program_t prog_uptime = {"uptime", uptime_run};
+static const program_t prog_uptime = {"uptime", uptime_run, "uptime\ntime since power-on: up 0d 01:02:03"};
 
 void prog_uptime_register(void)
 {

@@ -1,0 +1,108 @@
+BIBLE(1)                         plan2040                           BIBLE(1)
+
+NAME
+     bible - look up the Bible
+
+SYNOPSIS
+     bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]
+
+DESCRIPTION
+     Bible prints a verse, a range of verses or a whole chapter, wrapped
+     at 79 columns: one verse with its reference in front, more verses
+     with their numbers in front.
+
+          bible john 3:16          one verse
+          bible jn 3:16-18         verses 16 to 18
+          bible john 3             the whole chapter
+          bible ps 118:50-         from verse 50 to the end of the chapter
+          bible -v kjv john 3:16   another version (the default: can)
+          bible joh 3:16           Dutch names too
+
+     A book is named by its full name (john, 1samuel, revelation), its
+     usual short form (gen ex lev num deut josh judg ruth 1sam 2sam 1kgs
+     2kgs 1chr 2chr ezra neh tob jdt esth job ps prov eccl song wis sir
+     isa jer lam bar ezek dan hos joel amos obad jonah mic nah hab zeph
+     hag zech mal 1macc 2macc mt mk lk jn acts rom 1cor 2cor gal eph phil
+     col 1thess 2thess 1tim 2tim titus phlm heb jas 1pet 2pet 1jn 2jn 3jn
+     jude rev; the KJV's Apocrypha also addesth azar sus bel 1esd 2esd
+     prman), or any beginning that fits only one book (joh). "1 john"
+     with a space works too. An ambiguous beginning gives the choices:
+          bible: 'jo': joshua, job, joel, jonah, john?
+     (with the Canisius: jozua, job, joel, jonas, johannes?)
+
+     Dutch names work as well, in every version: the Canisius' own titles
+     (johannes, 1koningen, apokalyps) and the usual short forms (gen ex
+     lev num deut joz re rut 1sam 2sam 1kon 2kon 1kron 2kron ezra neh tob
+     jdt est job ps spr pred hgl wijsh sir jes jer klaagl bar ez dan hos
+     joel am ob jona mi nah hab sef hag zach mal 1mak 2mak mat mc lc joh
+     hand rom 1kor 2kor gal ef fil kol 1tes 2tes 1tim 2tim tit filem heb
+     jak 1petr 2petr 1joh 2joh 3joh jud apk). The Canisius shows its
+     titles in Dutch: Johannes 3:16; the others in English.
+
+     The names are the familiar ones in every version: the Douay-Rheims'
+     "1 Kings" is 1samuel, its "Apocalypse" revelation. The verse numbers
+     are the version's own: the Douay-Rheims follows the Vulgate, so its
+     Psalm 22 is "The Lord ruleth me" (Psalms 10-147 mostly one lower
+     than in Bibles numbered after the Hebrew); the KJV's and the
+     Canisius' Psalm 23 is "The LORD is my shepherd", "Mijn Herder is
+     Jahweh!".
+
+     Books are arranged as each version has them. The KJV has Susanna,
+     Bel and the Dragon, the Prayer of Azariah and the rest of Esther as
+     books of their own; the Douay-Rheims and the Canisius have them
+     inside Daniel (and the Douay-Rheims also in Esther), and say where:
+          bible: Susanna: not in can (Daniel 13 there)
+
+     One output is at most 4 KB. A longer chapter stops at a whole verse
+     and says where to go on:
+          (more: bible jn 3:34-)
+     with the -v you typed, if any: (more: bible -v kjv sus 1:34-).
+
+VERSIONS
+     can    De Heilige Schrift, Petrus Canisiusvertaling (1939): the
+            Dutch Catholic translation from the original languages (73
+            books). The default. Psalms numbered after the Hebrew.
+            Accents written as plain letters (Daniel, een). A few section
+            headings stand inside verses, as in the source (Sirach,
+            Daniel 13:1). Public domain: eBible.org, nld1939 (the
+            publisher, the KVO and the KBS raised no objection).
+     dra    the Douay-Rheims, 1899 American edition of Challoner's
+            revision (from the Latin Vulgate; Catholic, 73 books).
+            Public domain; from eBible.org, engDRA.
+     kjv    the King James Version (1611), the 1769 Oxford text, with
+            the Apocrypha (80 books). Psalms numbered after the Hebrew.
+            The words the translators added (italics in print) are
+            plain words here. Public domain (outside the UK, where the
+            Crown holds a patent); from eBible.org, eng-kjv.
+     All three are public domain.
+
+     Another default: put its name in /fram/bible,
+          echo dra > /fram/bible           rm /fram/bible: the Canisius
+
+FILES
+     /fram/bible
+            the default version, one word (without it: can)
+     /n/pc/files/<version>/<book>/<chapter>/<verse>
+            one file per verse, on the PC (~/plan2040-pc), made by
+            tools/bible from eBible.org's verse-per-line file;
+            <version>/README says where the text came from.
+
+ERRORS
+     bible: John 22: no such chapter
+     bible: John 3:40: no such verse
+     bible: 'xyz': not a book (genesis, gen, jn, 1john, ...)
+     bible: Susanna: not in can (Daniel 13 there)
+     bible: nab: no such version in /n/pc/files
+     bible: nab (the default, in /fram/bible): no such version ...
+     Without /n/pc it says how to import it.
+
+SEE ALSO
+     help bible, fmt (rewrap any text), import (/n/pc); Plan 9's dict(1),
+     a lookup program of the same kind.
+
+SOURCE
+     prog/bible.cpp, tools/bible
+
+BUGS
+     Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33
+     verses holds the board 0.25 s. No search yet.

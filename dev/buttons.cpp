@@ -60,6 +60,9 @@ static const device_t dev_buttons = {
     0,             // no close needed
     buttons_read,
     0,             // read-only
+    0,
+    "read: the buttons pressed since the last read (up down ...), or none.\n"
+    "Reading clears them. One button: /dev/buttons/<name>",
 };
 
 /* ═══════════════════════════════════════════════════
@@ -91,12 +94,13 @@ static int manual_read(char *buf, int len) { return one_read(BUTTON_MANUAL, buf,
 static int start_read(char *buf, int len)  { return one_read(BUTTON_START, buf, len); }
 static int lamp_btn_read(char *buf, int len) { return one_read(BUTTON_LAMP, buf, len); }
 
-static const device_t dev_button_up     = {"/dev/buttons/up",     0, 0, up_read,     0};
-static const device_t dev_button_down   = {"/dev/buttons/down",   0, 0, down_read,   0};
-static const device_t dev_button_mute   = {"/dev/buttons/mute",   0, 0, mute_read,   0};
-static const device_t dev_button_manual = {"/dev/buttons/manual", 0, 0, manual_read, 0};
-static const device_t dev_button_start  = {"/dev/buttons/start",  0, 0, start_read,  0};
-static const device_t dev_button_lamp   = {"/dev/buttons/lamp",   0, 0, lamp_btn_read, 0};
+static const char button_help[] = "read: 1 if this button was pressed since the last read, else 0 (it clears)";
+static const device_t dev_button_up     = {"/dev/buttons/up",     0, 0, up_read,     0, 0, button_help};
+static const device_t dev_button_down   = {"/dev/buttons/down",   0, 0, down_read,   0, 0, button_help};
+static const device_t dev_button_mute   = {"/dev/buttons/mute",   0, 0, mute_read,   0, 0, button_help};
+static const device_t dev_button_manual = {"/dev/buttons/manual", 0, 0, manual_read, 0, 0, button_help};
+static const device_t dev_button_start  = {"/dev/buttons/start",  0, 0, start_read,  0, 0, button_help};
+static const device_t dev_button_lamp   = {"/dev/buttons/lamp",   0, 0, lamp_btn_read, 0, 0, button_help};
 
 // /dev/buttons first, then its six siblings (the order ls shows).
 void dev_buttons_register(void)

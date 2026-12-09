@@ -46,6 +46,9 @@ static const mount_t mount_fram = {
     framfs_df,
     framfs_rename,
     fram_fsck,
+    0,
+    0,
+    "the files on the FRAM (kept without power): ls /fram, cat, echo > /fram/x,\nrm, cp, mv. Space: df. /fram/boot runs at power-on. Format: mkfs /fram",
 };
 
 static int raw_pread(char *buf, int len, uint32_t offset)
@@ -60,7 +63,7 @@ static int raw_read(char *buf, int len)
     return raw_pread(buf, len, 0);
 }
 
-static const device_t dev_fram = {"/dev/fram", 0, 0, raw_read, 0, raw_pread};
+static const device_t dev_fram = {"/dev/fram", 0, 0, raw_read, 0, raw_pread, "read: the FRAM chip as raw bytes, under the filesystem (read only):\nhexdump -n 64 /dev/fram. The files: /fram"};
 
 void dev_fram_register(void)
 {

@@ -33,7 +33,7 @@ static int reboot_write(const char *buf, int len)
     return -1;
 }
 
-static const device_t dev_reboot = {"/dev/reboot", 0, 0, 0, reboot_write};
+static const device_t dev_reboot = {"/dev/reboot", 0, 0, 0, reboot_write, 0, "write: now (restart) or bootsel (the USB bootloader: copy a .uf2 onto it)"};
 
 void dev_reboot_register(void)
 {

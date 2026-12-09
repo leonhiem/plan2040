@@ -55,6 +55,6 @@ mv: /fram/w2 and /fram/w2 are the same file
 % df
 /fram     7104 total   192 used  6912 free
 % cp
-usage: cp <from> <to>
+cp: usage: cp <from> <to>
 % 
 exit 0

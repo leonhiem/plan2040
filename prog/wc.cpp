@@ -26,7 +26,7 @@ static int wc_run(const char *in, int inlen, int argc, char **argv, char *out, i
     return snprintf(out, outlen, "%d %d %d\n", lines, words, inlen);
 }
 
-static const program_t prog_wc = {"wc", wc_run};
+static const program_t prog_wc = {"wc", wc_run, "wc [-l]\ncount the lines, words and bytes of piped input (-l: lines only)"};
 
 void prog_wc_register(void)
 {
