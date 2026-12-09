@@ -381,7 +381,7 @@ The control, as devices that hold values and programs that run as jobs
 | `/dev/pid/integral`, `ff` | read | What `warmer` uses now: the integral and the feed-forward, 3.5 % per °C of (setpoint − room) (`feedforward.h`; 48 % at 37.3 °C in a 23.4 °C room; the room sensor down: the last room for 10 minutes, then 24 °C). |
 | `/dev/state` | read/write | The phase: `idle boost coast pid safe` (written by `warmer`). |
 | `/dev/autopower` | read/write | The power auto mode asks for (from `select`; in safe, what the guard heats with). |
-| `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh`, `templow` also beep every 5 s, `alarm -w`; `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below). `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
+| `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh`, `templow` also beep every 5 s, `alarm -w`; `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below); `temphigh` only with the skin above 35.5 °C. `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
 | `/dev/guard` | read | The guard's verdict on the skin reading, with the reason: `ok`, `safe: <why>`, `none: <why>` (see "The guard" below). |
 | `/dev/guard/blind` | read/write | Seconds since the last "blind" heat (the warm-up's boost, or safe/none in auto, lasting a minute or more), `none` if none yet. Within 5 minutes of it a new start of auto (a power cycle, or MANUAL twice) goes to safe instead of a new boost. The resume saves it in `/fram/resume` and writes it back after a power cut. |
 | `/dev/heater/limit` | read | The guard's say over the heater: `cap 100.0` (the jobs' power, at most that) or `set 39.0` (the guard's own power, whatever the jobs ask). |
@@ -409,7 +409,7 @@ number (in manual mode in the setpoint's place).
 | Device | | |
 |---|---|---|
 | `/dev/tft/aut`, `man`, `chk`, `low`, `high`, `fail` | read/write | The screen's conditions, `on`/`off` (`tftwire` sets them from the same sources as the LEDs). |
-| `/dev/tft/face` | read/write | The baby's face: `cold`, `ok` or `hot`. `tftwire` sets it from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis), not from the alarms, so it shows how warm the baby is, also during a warm-up; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
+| `/dev/tft/face` | read/write | The baby's face: `cold`, `ok` or `hot`. `tftwire` sets it from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis; `hot` only with the skin above 35.5 °C, else `ok`), not from the alarms, so it shows how warm the baby is, also during a warm-up; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
 | `/dev/tft/heater` | read/write | The heater bar, 0-100. |
 | `/dev/tft/setpoint` | read/write | The setpoint, e.g. `36.5` (`none` or `0`: `--.-`); `tftwire` copies `/dev/setpoint`. The ST7796 shows it in auto mode, steady (no blinking while it's set); the ST7735 has no room for it. |
 | `/dev/tft/panel` | read | `st7796` or `st7735`: the panel this firmware is built for. |
@@ -457,8 +457,8 @@ baby?), heating 41 % from the room (24.8 C)`.
 | Off the setpoint | What | Where |
 |---|---|---|
 | +0.5 °C (back at +0.3) | the big display blinks | `ledwire` |
-| ±1 °C (back 0.2 inside) | HIGH/LOW warn: LED, TFT, a beep every 5 s; the TFT face cold/hot (also during a warm-up) | guard; `tftwire` (face) |
-| ±2 °C (back 0.2 inside) | HIGH/LOW on: the buzzer | guard |
+| ±1 °C (back 0.2 inside) | HIGH/LOW warn: LED, TFT, a beep every 5 s; the TFT face cold/hot (also during a warm-up). HIGH and hot only with the skin above 35.5 °C (back below 35.3; `hot.h`): below it isn't dangerous, however low the setpoint (2026-12-09); the face is ok instead | guard; `tftwire` (face) |
+| ±2 °C (back 0.2 inside) | HIGH/LOW on: the buzzer (HIGH: also above 35.5 °C skin) | guard |
 | −0.8 °C | a warm-up counts as reached: LOW may sound from then on | guard |
 | −1 °C | the PID's integral only moves within 1 °C (`/dev/pid/band`) | `warmer` |
 | −2 °C, falling > 0.08 °C/s for 3 s | safe (sensor off the baby) | guard |
@@ -2276,6 +2276,26 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-09, HIGH and the hot face only above 35.5 °C skin**
+(`build-babywarmer/plan2040.uf2`): Leon: a skin above the setpoint but
+not above 35.5 °C isn't dangerous, so no HIGH alarm (no beeps, no
+buzzer, no HIGH LED) and the TFT shows the OK baby, not HOT, however
+far above a low setpoint. Above 35.5 °C as before (+1 °C beeps, +2 °C
+the buzzer, HOT); they clear below 35.3 °C. Unchanged: the big display
+blinks from +0.5 °C, the relay drops at +3 °C. One number for both,
+`apps/babywarmer/hot.h` (`HOT_MIN_C`), read by the guard and `tftwire`.
+On the PC: 37 tests ok; `bwsim` (and `bwsim7735`) run 25 minutes
+longer, the same output up to 135:00: setpoint 33.0, a lamp: the skin
+2.3 °C over at 35.27 with no HIGH and the face ok; 35.6 at 142:48: HIGH
+on, the buzzer, hot; the relay off at 36.0; HIGH off at 150:23 below
+35.3. On the board:
+
+| Test | Result |
+|---|---|
+| Setpoint e.g. 33.0, the skin sensor warmed to 34.5-35.3 (a hand): big digits blink, no HIGH LED, no beeps, the OK baby | pending |
+| Warmed above 35.5: HIGH, beeps/buzzer, HOT; back below 35.3: quiet, OK | pending |
+| Setpoint 36.5, skin 37.6: HIGH + beeps and HOT as before | pending |
 
 **2026-12-09, the baby pictures, final layout** (branch `st7796`;
 `build-babywarmer/plan2040.uf2`; `tft/st7796/` = st7796 `b0e85e1`,

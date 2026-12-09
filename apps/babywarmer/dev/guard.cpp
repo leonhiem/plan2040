@@ -44,7 +44,9 @@
  *
  * The alarm files, shown by the jobs alarm, ledwire and tftwire:
  *   temphigh, templow  auto with a trusted reading: "warn" at DEV_WARN_C off
- *                      the setpoint, "on" at DEV_ALARM_C. LOW is quiet in a
+ *                      the setpoint, "on" at DEV_ALARM_C. HIGH only with the
+ *                      skin above HOT_MIN_C (35.5 C, hot.h): below that it
+ *                      isn't dangerous, however low the setpoint. LOW is quiet in a
  *                      warm-up (until the skin is within 0.8 C), in the
  *                      coast, and for LOW_QUIET_S after a setpoint change
  *   sensor             "warn" in safe, "on" in none, with the reason
@@ -76,6 +78,7 @@
 #include "heater.h"
 #include "feedforward.h"
 #include "warmup.h"
+#include "hot.h"
 #include "drivers/buttons.h"
 #include "pico/stdlib.h"
 #include <cstdarg>
@@ -279,8 +282,9 @@ static void deviation(bool watch, bool skin_ok, float skin, float sp)
     // last degrees take minutes), not in the coast (0 % on purpose), the
     // setpoint steady for LOW_QUIET_S. A level clears DEV_HYST_C inside its
     // threshold, so a reading on the border doesn't flicker.
+    // HIGH also needs the skin above HOT_MIN_C (hot.h): not dangerous below.
     bool trusted = watch && level == G_OK && skin_ok;
-    high_lv = trusted ? dev_level(d, high_lv) : 0;
+    high_lv = trusted && skin_hot_enough(skin, high_lv > 0) ? dev_level(d, high_lv) : 0;
     bool quiet = !trusted || !reached || coast_left > 0 || sp_same_s < LOW_QUIET_S;
     low_lv = quiet ? 0 : dev_level(-d, low_lv);
 

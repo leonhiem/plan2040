@@ -9,8 +9,9 @@
  *              unreadable)
  *   face       the skin vs the setpoint (how warm the baby is, not
  *              whether an alarm is on): cold more than 1 C
- *              below, hot more than 1 C above, 0.2 C hysteresis; also during
- *              a warm-up. No face (none) in manual (the sensor is often
+ *              below, hot more than 1 C above and the skin above 35.5 C
+ *              (HOT_MIN_C, hot.h: not dangerous below; ok instead), 0.2 C
+ *              hysteresis; also during a warm-up. No face (none) in manual (the sensor is often
  *              not on a baby) and while the guard doesn't trust the
  *              reading (safe, none).
  *   apgar      START, a short press (on release): the display's APGAR
@@ -29,6 +30,7 @@
 #include <cstdlib>
 #include "drivers/buttons.h"
 #include "pico/stdlib.h"
+#include "hot.h"
 
 #define APGAR_RESET_MS 2000   // START held this long resets the APGAR clock
 
@@ -58,7 +60,8 @@ static int tftwire_run(const char *in, int inlen, int argc, char **argv, char *o
     else if (fs_get_float("/dev/skintemp", &skin) && fs_get_float("/dev/setpoint", &sp)) {
         float d = skin - sp;
         if (d < -FACE_C || (face < 0 && d < -(FACE_C - FACE_HYST_C)))     face = -1;
-        else if (d > FACE_C || (face > 0 && d > FACE_C - FACE_HYST_C))   face = 1;
+        else if ((d > FACE_C || (face > 0 && d > FACE_C - FACE_HYST_C))
+                 && skin_hot_enough(skin, face > 0))                     face = 1;
         else                                                             face = 0;
         fs_put("/dev/tft/face", face < 0 ? "cold" : face > 0 ? "hot" : "ok");
     }

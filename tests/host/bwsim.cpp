@@ -1,4 +1,4 @@
-// bwsim: the whole babywarmer controller on the PC, 135 minutes of
+// bwsim: the whole babywarmer controller on the PC, 160 minutes of
 // simulated time. The real kernel scheduler (task.cpp), shell, jobs, the
 // real babywarmer boot script, every real device and program, and the
 // guard (dev/guard.cpp, the kernel task that owns the heater safety);
@@ -49,6 +49,11 @@
 // 110:00  MANUAL -> manual, UP to 30 %: the check timer (IEC gap b): at
 //         12 min "check the baby", 3 min later unanswered -> heater off;
 //         127:00 MUTE answers -> heater back; 130:00 DOWN to 20 %: no timer
+// 135:00  setpoint 33.0, MANUAL -> auto; 138:00 a weaker lamp: the skin 2 C
+//         over at 35.0 -> no HIGH, the face ok (only the big display
+//         blinks): below 35.5 C isn't dangerous (hot.h, 2026-12-09); over
+//         35.5 -> HIGH "on", the face hot; the relay still drops at 3 C
+//         over (36.0); 150:00 the lamp off -> HIGH off below 35.3
 // Gap c, the deviation from the setpoint: 22:00-26:00 a phototherapy lamp
 // (HIGH warns at 1 C over, alarms at 2 C, the relay drops at 3 C);
 // 44:00-49:00 a draught (LOW warns at 1 C under, alarms at 2 C).
@@ -99,6 +104,7 @@ static const float ROOM = 27.0f, LAG_S = 50.7f, GAIN = 0.0775f, LOSS_S = 347.0f;
 static float skin = 27.0f;       // what's under the sensor
 static float lag1, lag2, lag3;   // the heater's and the mattress's warmth, 0..1
 static bool sensor_on_baby = false, adc_dead = false, room_dead = false;
+#define LAMP2 0.017f   // 135:00: the skin to ~36 with the setpoint at 33
 static float draught = 1.0f, lamp = 0.0f;   // more heat loss; an extra heat source (C/s)
 static bool element_broken = false, ssr_stuck = false;   // heater faults
 static float heater_now(void)
@@ -232,7 +238,7 @@ int main()
     const uint64_t STEP = 10000;  // 10 ms of simulated time per loop
     uint64_t next_sec = 1000000;
     int sec = 0;
-    while (sec < 135 * 60) {
+    while (sec < 160 * 60) {
         task_run();
         fake_now += STEP;
         {   // the APGAR pulses tftwire gives the display (short: 150 ms)
@@ -290,6 +296,9 @@ int main()
         if (sec == 127 * 60) { SAY("--- 127:00 a nurse comes: press MUTE\n"); press(BUTTON_MUTE); }
         if (sec == 130 * 60) { SAY("--- 130:00 press DOWN twice (20 %%: no more check timer)\n"); press(BUTTON_DOWN); }
         if (sec == 130 * 60 + 1) press(BUTTON_DOWN);
+        if (sec == 135 * 60) { SAY("--- 135:00 type `echo 33.0 > /dev/setpoint`, press MANUAL (-> auto)\n"); type("echo 33.0 > /dev/setpoint\n"); press(BUTTON_MANUAL); }
+        if (sec == 138 * 60) { SAY("--- 138:00 a weaker phototherapy lamp: the skin creeps up past 35.5\n"); lamp = LAMP2; }
+        if (sec == 150 * 60) { SAY("--- 150:00 the lamp off\n"); lamp = 0.0f; }
         {   // log every change of the heater alarm and of the guard, to the second
             static char last[120] = "off", lastg[120] = "ok";
             char now[120]; rd("/dev/alarm/heater", now, sizeof now);
