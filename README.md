@@ -2090,6 +2090,29 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
 
+**2026-12-09, the baby pictures, final layout** (branch `st7796`;
+`build-babywarmer/plan2040.uf2`; `tft/st7796/` = st7796 `b0e85e1`,
+branch `babies`, copied as its HANDOFF.md says; `tft/st7735/`
+unchanged): COLD / HOT written above the cold and hot baby; CHECK
+SENSOR under the baby while the probe blinks; manual mode always the
+neutral baby, without the probe; the bargraph bright red; the bottom
+row APGAR left, AUTO/MANUAL in the middle (no longer the icon column's
+4th icon), SET right. `heat_indicator.c/h` are gone from the st7796
+(st7735-only now: `configs/babywarmer.cmake`, `tests/host/Makefile`);
+`display.h` is the same. On the PC: 36 tests ok; `bwsim` differs only
+in the bytes sent (173 MB by 53:00, was 155 MB: the blink now ~14 ms of
+SPI). Firmware: st7796 507 KB (was 527 KB), st7735 232 KB. On the board:
+
+| Test | Result |
+|---|---|
+| The bottom row: APGAR left, AUTO/MANUAL in the middle, SET right; the icon column FAIL, ALARM, SENSOR | pending |
+| COLD / HOT above the baby; the bargraph red | pending |
+| Sensor off (`chk` on): the probe and CHECK SENSOR blink | pending |
+| Manual: the neutral baby, no probe | pending |
+| ST7735 build still as before | pending |
+
+Leon, 2026-12-09: tested on the board, it works.
+
 **2026-12-08, the baby pictures on the ST7796** (branch `st7796`;
 `build-babywarmer/plan2040.uf2`; `tft/st7796/` = st7796 `5800306`,
 branch `babies`, copied as its HANDOFF.md says; `tft/st7735/`

@@ -9,7 +9,10 @@
  *   probe:   bits 15..14 00 - (h & 0x3FFF) transparent pixels
  *                        01 - that many opaque colours follow
  *                        10 - that many {colour, alpha 0..255} pairs
- * The probe layers cover only their own box (BABY_PROBE_*_X/Y/W/H).
+ * The layers cover only their own box (BABY_<LAYER>_X/Y/W/H): the
+ * taped probe, the alarm probe, and "CHECK SENSOR" (shown with the
+ * alarm probe; a layer of its own so the blink redraws two small boxes
+ * rather than one box round both).
  *
  * Drawing is row by row: decode the picture's row into a line buffer,
  * lay the probe's row over it, send the row.
@@ -48,6 +51,10 @@ static const layer_t PROBE_OK = {
 static const layer_t PROBE_ALARM = {
     BABY_PROBE_ALARM_X, BABY_PROBE_ALARM_Y, BABY_PROBE_ALARM_W, BABY_PROBE_ALARM_H,
     baby_probe_alarm_data, baby_probe_alarm_rows,
+};
+static const layer_t CHECK_SENSOR = {
+    BABY_CHECK_SENSOR_X, BABY_CHECK_SENSOR_Y, BABY_CHECK_SENSOR_W, BABY_CHECK_SENSOR_H,
+    baby_check_sensor_data, baby_check_sensor_rows,
 };
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -116,6 +123,7 @@ static void draw_rows(int16_t x0, int16_t y0, baby_state_t state, baby_probe_t p
     for (int y = by; y < by + bh; y++) {
         decode_row(p, y);
         if (l) overlay_row(l, y);
+        if (probe == BABY_PROBE_ALARM) overlay_row(&CHECK_SENSOR, y);
         st7796_draw_bitmap(x0 + bx, y0 + y, bw, 1, line + bx);
     }
 }
@@ -127,6 +135,8 @@ void baby_draw(int16_t x0, int16_t y0, baby_state_t state, baby_probe_t probe) {
 void baby_draw_probe(int16_t x0, int16_t y0, baby_state_t state, baby_probe_t probe) {
     draw_rows(x0, y0, state, probe, PROBE_BOX_X, PROBE_BOX_Y,
               PROBE_BOX_X1 - PROBE_BOX_X, PROBE_BOX_Y1 - PROBE_BOX_Y);
+    draw_rows(x0, y0, state, probe, BABY_CHECK_SENSOR_X, BABY_CHECK_SENSOR_Y,
+              BABY_CHECK_SENSOR_W, BABY_CHECK_SENSOR_H);
 }
 
 void baby_probe_box(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
@@ -134,4 +144,11 @@ void baby_probe_box(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
     *y = PROBE_BOX_Y;
     *w = PROBE_BOX_X1 - PROBE_BOX_X;
     *h = PROBE_BOX_Y1 - PROBE_BOX_Y;
+}
+
+void baby_text_box(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
+    *x = BABY_CHECK_SENSOR_X;
+    *y = BABY_CHECK_SENSOR_Y;
+    *w = BABY_CHECK_SENSOR_W;
+    *h = BABY_CHECK_SENSOR_H;
 }

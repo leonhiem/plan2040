@@ -59,9 +59,9 @@ BWSRC = $(P)/kernel/task.cpp $(P)/kernel/shell.cpp $(P)/kernel/jobs.cpp $(P)/ker
 # the C compiler, against the same fakes.
 # Both panels (configs/babywarmer.cmake, BABYWARMER_TFT): bwsim with the
 # st7796 (the firmware's default), bwsim7735 with the st7735, the same run.
-TFTC     = gfx icons baby heat_indicator apgar_timer text_console cue_icons display
+TFTC     = gfx icons baby apgar_timer text_console cue_icons display
 TFTO96   = $(foreach n,st7796 panel $(TFTC),tft96_$(n).o)
-TFTO35   = $(foreach n,st7735 $(TFTC),tft35_$(n).o)
+TFTO35   = $(foreach n,st7735 heat_indicator $(TFTC),tft35_$(n).o)
 tft96_%.o: $(BW)/tft/st7796/%.c
 	$(CC) -w -I fake_bw -I fake -c -o $@ $<
 tft35_%.o: $(BW)/tft/st7735/%.c

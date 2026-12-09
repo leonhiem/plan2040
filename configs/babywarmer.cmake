@@ -30,11 +30,11 @@ set_property(CACHE BABYWARMER_TFT PROPERTY STRINGS st7796 st7735)
 if(BABYWARMER_TFT STREQUAL "st7796")
     set(tft_src st7796.c panel.c)
 elseif(BABYWARMER_TFT STREQUAL "st7735")
-    set(tft_src st7735.c)
+    set(tft_src st7735.c heat_indicator.c)
 else()
     message(FATAL_ERROR "BABYWARMER_TFT=${BABYWARMER_TFT}: st7796 or st7735")
 endif()
-list(APPEND tft_src gfx.c icons.c baby.c heat_indicator.c apgar_timer.c
+list(APPEND tft_src gfx.c icons.c baby.c apgar_timer.c
     text_console.c cue_icons.c display.c)
 list(TRANSFORM tft_src PREPEND tft/${BABYWARMER_TFT}/)
 string(TOUPPER "TFT_${BABYWARMER_TFT}" tft_define)

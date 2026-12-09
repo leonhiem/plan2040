@@ -5,9 +5,9 @@
  *
  * Heater column, top to bottom:
  *   ▯ 10 segments, stacked, filling from the bottom: lit =
- *   ▮ ceil(percent / 10), in the heater colour for that percent
- *   ▮ (heat_indicator.c); unlit ones are a dim outline; all unlit
- *   ▮ when the heater failed
+ *   ▮ ceil(percent / 10), bright red; unlit ones are a dim
+ *   ▮ outline; all unlit when the heater failed
+ *   ▮
  *   HEATER                 caption
  *   70%                    heater output; "--%" when failed. Auto mode
  *                          only: in manual mode the SET box shows it, big

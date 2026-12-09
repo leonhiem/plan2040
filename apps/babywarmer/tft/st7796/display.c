@@ -25,29 +25,29 @@
 #define ICON_COL_X            0       /* icon column starts at left edge */
 /* 480x320 landscape layout:
  *
- *   x 0..65   the icon column, as the ST7735's at 2x
- *   x 66      grey vertical divider, full height
+ *   x 0..65   the icon column, y 0..261: FAIL, ALARM, SENSOR, as the
+ *             ST7735's at 2x
+ *   x 66      grey vertical divider, down to the horizontal one
  *   x 67..389 the baby picture (323x262, baby.h), y 0..261
  *   x 390     grey vertical divider, down to the horizontal one
  *   x 391..479 the heater column: vertical bargraph, HEATER, percent
- *   y 262     grey horizontal divider, x 66..479
- *   y 263..319 the bottom row: the APGAR clock left, SET right, with a
- *             grey vertical divider between them at x 260
+ *   y 262     grey horizontal divider, full width
+ *   y 263..319 the bottom row, full width: the APGAR clock (x 0..149),
+ *             the mode word AUTO/MANUAL (x 151..259), SET (x 261..479),
+ *             grey vertical dividers between them
  *
  * The heater element and rays above the face are gone with the
- * pictures (staff read the rays as hair). */
-#define ICON_SLOT_H           80      /* 4 slots x 80 = 320 (full height) */
+ * pictures (staff read the rays as hair). The mode word was the icon
+ * column's 4th slot, left of the clock, until 2026-12-09: swapped, so
+ * the clock is in the corner and the mode sits next to SET. */
+#define ICON_SLOT_H           80      /* 3 slots x 80, above the bottom row */
 #define ICON_OFFSET_X         4       /* small inset from left edge */
 #define ICON_OFFSET_Y         12      /* (80 - ICON_H) / 2: centred in slot */
 
-/* Order per direction: FAIL, ALARM, SENSOR, MODE (top to bottom; MODE
- * shows the word "AUTO" or "MANUAL", in white) */
+/* Order per direction: FAIL, ALARM, SENSOR (top to bottom) */
 #define ICON_SLOT_WARNING     0
 #define ICON_SLOT_ALARM       1
 #define ICON_SLOT_SENSOR      2
-#define ICON_SLOT_MODE        3
-#define MODE_WORD_X           1       /* "AUTO"/"MANUAL" is 62 wide: x 1..62,
-                                       * left of the divider at 66 */
 
 #define DIVIDER_X             66      /* icons | picture */
 #define PIC_X                 (DIVIDER_X + 1)
@@ -56,7 +56,14 @@
 #define BOTTOM_DIVIDER_Y      (PIC_Y + BABY_PIC_H)          /* 262: picture | bottom row */
 #define BOTTOM_Y              (BOTTOM_DIVIDER_Y + 1)        /* 263 */
 #define BOTTOM_H              (ST7796_HEIGHT - BOTTOM_Y)    /* 57 */
-#define SET_DIVIDER_X         260     /* APGAR | SET */
+#define APGAR_DIVIDER_X       150     /* APGAR | mode word */
+#define SET_DIVIDER_X         260     /* mode word | SET */
+
+/* the mode word, "AUTO" or "MANUAL", in white: a 62x56 cell
+ * (icon_bitmaps.h MODE_W x ICON_H), centred in x 151..259 */
+#define MODE_WORD_W           62
+#define MODE_WORD_X           (APGAR_DIVIDER_X + 1 + (SET_DIVIDER_X - APGAR_DIVIDER_X - 1 - MODE_WORD_W) / 2)
+#define MODE_WORD_Y           (BOTTOM_Y + (BOTTOM_H - ICON_H) / 2)
 
 static const panel_t PANEL = {
     .heater = { COLUMN_DIVIDER_X + 1, 0,
@@ -67,11 +74,11 @@ static const panel_t PANEL = {
 
 /* APGAR timer (MM:SS, 92 wide: 4 digits of 20 + the 12 colon, 32 tall,
  * art/render_timer.py) with the clock cue (32) 8px right of it,
- * centred as one block in the bottom row's left part, x 67..259. */
+ * centred as one block in the bottom row's left part, x 0..149. */
 #define TIMER_W               92
 #define CLOCK_GAP             8
 #define CLOCK_W               32      /* CLOCK_ICON_SIZE, art/render_cue_icons.py */
-#define APGAR_BLOCK_X         (PIC_X + ((SET_DIVIDER_X - PIC_X) - (TIMER_W + CLOCK_GAP + CLOCK_W)) / 2)
+#define APGAR_BLOCK_X         ((APGAR_DIVIDER_X - (TIMER_W + CLOCK_GAP + CLOCK_W)) / 2)
 #define TIMER_CX              (APGAR_BLOCK_X + TIMER_W / 2)
 #define TIMER_Y               (BOTTOM_Y + (BOTTOM_H - 32) / 2)
 #define CLOCK_CUE_X           (APGAR_BLOCK_X + TIMER_W + CLOCK_GAP)
@@ -129,7 +136,7 @@ static int16_t slot_y(int slot_index) {
 /* draw mode icon based on state */
 static void render_mode_icon(const warmer_display_state_t *s) {
     int16_t x = MODE_WORD_X;
-    int16_t y = slot_y(ICON_SLOT_MODE);
+    int16_t y = MODE_WORD_Y;
     if (s->mode == MODE_AUTO) {
         icon_mode_auto(x, y, ICON_ON, BG_COLOR);
     } else {
@@ -173,16 +180,25 @@ static void render_alarm_icon(const warmer_display_state_t *s, bool blink_phase)
  * connected; when not, the red alarm probe blinks on and off with the
  * SENSOR icon (same slow phase). */
 static baby_probe_t probe_for(const warmer_display_state_t *s, bool blink_phase) {
+    if (s->mode == MODE_MANUAL) return BABY_PROBE_NONE;
     if (s->sensor_connected) return BABY_PROBE_OK;
     return blink_phase ? BABY_PROBE_ALARM : BABY_PROBE_NONE;
 }
 
+/* Manual mode: the neutral baby without the probe, whatever `baby` and
+ * `sensor_connected` say - staff run the heater by hand, so the skin
+ * reading isn't what the screen is about (2026-12-09). The SENSOR icon
+ * still shows the sensor. */
+static baby_state_t picture_for(const warmer_display_state_t *s) {
+    return s->mode == MODE_MANUAL ? BABY_NONE : s->baby;
+}
+
 static void render_baby(const warmer_display_state_t *s, bool blink_phase) {
-    baby_draw(PIC_X, PIC_Y, s->baby, probe_for(s, blink_phase));
+    baby_draw(PIC_X, PIC_Y, picture_for(s), probe_for(s, blink_phase));
 }
 
 static void render_probe(const warmer_display_state_t *s, bool blink_phase) {
-    baby_draw_probe(PIC_X, PIC_Y, s->baby, probe_for(s, blink_phase));
+    baby_draw_probe(PIC_X, PIC_Y, picture_for(s), probe_for(s, blink_phase));
 }
 
 /* Static graphical-mode frame: the dividers, the clock cue and the
@@ -190,9 +206,10 @@ static void render_probe(const warmer_display_state_t *s, bool blink_phase) {
  * whenever the screen is wiped (display_init(), and re-entering
  * GRAPHICAL mode from TEXT mode). None overlaps the picture. */
 static void render_graphical_frame(void) {
-    gfx_vline(DIVIDER_X, 0, ST7796_HEIGHT, COLOR_DIM_GREY);
+    gfx_vline(DIVIDER_X, 0, BOTTOM_DIVIDER_Y, COLOR_DIM_GREY);
     gfx_vline(COLUMN_DIVIDER_X, 0, BOTTOM_DIVIDER_Y, COLOR_DIM_GREY);
-    gfx_hline(DIVIDER_X, BOTTOM_DIVIDER_Y, ST7796_WIDTH - DIVIDER_X, COLOR_DIM_GREY);
+    gfx_hline(0, BOTTOM_DIVIDER_Y, ST7796_WIDTH, COLOR_DIM_GREY);
+    gfx_vline(APGAR_DIVIDER_X, BOTTOM_Y, BOTTOM_H, COLOR_DIM_GREY);
     gfx_vline(SET_DIVIDER_X, BOTTOM_Y, BOTTOM_H, COLOR_DIM_GREY);
     cue_icon_clock_draw(CLOCK_CUE_X, CLOCK_CUE_Y, BG_COLOR);
     panel_draw_frame(&PANEL, BG_COLOR);
@@ -394,10 +411,12 @@ void display_update(const warmer_display_state_t *state, uint32_t now_ms) {
             render_alarm_icon(state, ctx.blink_alarm_phase);
         }
 
-        if (state->baby != ctx.last.baby ||
-            state->sensor_connected != ctx.last.sensor_connected) {
+        bool manual = state->mode == MODE_MANUAL;
+        if (state->mode != ctx.last.mode ||
+            (!manual && (state->baby != ctx.last.baby ||
+                         state->sensor_connected != ctx.last.sensor_connected))) {
             render_baby(state, ctx.blink_warn_phase);
-        } else if (!state->sensor_connected && warn_changed) {
+        } else if (!manual && !state->sensor_connected && warn_changed) {
             render_probe(state, ctx.blink_warn_phase);
         }
 

@@ -4,13 +4,13 @@
 #include "panel.h"
 #include "st7796.h"
 #include "gfx.h"
-#include "heat_indicator.h"
 #include "panel_bitmaps.h"
 
+#define SEG_ON_COLOR     COLOR_RED           /* lit segment: bright red at any
+                                              * percent (2026-12-09; was a
+                                              * grey..red..orange scale) */
 #define SEG_OFF_COLOR    COLOR_DIM_GREY      /* unlit segment outline: as the
-                                              * dividers. Outline, not fill: at
-                                              * low percent the lit colour is a
-                                              * dark grey too */
+                                              * dividers */
 
 /* SET row: "SET" gap "dd.d" gap "°C" */
 #define SP_VALUE_W       (3 * SP_W + SP_DOT_W)
@@ -138,12 +138,11 @@ void panel_draw_heater(const panel_t *p, uint8_t percent,
 
     /* bar: segment 0 at the bottom */
     int lit = heater_failed ? 0 : panel_lit_segments(percent);
-    uint16_t on = heat_color_for_percent(percent);
     x = heater_cx(p) - PANEL_SEG_W / 2;
     y = p->heater.y0 + PANEL_BAR_Y + PANEL_BAR_H - PANEL_SEG_H;
     for (int i = 0; i < PANEL_N_SEG; i++, y -= PANEL_SEG_H + PANEL_SEG_GAP) {
         if (i < lit) {
-            st7796_fill_rect(x, y, PANEL_SEG_W, PANEL_SEG_H, on);
+            st7796_fill_rect(x, y, PANEL_SEG_W, PANEL_SEG_H, SEG_ON_COLOR);
         } else {
             st7796_fill_rect(x, y, PANEL_SEG_W, PANEL_SEG_H, bg);
             gfx_rect(x, y, PANEL_SEG_W, PANEL_SEG_H, SEG_OFF_COLOR);

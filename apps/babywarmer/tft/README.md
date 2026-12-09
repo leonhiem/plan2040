@@ -5,7 +5,7 @@ Two panels, the same pins, one chosen when building
 
 | Folder | Panel | Copied from |
 |---|---|---|
-| `st7796/` (the default) | 4.0" ST7796S, 480×320 landscape (ZJY400S110TTG01; its touch screen is not used) | Leon's `st7796` repo (`../st7796/input/`), branch `babies` @ `5800306`, 2026-12-08 (the baby pictures) |
+| `st7796/` (the default) | 4.0" ST7796S, 480×320 landscape (ZJY400S110TTG01; its touch screen is not used) | Leon's `st7796` repo (`../st7796/input/`), branch `babies` @ `b0e85e1`, 2026-12-09 (the baby pictures) |
 | `st7735/` | 1.8" ST7735, 160×128 | Leon's `st7735` repo (`../st7735/input/`, github.com/leonhiem/st7735) @ `7ca8f22`, 2026-12-05 |
 
 The babywarmer PCB takes either, whichever is soldered in. Build the
@@ -25,11 +25,11 @@ list from the repo's `input/`:
 
 ```
 st7735/: st7735.c st7735.h face_bitmaps.h
+         heat_indicator.c heat_indicator.h
 st7796/: st7796.c st7796.h panel.c panel.h panel_bitmaps.h baby_bitmaps.h
 both:    gfx.c gfx.h
          icons.c icons.h icon_bitmaps.h
          baby.c baby.h
-         heat_indicator.c heat_indicator.h
          apgar_timer.c apgar_timer.h digit_bitmaps.h
          text_console.c text_console.h font_bitmaps.h
          cue_icons.c cue_icons.h cue_icon_bitmaps.h
