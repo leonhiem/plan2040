@@ -5,6 +5,7 @@ NAME
 
 SYNOPSIS
      bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]
+     bible [-v version] -s <words...> [+<n>]
 
 DESCRIPTION
      Bible prints a verse, a range of verses or a whole chapter, wrapped
@@ -17,6 +18,7 @@ DESCRIPTION
           bible ps 118:50-         from verse 50 to the end of the chapter
           bible -v kjv john 3:16   another version (the default: can)
           bible joh 3:16           Dutch names too
+          bible -s eeuwige leven   search: SEARCH below
 
      A book is named by its full name (john, 1samuel, revelation), its
      usual short form (gen ex lev num deut josh judg ruth 1sam 2sam 1kgs
@@ -79,13 +81,56 @@ VERSIONS
      Another default: put its name in /fram/bible,
           echo dra > /fram/bible           rm /fram/bible: the Canisius
 
+SEARCH
+     bible [-v version] -s <words...> [+<n>]
+
+     Every verse with the words, in a row, upper or lower case, shown as
+     bible shows a verse: the reference in front, wrapped at 79.
+
+          bible -s eeuwige leven          28 verses, from 2 Makkabeeen 7:36
+          bible -s liefde                 the first that fit in 4 KB, then
+                                          (285 verses; more: bible -s
+                                          liefde +17)
+          bible -s liefde +17             from the 17th found on
+          bible -v kjv -s love            another version
+
+     Grep does it, on the PC: there it reads a whole Bible in
+     milliseconds (on the board, verse by verse over 9P, it would take
+     minutes). Each version has a file all, one verse a line, the
+     reference in front: "joh 3:16 Want zo lief ...". Bible asks the PC
+     for "grep -i <words> can/all" (a . for each space; | tail -n +17
+     for more), as cpu pc does, and only the text is searched, not the
+     reference: bible -s joh finds the verses that name Johannes (152),
+     not every verse of his gospel. Once, on the PC: put grep and tail
+     in ~/.config/p9pc/allow.
+
+     The words: letters and digits; for grep also . (any letter), *
+     (the one before, any number of times) and [ ] (one of these):
+     bible -s lie[fv]de. Accents are plain letters in the text: Daniel.
+
+     The words are found inside other words too: liefde also finds
+     geliefde, naastenliefde, and kliefde (cleft, Rechters 15:19); love
+     finds beloved, and clovenfooted. Only at the start of a word would
+     find 204 verses instead of 285, losing ~70 geliefde for 5 kliefde.
+
+     Anything else grep can do, by hand: cpu pc runs it in
+     ~/plan2040-pc (no quotes reach the PC, so a . for a space):
+          cpu pc grep -ic liefde can/all             how many: 285
+          cpu pc grep -i ^1kor.*liefde can/all       in one book
+          cpu pc grep -iw love kjv/all               whole words
+          cpu pc 'grep -i liefde can/all | grep ^joh'
+                                                     narrowed on the PC
+     Its lines aren't wrapped, and over 4 KB they're cut, with "(cut at
+     4 KB: 212 more lines; narrow it down)".
+
 FILES
      /fram/bible
             the default version, one word (without it: can)
      /n/pc/files/<version>/<book>/<chapter>/<verse>
             one file per verse, on the PC (~/plan2040-pc), made by
             tools/bible from eBible.org's verse-per-line file;
-            <version>/README says where the text came from.
+            <version>/README says where the text came from;
+            <version>/all every verse again, one a line, for grep.
 
 ERRORS
      bible: John 22: no such chapter
@@ -94,15 +139,20 @@ ERRORS
      bible: Susanna: not in can (Daniel 13 there)
      bible: nab: no such version in /n/pc/files
      bible: nab (the default, in /fram/bible): no such version ...
+     bible: 'xyzzy': not in can
+     bible: 'lief': 122 verses in can, so +200 is past the end
+     bible: pc: tail: not allowed on the PC (add it to ~/.config/p9pc/allow)
      Without /n/pc it says how to import it.
 
 SEE ALSO
-     help bible, fmt (rewrap any text), import (/n/pc); Plan 9's dict(1),
-     a lookup program of the same kind.
+     help bible, fmt (rewrap any text), import (/n/pc), cpu (cpu pc),
+     grep(1); Plan 9's dict(1), a lookup program of the same kind.
 
 SOURCE
      prog/bible.cpp, tools/bible
 
 BUGS
      Each verse is one round trip to the PC, ~7.6 ms: a chapter of 33
-     verses holds the board 0.25 s. No search yet.
+     verses holds the board 0.25 s. A search is two jobs on the PC when
+     there's more (one to count). The words must stand in a row; two
+     words anywhere in a verse: bible -s liefde.*hoop.

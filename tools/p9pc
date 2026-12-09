@@ -32,7 +32,10 @@ Both directions on one port, as 9P between two boards on a UART:
      name per line, empty or missing: none), read at every run. A pipeline
      (a | b) runs if every command is listed. No shell: ; & $ ` > < ( ) \\
      and quotes are refused, so a line from a board can't slip anything
-     else in. At most 5 s and 4 KB of output per run, as you (not root).
+     else in. At most 5 s and 4 KB of output per run, as you (not root);
+     a longer output ends at a whole line with "(cut at 4 KB: N more
+     lines; narrow it down)". grep finding nothing (exit 1) is no
+     failure: no lines, as on Unix (2026-12-09).
      No background jobs (&) on the PC yet.
 
 Which way a message goes: requests have even 9P type numbers, replies odd.
@@ -73,6 +76,18 @@ FILES = os.environ.get("P9PC_FILES") or os.path.expanduser("~/plan2040-pc")
 ALLOW = os.environ.get("P9PC_ALLOW") or os.path.expanduser("~/.config/p9pc/allow")
 RUN_SECONDS = 5        # as long as `cpu` waits on the board
 OUT_MAX = 4096         # a board's pipe buffer (STAGE_BUF)
+NOTHING_FOUND = {"grep"}   # their exit 1 means "nothing found", not a failure
+
+
+def fit(out):
+    """At most OUT_MAX bytes: cut at a whole line, and say so."""
+    if len(out) <= OUT_MAX:
+        return out
+    head = out[:OUT_MAX - 64]
+    if b"\n" in head:
+        head = head[:head.rindex(b"\n") + 1]
+    more = out.count(b"\n") - head.count(b"\n")
+    return head + b"(cut at 4 KB: %d more line%s; narrow it down)\n" % (more, b"" if more == 1 else b"s")
 KEEP_SECONDS = 60      # a reserved or finished job nobody uses, as on the boards
 
 
@@ -288,8 +303,9 @@ class Proc:
             # background job, and cpu stops waiting at it.
             out, err = prev.communicate(timeout=RUN_SECONDS)
             codes = [p.wait(timeout=1) for p in j.procs]
-            j.out = out[:OUT_MAX]
-            bad = [(s[0], c) for s, c in zip(stages, codes) if c != 0]
+            j.out = fit(out)
+            bad = [(s[0], c) for s, c in zip(stages, codes)
+                   if c != 0 and not (c == 1 and s[0] in NOTHING_FOUND)]
             if bad:
                 first = err.decode("utf-8", "replace").strip().splitlines()
                 j.why = "%s: exit %d%s" % (bad[0][0], bad[0][1], (": " + first[0][:60]) if first else "")

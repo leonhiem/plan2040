@@ -29,6 +29,7 @@
  * names work for every version (johannes, joh, 1kon, apk), and the
  * Canisius shows its own Dutch titles (2026-12-06).
  */
+#include "prog/cpu.h"
 #include "kernel/prog.h"
 #include "kernel/fs.h"
 #include "kernel/errstr.h"
@@ -40,6 +41,8 @@
 #define VERSION  "can"           // the default: the Canisius (Leon's choice, 2026-12-06)
 #define MYVERSION "/fram/bible"  // one word: another default (dra, kjv)
 #define WIDTH    79
+#define PATTERN  48              // bible -s: what grep gets (ANCHOR and the words)
+#define ANCHOR   "^[^:]*:[0-9]*..*"  // past "joh 3:16 ": the words in the text, not the reference
 
 // Every book has its English names, and Dutch ones for the Canisius
 // (2026-12-06; 0: as the English). Both kinds are understood whatever the
@@ -196,6 +199,8 @@ static int read_verse(const char *version, const Book *b, int ch, int v, char *b
     return n;
 }
 
+static char text[1024];          // one verse (the longest are ~600 bytes); bible -s: grep's lines
+
 static bool missing(void) { return strstr(errstr(), "does not exist") != 0; }
 
 // Is word v in the list "dra can"?
@@ -270,15 +275,156 @@ static int wrapped(char *out, int room, const char *prefix, const char *text)
     return n;
 }
 
+// ---- bible -s: grep on the PC (2026-12-09) ----
+
+// A version's name as a folder: letters, digits, '-'.
+static bool version_name(const char *v)
+{
+    int n = 0;
+    for (; *v; v++, n++)
+        if (!((*v >= 'a' && *v <= 'z') || (*v >= '0' && *v <= '9') || *v == '-')) return false;
+    return n > 0 && n < 16;
+}
+
+// How many lines grep finds: "grep -ic <pattern> <version>/all". -1 if
+// that can't be had (then the footer goes without it).
+static int count(const char *pattern, const char *version)
+{
+    char line[96], path[48], num[16];
+    snprintf(line, sizeof(line), "grep -ic %s %s/all", pattern, version);
+    int id = cpu_job("pc", line, path, sizeof(path));
+    if (id < 0) return -1;
+    int fd = fs_open(path), n = -1;
+    if (fd >= 0) {
+        n = fs_read(fd, num, sizeof(num) - 1);
+        fs_close(fd);
+    }
+    cpu_done(id);
+    if (n <= 0) return -1;
+    num[n] = '\0';
+    return atoi(num);
+}
+
+// bible [-v version] -s <words...> [+<n>]: every verse with the words, in
+// a row, any case; from the n-th found. grep does it on the PC, over
+// <version>/all (tools/bible: "joh 3:16 Want zo ..."), the spaces as '.'
+// (quotes don't reach the PC). Each verse as bible shows one, until 4 KB:
+// "(285 verses; more: bible -s liefde +17)".
+static int search(const char *version, bool chosen, char **w, int nw, char *out, int outlen)
+{
+    int from = 1;
+    if (nw >= 2 && w[nw - 1][0] == '+') {
+        char *e;
+        from = (int)strtol(w[nw - 1] + 1, &e, 10);
+        if (*e || from < 1) { werrstr("'%s': from the n-th verse found is +n (+27)", w[nw - 1]); return -1; }
+        nw--;
+    }
+    if (nw < 1) { werrstr("-s: which words? (bible -s eeuwige leven)"); return -1; }
+    char pattern[PATTERN], said[PATTERN];
+    int pl = snprintf(pattern, sizeof(pattern), "%s", ANCHOR);
+    for (int i = 0; i < nw; i++) {
+        for (const char *p = w[i]; *p; p++)
+            if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || strchr(".*[]-", *p))) {
+                werrstr("'%s': letters and digits only (and . * [ ] for grep)", w[i]);
+                return -1;
+            }
+        int n = snprintf(pattern + pl, sizeof(pattern) - pl, "%s%s", i ? "." : "", w[i]);
+        if (n >= (int)sizeof(pattern) - pl) { werrstr("-s: at most %d letters", (int)(PATTERN - sizeof(ANCHOR))); return -1; }
+        pl += n;
+    }
+    snprintf(said, sizeof(said), "%s", pattern + strlen(ANCHOR));
+    for (char *p = said; *p; p++) if (*p == '.') *p = ' ';
+    if (!version_name(version)) { werrstr("'%s': not a version's name", version); return -1; }
+    if (!text_there()) return -1;
+    char path[48], nm[FS_NAME_MAX];
+    int size;
+    snprintf(path, sizeof(path), "%s/%s", TEXT, version);
+    if (fs_list(path, 0, nm, sizeof(nm), &size) < 0) {
+        werrstr("%s%s: no such version in %s", version, chosen || !strcmp(version, VERSION) ? ""
+                : " (the default, in " MYVERSION ")", TEXT);
+        return -1;
+    }
+
+    char line[96];
+    if (from > 1) snprintf(line, sizeof(line), "grep -i %s %s/all | tail -n +%d", pattern, version, from);
+    else          snprintf(line, sizeof(line), "grep -i %s %s/all", pattern, version);
+    int id = cpu_job("pc", line, path, sizeof(path));
+    if (id < 0) return -1;                         // "pc: tail: not allowed on the PC (add it to ...)"
+    int fd = fs_open(path);
+    if (fd < 0) { cpu_done(id); return -1; }
+
+    // grep's lines, read 1 KB at a time into text: each complete one shown
+    // and dropped, until the output is full (room kept for the last line).
+    int n = 0, shown = 0, have = 0;
+    uint32_t off = 0;
+    bool more = false, failed = false;
+    for (;;) {
+        char *nl = (char *)memchr(text, '\n', have);
+        if (!nl) {
+            if (have == (int)sizeof(text) - 1) break;          // a line longer than any verse
+            int r = fs_pread(fd, text + have, sizeof(text) - 1 - have, off + have);
+            if (r < 0) { failed = true; break; }
+            if (r == 0) break;                                 // all read
+            have += r;
+            continue;
+        }
+        *nl = '\0';
+        if (!strncmp(text, "(cut at", 7)) { more = true; break; }   // p9pc's 4 KB
+        // "joh 3:16 Want zo ...": the book's short form, chapter:verse, the text
+        char *sp = strchr(text, ' ');
+        char *e;
+        int ch = 0, v = 0;
+        if (sp) { *sp = '\0'; ch = (int)strtol(sp + 1, &e, 10); if (*e == ':') v = (int)strtol(e + 1, &e, 10); }
+        const Book *b = sp ? find_book(text) : 0;
+        char prefix[40];
+        if (b && *e == ' ') snprintf(prefix, sizeof(prefix), "%s %d:%d  ", title(b), ch, v);
+        else { snprintf(prefix, sizeof(prefix), "%.30s  ", text); e = sp ? sp : nl; }   // as it came
+        int m = wrapped(out + n, outlen - n - 96, prefix, e + 1);
+        if (m < 0) { more = true; break; }
+        n += m;
+        shown++;
+        int used = (int)(nl - text) + 1;
+        memmove(text, text + used, have - used);
+        have -= used;
+        off += used;
+    }
+    fs_close(fd);
+    cpu_done(id);
+    if (failed) return -1;
+    if (shown == 0 && !more) {
+        if (from == 1) { werrstr("'%s': not in %s", said, version); return -1; }
+        int all = count(pattern, version);
+        if (all >= 0) werrstr("'%s': %d verse%s in %s, so +%d is past the end", said, all, all == 1 ? "" : "s", version, from);
+        else werrstr("'%s': no more verses in %s from +%d", said, version, from);
+        return -1;
+    }
+    char again[PATTERN + 24];                      // how to type this search again
+    snprintf(again, sizeof(again), "bible %s%s%s-s %s", chosen ? "-v " : "", chosen ? version : "", chosen ? " " : "", said);
+    int all = (more || from > 1) ? count(pattern, version) : from - 1 + shown;
+    if (more) {
+        if (all >= 0) n += snprintf(out + n, outlen - n, "(%d verses; more: %s +%d)\n", all, again, from + shown);
+        else          n += snprintf(out + n, outlen - n, "(more: %s +%d)\n", again, from + shown);
+    } else if (from > 1)
+        n += snprintf(out + n, outlen - n, "(verses %d-%d of %d)\n", from, from + shown - 1, all >= 0 ? all : from + shown - 1);
+    else
+        n += snprintf(out + n, outlen - n, "(%d verse%s)\n", shown, shown == 1 ? "" : "s");
+    return n;
+}
+
 static int bible_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     (void)in; (void)inlen;
     const char *version = 0;
     if (argc >= 2 && !strcmp(argv[0], "-v")) { version = argv[1]; argc -= 2; argv += 2; }
+    bool chosen = version != 0;                    // -v: said again in "(more: ...)"
+    if (argc >= 1 && !strcmp(argv[0], "-s")) {
+        if (!version) version = my_version();
+        dutch = !strcmp(version, "can");
+        return search(version, chosen, argv + 1, argc - 1, out, outlen);
+    }
     if (argc < 2 || argc > 3) {
         return prog_usage("bible");
     }
-    bool chosen = version != 0;                    // -v: said again in "(more: ...)"
     if (!version) version = my_version();
     dutch = !strcmp(version, "can");
     // "1 john 3:16": a number alone first is part of the book's name.
@@ -296,7 +442,6 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     }
 
     if (!text_there()) return -1;
-    static char text[1024];                        // one verse (the longest are ~600 bytes)
     int r = read_verse(version, b, ch, from, text, sizeof(text));
     if (r < 0) {
         if (!missing()) return -1;                 // the PC can't be reached: its words
@@ -352,7 +497,7 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     return n;
 }
 
-static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end);\nDutch names too: bible joh 3:16, bible 1kor 13. Versions: can (the\nCanisius, the default), dra (Douay-Rheims), kjv: bible -v kjv ps 23.\nAnother default: echo dra > /fram/bible"};
+static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end);\nDutch names too: bible joh 3:16, bible 1kor 13. Versions: can (the\nCanisius, the default), dra (Douay-Rheims), kjv: bible -v kjv ps 23.\nAnother default: echo dra > /fram/bible. Search (grep, on the PC):\nbible -s eeuwige leven, then +n for more: bible -s eeuwige leven +22"};
 
 void prog_bible_register(void)
 {

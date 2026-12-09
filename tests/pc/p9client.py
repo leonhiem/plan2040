@@ -28,7 +28,7 @@ if "P9PC_FILES" not in os.environ:
 if "P9PC_ALLOW" not in os.environ:
     os.environ["P9PC_ALLOW"] = os.path.join(BUILD, "allow")
     with open(os.environ["P9PC_ALLOW"], "w") as f:
-        f.write("date\necho\nsleep\nwc\n")
+        f.write("date\necho\nsleep\nwc\ngrep\ntail\n")
 
 
 def p9pc():

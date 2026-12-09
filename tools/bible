@@ -32,6 +32,13 @@ says where the text came from. Paragraph marks (the KJV's ¶) are left
 out, and the KJV's brackets around words the translators added (italics
 in print); æ is written ae.
 
+<folder>/<version>/all (2026-12-09): every verse again, one per line,
+with the reference in front as `bible` takes it, in the version's own
+language: "joh 3:16 Want zo lief ..." (the Canisius), "jn 3:16 For God
+so loved ..." (the others). For grep on the PC, from a board:
+    alpha% cpu pc grep -i eeuwige.leven can/all
+The short forms come from prog/bible.cpp's book table (one list).
+
 Building again replaces <version>/ as a whole, but only a folder this
 program made (it leaves a .made-by-tools-bible file in it): anything
 else in <folder> is never touched. Plain Python 3, no extra packages.
@@ -42,6 +49,27 @@ import shutil
 import sys
 import time
 import unicodedata
+
+# Versions whose books are shown in Dutch (prog/bible.cpp: dutch)
+DUTCH = {"can"}
+
+
+def short_forms(version):
+    """book name -> the short form `bible` takes, from prog/bible.cpp's
+    table: {"john", "jn", "John", "johannes", "joh", "Johannes"}, ...
+    (0 for a Dutch one: as the English)."""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "prog", "bible.cpp")
+    text = open(src).read()
+    table = text[text.index("static const Book books[]"):text.index("#define NBOOKS")]
+    out = {}
+    for m in re.finditer(r"\{([^{}]*)\}", table):
+        f = [x.strip() for x in m.group(1).split(",")]
+        f = [None if x == "0" else x.strip('"') for x in f]
+        if len(f) < 3 or not f[0] or not f[0][0].isalnum():
+            continue
+        nl_abbr = f[4] if len(f) > 4 else None
+        out[f[0]] = nl_abbr if version in DUTCH and nl_abbr else f[1]
+    return out
 
 # eBible.org's VPL book codes -> the names in the paths (73 books: the
 # Catholic canon; a Protestant text simply has fewer).
@@ -181,6 +209,8 @@ def main():
     open(os.path.join(new, MARK), "w").close()
 
     books, chapters = [], set()
+    short = short_forms(version)
+    all_lines = []
     for (book, ch, vs), text in sorted(verses.items(), key=lambda kv: ([b for _, b in BOOKS].index(kv[0][0]), kv[0][1], kv[0][2])):
         d = os.path.join(new, book, str(ch))
         if (book, ch) not in chapters:
@@ -190,6 +220,9 @@ def main():
                 books.append(book)
         with open(os.path.join(d, str(vs)), "w") as f:
             f.write(text + "\n")
+        all_lines.append("%s %d:%d %s\n" % (short[book], ch, vs, text))
+    with open(os.path.join(new, "all"), "w") as f:
+        f.writelines(all_lines)
 
     with open(os.path.join(new, "README"), "w") as f:
         f.write("%s: %d books, %d chapters, %d verses, one file per verse\n" % (version, len(books), len(chapters), len(verses)))

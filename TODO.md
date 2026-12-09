@@ -1891,12 +1891,36 @@ repeats a typed `-v`. The source has a few section headings inside verses
 Tests: `tests/host/bible-sample-can.txt`, a fake `/fram/bible`, 12 more
 checks in `bibletest`.
 
+**Search, 2026-12-09 (branch `search`; Leon: "like the grep tool"):**
+grep on the PC, no new code on the board. `tools/bible` also writes
+`<version>/all` (every verse a line, the reference as `bible` takes it, in
+the version's language, the short forms read from `prog/bible.cpp`'s
+table); `cpu pc grep -i eeuwige.leven can/all` (grep in
+`~/.config/p9pc/allow`). `p9pc`: an answer over 4 KB is cut at a whole
+line with `(cut at 4 KB: N more lines; narrow it down)` (before: cut
+anywhere, silently); grep's exit 1 is "nothing found", no failure.
+Quotes still don't reach the PC (the board's shell takes them, `cpu`
+joins with spaces, `p9pc` refuses them): a `.` stands for a space. Tests:
+`tests/pc/pcserver.py` (5 more checks). `man bible`: SEARCH.
+Then (Leon, on the board: grep's lines too long, and no way past the 4 KB
+cut) **`bible -s <words...> [+<n>]`**: the verses found shown as `bible`
+shows one (wrapped, Dutch titles), `(285 verses; more: bible -s liefde
++17)`; on the PC `grep -i ^[^:]*:[0-9]*..*<words> can/all [| tail -n
++17]`, a `grep -ic` to count. `prog/cpu.cpp` split so other programs can
+run a job and read its output at their own pace (`prog/cpu.h`:
+`cpu_job()`, `cpu_done()`). Tests: `bibletest` (14 more checks, a fake
+grep and tail with POSIX regex), `tests/pc/biblesearch.py` (10 checks:
+the real `tools/bible`, `p9pc`, grep, tail and 9P client). Board test
+2026-12-10 (build "search 2"): all fine; words are found inside other
+words (kliefde, clovenfooted), kept that way: start-of-word only would
+lose geliefde, beloved, naastenliefde (285 -> 204 for liefde).
+
 **Open:**
 - A chapter costs 0.25 s on the board (a 9P round trip per verse): the
   client could ask for several verses at once (it sends up to 8 requests
   in one burst).
-- Search (`bible -s 'eternal life'`); the book
-  titles and "about" texts per version; `bible` without `/n/pc`, from a
+- The book titles and "about" texts per version; `bible -s` in one book
+  (`bible -s 1kor liefde`), or with the words anywhere in a verse; `bible` without `/n/pc`, from a
   board's own flash disk later.
 
 ### 7h. `calc`, step 1 — built 2026-12-05 (branch `calc`)

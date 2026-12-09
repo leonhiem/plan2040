@@ -11,6 +11,8 @@ uint64_t fake_now = 0;
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <regex.h>
+#include "prog/cpu.h"
 
 static const program_t *reg[4]; static int nreg;
 void prog_register(const program_t *p) { reg[nreg++] = p; }
@@ -43,8 +45,78 @@ static void load(const char *file, const char *version = "dra")
     fclose(f);
 }
 
+// bible -s (2026-12-09): the PC's job faked. cpu_job() does what grep and
+// tail would do on the PC, over <version>/all made from the samples as
+// tools/bible makes it ("joh 3:16 text"), and p9pc's 4 KB cut; the
+// output is served as /n/pc/proc/1/out, 1 KB a read (as 9P).
+static char jobout[16384]; static int jobout_len;
+static char lastline[128];
+static bool tail_allowed = true;
+static int jobs_run;
+static const char *short_form(const char *version, const char *book)
+{
+    static const char *map[][3] = {{"john", "jn", "joh"}, {"psalms", "ps", "ps"}, {"1john", "1jn", "1joh"},
+                                   {"tobit", "tob", "tob"}, {"susanna", "sus", "sus"}, {"daniel", "dan", "dan"},
+                                   {"1corinthians", "1cor", "1kor"}};
+    for (auto &m : map) if (!strcmp(book, m[0])) return !strcmp(version, "can") ? m[2] : m[1];
+    return "?";
+}
+int cpu_job(const char *b, const char *line, char *outpath, int len)
+{
+    jobs_run++;
+    snprintf(lastline, sizeof lastline, "%s", line);
+    char pat[64], ver[16]; int from = 1; bool cnt = false;
+    if (sscanf(line, "grep -ic %63s %15[^/]/all", pat, ver) == 2) cnt = true;
+    else if (sscanf(line, "grep -i %63s %15[^/]/all | tail -n +%d", pat, ver, &from) < 2) { werrstr("fake: '%s'?", line); return -1; }
+    if (strstr(line, "| tail") && !tail_allowed) { werrstr("%s: tail: not allowed on the PC (add it to ~/.config/p9pc/allow)", b); return -1; }
+    regex_t re;
+    if (regcomp(&re, pat, REG_ICASE | REG_NOSUB)) { werrstr("fake: bad pattern"); return -1; }
+    static char all[65536]; int al = 0, found = 0;
+    char dir[32]; snprintf(dir, sizeof dir, "files/%s/", ver);
+    for (int i = 0; i < nverse; i++) {
+        if (strncmp(verse[i].path, dir, strlen(dir))) continue;
+        char book[24]; int ch, v;
+        sscanf(verse[i].path + strlen(dir), "%23[^/]/%d/%d", book, &ch, &v);
+        char one[800];
+        snprintf(one, sizeof one, "%s %d:%d %s", short_form(ver, book), ch, v, verse[i].text);   // text ends in \n
+        one[strlen(one) - 1] = 0;
+        if (regexec(&re, one, 0, 0, 0)) continue;
+        if (++found < from) continue;
+        al += snprintf(all + al, sizeof all - al, "%s\n", one);
+    }
+    regfree(&re);
+    if (cnt) jobout_len = snprintf(jobout, sizeof jobout, "%d\n", found);
+    else if (al <= 4096) { memcpy(jobout, all, al); jobout_len = al; }
+    else {                                          // tools/p9pc fit()
+        int keep = 4096 - 64;
+        while (keep > 0 && all[keep - 1] != '\n') keep--;
+        int more = 0;
+        for (int k = keep; k < al; k++) if (all[k] == '\n') more++;
+        memcpy(jobout, all, keep);
+        jobout_len = keep + snprintf(jobout + keep, sizeof jobout - keep, "(cut at 4 KB: %d more line%s; narrow it down)\n", more, more == 1 ? "" : "s");
+    }
+    snprintf(outpath, len, "/n/pc/proc/1/out");
+    return 1;
+}
+void cpu_done(int) {}
+static int out_pread(char *b, int len, uint32_t off)
+{
+    if (len > 1024) len = 1024;
+    if ((int)off >= jobout_len) return 0;
+    int n = jobout_len - (int)off < len ? jobout_len - (int)off : len;
+    memcpy(b, jobout + off, n);
+    return n;
+}
+static int pc_pread(const char *name, char *b, int len, uint32_t off)
+{
+    if (!strcmp(name, "proc/1/out")) return out_pread(b, len, off);
+    werrstr("'%s': file does not exist", strrchr(name, '/') + 1);
+    return -1;
+}
+
 static int pc_read(const char *name, char *b, int len)
 {
+    if (!strcmp(name, "proc/1/out")) return out_pread(b, len, 0);
     for (int i = 0; i < nverse; i++)
         if (!strcmp(name, verse[i].path)) {
             int n = strlen(verse[i].text);
@@ -79,7 +151,7 @@ static int fram_read(const char *name, char *b, int len)
     return (int)strlen(b);
 }
 static int nodf(int *, int *) { return -1; }
-static const mount_t pc = { "/n/pc", pc_read, 0, 0, pc_list, nope, nodf, 0, 0, pc_listdir, 0 };
+static const mount_t pc = { "/n/pc", pc_read, 0, 0, pc_list, nope, nodf, 0, 0, pc_listdir, pc_pread };
 static const mount_t fram = { "/fram", fram_read, 0, 0, pc_list, nope, nodf, 0, 0, 0, 0 };
 
 static int fails;
@@ -160,6 +232,32 @@ int main()
     run("-v kjv joh 3:16", "John 3:16  For God so loved");             // the version's own language
     snprintf(myversion, sizeof myversion, "nab");
     run("joh 3:16", "bible: nab (the default, in /fram/bible): no such version in /n/pc/files\n");
+    printf("-- bible -s: grep on the PC (2026-12-09)\n");
+    myversion[0] = 0;                                  // the Canisius
+    run("-s liefde", "1 Korintiers 13:1  Al spreek ik de talen van mensen en engelen, Maar ik heb de\n");
+    printf("     PC: %s\n", lastline);
+    run("-s LIEFDE niet", "1 Korintiers 13:1  ", "(1 verse)\n");      // two words in a row, any case
+    printf("     PC: %s\n", lastline);
+    run("-s joh", "bible: 'joh': not in can\n");             // the reference isn't searched
+    run("-v kjv -s world", "John 3:16  For God so loved the world", "(2 verses)\n");
+    snprintf(myversion, sizeof myversion, "dra");
+    run("-s eternal", "1 John 1:2  For the life was manifested", "(1 verse)\n");   // dra: John 3:15 says "life everlasting"
+    printf("-- more than fits: stops at a whole verse, says how many and how to go on\n");
+    run("-s thy", "Psalm 118:", "verses; more: bible -s thy +");
+    printf("     PC: %s\n", lastline);
+    run("-s thy +150", "Psalm 118:", "verses 150-");
+    printf("     PC: %s\n", lastline);
+    run("-s thy +500", "bible: 'thy': ");                     // past the end: says how many there are
+    run("-v dra -s thy", "Psalm 118:", "; more: bible -v dra -s thy +");
+    printf("-- mistakes, in words\n");
+    run("-s", "bible: -s: which words? (bible -s eeuwige leven)\n");
+    run("-s a;b", "bible: 'a;b': letters and digits only (and . * [ ] for grep)\n");
+    run("-s joh:", "bible: 'joh:': letters and digits only (and . * [ ] for grep)\n");
+    run("-s thy +x", "bible: '+x': from the n-th verse found is +n (+27)\n");
+    run("-v nab -s love", "bible: nab: no such version in /n/pc/files\n");
+    tail_allowed = false;
+    run("-s thy +20", "bible: pc: tail: not allowed on the PC (add it to ~/.config/p9pc/allow)\n");
+    tail_allowed = true;
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }

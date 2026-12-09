@@ -40,6 +40,7 @@
  * (the other board may need our files), but its own jobs wait: see
  * plan2040_ideas/IDEAS.md, section 4.
  */
+#include "prog/cpu.h"
 #include "kernel/prog.h"
 #include "kernel/fs.h"
 #include "kernel/errstr.h"
@@ -141,6 +142,9 @@ static int jobs(char *out, int outlen)
     return pos;
 }
 
+static int start(const char *line);
+static int job(const char *line);
+
 static int run(const char *line, bool here, char *out, int outlen)
 {
     int len = strlen(line);
@@ -151,6 +155,34 @@ static int run(const char *line, bool here, char *out, int outlen)
         return -1;
     }
 
+    if (background) {
+        int id = start(line);
+        return id < 0 ? -1 : snprintf(out, outlen, "%s: job %d\n", board, id);
+    }
+    int id = job(line);
+    if (id < 0) return -1;
+
+    // The output, 1 KB at a time (what one 9P read carries).
+    char path[48];
+    job_path(path, sizeof(path), id, "out");
+    int fd = fs_open(path);
+    if (fd < 0) return -1;
+    int pos = 0;
+    while (pos < outlen) {
+        int want = outlen - pos < 1024 ? outlen - pos : 1024;
+        int n = fs_pread(fd, out + pos, want, pos);
+        if (n < 0) { fs_close(fd); return -1; }
+        if (n == 0) break;
+        pos += n;
+    }
+    fs_close(fd);
+    kill_job(id);
+    return pos;
+}
+
+// Steps 1 and 2: a slot, and the line sent to it. Its number, or -1.
+static int start(const char *line)
+{
     char path[48], buf[160];
     snprintf(path, sizeof(path), "%s/clone", root);
     if (get(path, buf, sizeof(buf)) < 0) return -1;
@@ -174,9 +206,18 @@ static int run(const char *line, bool here, char *out, int outlen)
         }
         serve_for(20);
     }
-    if (background) return snprintf(out, outlen, "%s: job %d\n", board, id);
+    return id;
+}
 
+// Steps 1-3: a run-once job, started and waited for. Its number (the
+// output in .../<n>/out), or -1.
+static int job(const char *line)
+{
+    int id = start(line);
+    if (id < 0) return -1;
+    char path[48], buf[160];
     job_path(path, sizeof(path), id, "status");
+    absolute_time_t give_up;
     give_up = make_timeout_time_ms(CPU_WAIT_MS);
     for (;;) {
         if (get(path, buf, sizeof(buf)) < 0) return -1;
@@ -198,22 +239,45 @@ static int run(const char *line, bool here, char *out, int outlen)
         werrstr("%s: job %d: unexpected status '%s'", board, id, buf);
         return -1;
     }
+    return id;
+}
 
-    // The output, 1 KB at a time (what one 9P read carries).
-    job_path(path, sizeof(path), id, "out");
-    int fd = fs_open(path);
-    if (fd < 0) return -1;
-    int pos = 0;
-    while (pos < outlen) {
-        int want = outlen - pos < 1024 ? outlen - pos : 1024;
-        int n = fs_pread(fd, out + pos, want, pos);
-        if (n < 0) { fs_close(fd); return -1; }
-        if (n == 0) break;
-        pos += n;
+// The board's /proc: "/n/alpha/proc" (imported), or "/proc" for this one.
+static bool use_board(const char *b, bool *here)
+{
+    if (strlen(b) >= sizeof(board)) { werrstr("'%s': not a board name", b); return false; }
+    strcpy(board, b);
+    char me[16];
+    sysname_get(me, sizeof(me));
+    *here = strcmp(board, me) == 0;
+    if (*here) {
+        snprintf(root, sizeof(root), "/proc");
+        return true;
     }
-    fs_close(fd);
+    char mnt[24];
+    snprintf(mnt, sizeof(mnt), "/n/%s", board);
+    for (int i = 0; i < fs_mount_count(); i++)
+        if (!strcmp(fs_mount_name(i), mnt)) {
+            snprintf(root, sizeof(root), "%s/proc", mnt);
+            return true;
+        }
+    werrstr("%s: not imported (import %s %s)", mnt, strcmp(board, "pc") ? "/dev/eia0" : "/dev/usb9p", mnt);
+    return false;
+}
+
+int cpu_job(const char *b, const char *line, char *outpath, int len)
+{
+    bool here;
+    if (!use_board(b, &here)) return -1;
+    if (here) { werrstr("%s is this board: cpu would wait for itself", board); return -1; }
+    int id = job(line);
+    if (id >= 0) job_path(outpath, len, id, "out");
+    return id;
+}
+
+void cpu_done(int id)
+{
     kill_job(id);
-    return pos;
 }
 
 static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
@@ -221,25 +285,8 @@ static int cpu_run(const char *in, int inlen, int argc, char **argv, char *out, 
     (void)in; (void)inlen;
     if (argc < 2) return prog_usage("cpu");
 
-    if (strlen(argv[0]) >= sizeof(board)) { werrstr("'%s': not a board name", argv[0]); return -1; }
-    strcpy(board, argv[0]);
-    char me[16];
-    sysname_get(me, sizeof(me));
-    bool here = strcmp(board, me) == 0;
-    if (here) {
-        snprintf(root, sizeof(root), "/proc");
-    } else {
-        char mnt[24];
-        snprintf(mnt, sizeof(mnt), "/n/%s", board);
-        bool found = false;
-        for (int i = 0; i < fs_mount_count(); i++)
-            if (!strcmp(fs_mount_name(i), mnt)) found = true;
-        if (!found) {
-            werrstr("%s: not imported (import %s %s)", mnt, strcmp(board, "pc") ? "/dev/eia0" : "/dev/usb9p", mnt);
-            return -1;
-        }
-        snprintf(root, sizeof(root), "%s/proc", mnt);
-    }
+    bool here;
+    if (!use_board(argv[0], &here)) return -1;
 
     if (argc == 2 && !strcmp(argv[1], "jobs")) return jobs(out, outlen);
     // "kill 3" as two words (cpu alpha kill 3), or as one (typed after

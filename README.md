@@ -1114,6 +1114,45 @@ alpha% echo dra > /fram/bible     # another default (rm /fram/bible: the Canisiu
 - **In words**: `'jo': joshua, job, joel, jonah, john?`, `John 22: no such
   chapter`, `John 3:40: no such verse`, `nab: no such version`, and
   without `/n/pc` how to import it.
+- **Search** (since 2026-12-09): `bible -s <words...>`, every verse with
+  the words in a row, any case, shown as `bible` shows a verse (the
+  reference in front, Dutch titles for the Canisius, wrapped at 79):
+
+  ```
+  alpha% bible -s eeuwige leven
+  2 Makkabeeen 7:36  Thans zijn onze broeders volgens Gods belofte, na een
+                     kortstondig lijden te hebben verduurd, het eeuwige leven
+                     binnen gegaan; maar gij zult bij het oordeel van God de
+                     verdiende straf voor uw hoogmoed ontvangen.
+  ...
+  (28 verses; more: bible -s eeuwige leven +22)
+  alpha% bible -s liefde                  # more than 4 KB:
+  ...
+  (285 verses; more: bible -s liefde +17)
+  alpha% bible -s liefde +17              # from the 17th found on
+  alpha% bible -v kjv -s love
+  ```
+
+  Grep does it, on the PC (there a whole Bible takes milliseconds; on the
+  board, verse by verse over 9P, minutes). `tools/bible` also writes
+  `<version>/all`, every verse on a line with the reference in front as
+  `bible` takes it (`joh 3:16 Want zo lief ...`); `bible -s` starts `grep
+  -i <words> can/all` on the PC as `cpu pc` does (`prog/cpu.h`:
+  `cpu_job()`), with `| tail -n +17` for more and a `grep -ic` to count,
+  and reads the answer 1 KB at a time into its verse buffer: no extra RAM.
+  The words get a `.` for each space (quotes don't reach the PC), and only
+  the text is searched (`^[^:]*:[0-9]*..*` in front), not the reference.
+  Once, on the PC: `grep` and `tail` in `~/.config/p9pc/allow`. Anything
+  else grep can do, by hand: `cpu pc grep -ic liefde can/all` (how many),
+  `cpu pc grep -i ^1kor.*liefde can/all` (one book), `cpu pc 'grep -i
+  liefde can/all | grep ^joh'` (narrowed on the PC: a pipe on the board
+  would only see the first 4 KB). `p9pc` now cuts an answer over 4 KB at a
+  whole line and says so, `(cut at 4 KB: 212 more lines; narrow it down)`,
+  and takes grep's exit 1 ("nothing found") as no lines, not a failure.
+  The words are found inside other words too (`liefde`: geliefde,
+  naastenliefde, but also kliefde; `love`: beloved, but also
+  clovenfooted): only at the start of a word would lose ~190 good verses
+  in the Canisius and KJV for 13 wrong ones (Leon's choice, 2026-12-10).
 - **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
   33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
   flash, +1 KB RAM.

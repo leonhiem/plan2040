@@ -11,6 +11,7 @@
 //   import-usb                       import /dev/usb9p /n/pc
 //   cat:<path>                       print a file
 //   cpu:<words>                      run the cpu program (cpu:pc date)
+//   bible:<words>                    run the bible program (bible:-s liefde)
 //   cp:<from>:<to>                   copy a file
 //   ls:<dir>                         list a directory
 // Every result is a line on stdout: "<action> -> <result>".
@@ -49,6 +50,7 @@ static const device_t d_name = {"/dev/sysname", 0, 0, name_read, 0};
 static const device_t d_lamp = {"/dev/lamp", 0, 0, lamp_read, lamp_write};
 void dev_fram_register(void);
 void prog_cpu_register(void);
+void prog_bible_register(void);
 
 static void act(const char *a)
 {
@@ -62,12 +64,13 @@ static void act(const char *a)
         if (n < 0) printf("%s -> error: %s\n", a, errstr()); else { b[n] = 0; printf("%s -> %s%s", a, b, n && b[n - 1] == '\n' ? "" : "\n"); }
         return;
     }
-    if (!strncmp(a, "cpu:", 4)) {
-        static char buf[200]; snprintf(buf, sizeof buf, "%s", a + 4);
+    if (!strncmp(a, "cpu:", 4) || !strncmp(a, "bible:", 6)) {
+        bool cpu = a[0] == 'c';
+        static char buf[200]; snprintf(buf, sizeof buf, "%s", a + (cpu ? 4 : 6));
         char *argv[16]; int argc = 0;
         for (char *p = strtok(buf, " "); p && argc < 16; p = strtok(0, " ")) argv[argc++] = p;
         static char out[4096];
-        int n = prog_find("cpu")->run("", 0, argc, argv, out, sizeof out);
+        int n = prog_find(cpu ? "cpu" : "bible")->run("", 0, argc, argv, out, sizeof out);
         if (n < 0) printf("%s -> error: %s\n", a, errstr()); else printf("%s -> %.*s%s", a, n, out, n && out[n - 1] == '\n' ? "" : "\n");
         return;
     }
@@ -100,6 +103,7 @@ int main(int argc, char **argv)
     dev_fram_register(); framfs_mkfs(); framfs_mount();
     int fd = fs_open("/fram/boot", FS_CREATE); fs_write(fd, "date\nserve\n", 11); fs_close(fd);
     prog_cpu_register();
+    prog_bible_register();
     if (!link_start(LINK_USB)) { printf("no USB link\n"); return 1; }
     for (int i = 4; i < argc; i++) { act(argv[i]); fflush(stdout); }
     uint64_t end = fake_now + (uint64_t)seconds * 1000000;

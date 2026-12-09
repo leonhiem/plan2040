@@ -399,5 +399,234 @@ John 3:16  For God so loved the world, that he gave his only begotten Son, that
            life.
 ok   % bible joh 3:16
 bible: nab (the default, in /fram/bible): no such version in /n/pc/files
+-- bible -s: grep on the PC (2026-12-09)
+ok   % bible -s liefde
+1 Korintiers 13:1  Al spreek ik de talen van mensen en engelen, Maar ik heb de
+                   liefde niet: Ik ben een rinkelend bekken, Of een rammelend
+                   cymbaal.
+1 Korintiers 13:2  Al heb ik de gave der profetie, Al bezit ik alle geheimen en
+                   kennis, Al heb ik het volle geloof, dat bergen verzet:
+                   Zonder liefde ben ik niets.
+(2 verses)
+     PC: grep -i ^[^:]*:[0-9]*..*liefde can/all
+ok   % bible -s LIEFDE niet
+1 Korintiers 13:1  Al spreek ik de talen van mensen en engelen, Maar ik heb de
+                   liefde niet: Ik ben een rinkelend bekken, Of een rammelend
+                   cymbaal.
+(1 verse)
+     PC: grep -i ^[^:]*:[0-9]*..*LIEFDE.niet can/all
+ok   % bible -s joh
+bible: 'joh': not in can
+ok   % bible -v kjv -s world
+John 3:16  For God so loved the world, that he gave his only begotten Son, that
+           whosoever believeth in him should not perish, but have everlasting
+           life.
+John 3:17  For God sent not his Son into the world to condemn the world; but
+           that the world through him might be saved.
+(2 verses)
+ok   % bible -s eternal
+1 John 1:2  For the life was manifested; and we have seen and do bear witness,
+            and declare unto you the life eternal, which was with the Father,
+            and hath appeared to us:
+(1 verse)
+-- more than fits: stops at a whole verse, says how many and how to go on
+ok   % bible -s thy
+Psalm 118:4  Thou hast commanded thy commandments to be kept most diligently.
+Psalm 118:5  O! that my ways may be directed to keep thy justifications.
+Psalm 118:6  Then shall I not be confounded, when I shall look into all thy
+             commandments.
+Psalm 118:7  I will praise thee with uprightness of heart, when I shall have
+             learned the judgments of thy justice.
+Psalm 118:8  I will keep thy justifications: O! do not thou utterly forsake me.
+Psalm 118:9  BETH. By what doth a young man correct his way? by observing thy
+             words.
+Psalm 118:10  With my whole heart have I sought after thee: let me not stray
+              from thy commandments.
+Psalm 118:11  Thy words have I hidden in my heart, that I may not sin against
+              thee.
+Psalm 118:12  Blessed art thou, O Lord: teach me thy justifications.
+Psalm 118:13  With my lips I have pronounced all the judgments of thy mouth.
+Psalm 118:14  I have been delighted in the way of thy testimonies, as in all
+              riches.
+Psalm 118:15  I will meditate on thy commandments: and I will consider thy
+              ways.
+Psalm 118:16  I will think of thy justifications: I will not forget thy words.
+Psalm 118:17  GIMEL. Give bountifully to thy servant, enliven me: and I shall
+              keep thy words.
+Psalm 118:18  Open thou my eyes: and I will consider the wondrous things of thy
+              law.
+Psalm 118:19  I am a sojourner on the earth: hide not thy commandments from me.
+Psalm 118:20  My soul hath coveted to long for thy justifications, at all
+              times.
+Psalm 118:21  Thou hast rebuked the proud: they are cursed who decline from thy
+              commandments.
+Psalm 118:22  Remove from reproach and contempt: because I have sought after
+              thy testimonies.
+Psalm 118:23  For princes sat, and spoke against me: but thy servant was
+              employed in thy justifications.
+Psalm 118:24  For thy testimonies are my meditation: and thy justifications my
+              counsel.
+Psalm 118:25  DALETH. My soul hath cleaved to the pavement: quicken thou me
+              according to thy word.
+Psalm 118:26  I have declared my ways, and thou hast heard me: teach me thy
+              justifications.
+Psalm 118:27  Make me to understand the way of thy justifications: and I shall
+              be exercised in thy wondrous works.
+Psalm 118:28  My soul hath slumbered through heaviness: strengthen thou me in
+              thy words.
+Psalm 118:29  Remove from me the way of iniquity: and out of thy law have mercy
+              on me.
+Psalm 118:30  I have chosen the way of truth: thy judgments I have not
+              forgotten.
+Psalm 118:31  I have stuck to thy testimonies, O Lord: put me not to shame.
+Psalm 118:32  I have run the way of thy commandments, when thou didst enlarge
+              my heart.
+Psalm 118:33  HE. Set before me for a law the way of thy justifications, O
+              Lord: and I will always seek after it.
+Psalm 118:34  Give me understanding, and I will search thy law; and I will keep
+              it with my whole heart.
+Psalm 118:35  Lead me into the path of thy commandments; for this same I have
+              desired.
+Psalm 118:36  Incline my heart into thy testimonies and not to covetousness.
+Psalm 118:37  Turn away my eyes that they may not behold vanity: quicken me in
+              thy way.
+Psalm 118:38  Establish thy word to thy servant, in thy fear.
+Psalm 118:39  Turn away my reproach, which I have apprehended: for thy
+              judgments are delightful.
+Psalm 118:40  Behold I have longed after thy precepts: quicken me in thy
+              justice.
+Psalm 118:41  VAU. Let thy mercy also come upon me, O Lord: thy salvation
+              according to thy word.
+Psalm 118:42  So shall I answer them that reproach me in any thing; that I have
+              trusted in thy words.
+Psalm 118:43  And take not thou the word of truth utterly out of my mouth: for
+              in thy words have I hoped exceedingly.
+(168 verses; more: bible -s thy +41)
+     PC: grep -ic ^[^:]*:[0-9]*..*thy dra/all
+ok   % bible -s thy +150
+Psalm 118:158  I beheld the transgressors, and I pined away; because they kept
+               not thy word.
+Psalm 118:159  Behold I have loved thy commandments, O Lord; quicken me thou in
+               thy mercy.
+Psalm 118:160  The beginning of thy words is truth: all the judgments of thy
+               justice are for ever.
+Psalm 118:161  SIN. Princes have persecuted me without cause: and my heart hath
+               been in awe of thy words.
+Psalm 118:162  I will rejoice at thy words, as one that hath found great spoil.
+Psalm 118:163  I have hated and abhorred iniquity; but I have loved thy law.
+Psalm 118:164  Seven times a day I have given praise to thee, for the judgments
+               of thy justice.
+Psalm 118:165  Much peace have they that love thy law, and to them there is no
+               stumbling block.
+Psalm 118:166  I looked to thy salvation, O Lord: and I loved thy commandments.
+Psalm 118:167  My soul hath kept thy testimonies: and hath loved them
+               exceedingly.
+Psalm 118:168  I have kept thy commandments and thy testimonies: because all my
+               ways are in thy sight.
+Psalm 118:169  TAU. Let my supplication, O Lord, come near in thy sight: give
+               me understanding according to thy word.
+Psalm 118:170  Let my request come in before thee; deliver thou me according to
+               thy word.
+Psalm 118:171  My lips shall utter a hymn, when thou shalt teach me thy
+               justifications.
+Psalm 118:172  My tongue shall pronounce thy word: because all thy commandments
+               are justice.
+Psalm 118:173  Let thy hand be with me to save me; for I have chosen thy
+               precepts.
+Psalm 118:174  I have longed for thy salvation, O Lord; and thy law is my
+               meditation.
+Psalm 118:175  My soul shall live and shall praise thee: and thy judgments
+               shall help me.
+Psalm 118:176  I have gone astray like a sheep that is lost: seek thy servant,
+               because I have not forgotten thy commandments.
+(verses 150-168 of 168)
+     PC: grep -ic ^[^:]*:[0-9]*..*thy dra/all
+ok   % bible -s thy +500
+bible: 'thy': 168 verses in dra, so +500 is past the end
+ok   % bible -v dra -s thy
+Psalm 118:4  Thou hast commanded thy commandments to be kept most diligently.
+Psalm 118:5  O! that my ways may be directed to keep thy justifications.
+Psalm 118:6  Then shall I not be confounded, when I shall look into all thy
+             commandments.
+Psalm 118:7  I will praise thee with uprightness of heart, when I shall have
+             learned the judgments of thy justice.
+Psalm 118:8  I will keep thy justifications: O! do not thou utterly forsake me.
+Psalm 118:9  BETH. By what doth a young man correct his way? by observing thy
+             words.
+Psalm 118:10  With my whole heart have I sought after thee: let me not stray
+              from thy commandments.
+Psalm 118:11  Thy words have I hidden in my heart, that I may not sin against
+              thee.
+Psalm 118:12  Blessed art thou, O Lord: teach me thy justifications.
+Psalm 118:13  With my lips I have pronounced all the judgments of thy mouth.
+Psalm 118:14  I have been delighted in the way of thy testimonies, as in all
+              riches.
+Psalm 118:15  I will meditate on thy commandments: and I will consider thy
+              ways.
+Psalm 118:16  I will think of thy justifications: I will not forget thy words.
+Psalm 118:17  GIMEL. Give bountifully to thy servant, enliven me: and I shall
+              keep thy words.
+Psalm 118:18  Open thou my eyes: and I will consider the wondrous things of thy
+              law.
+Psalm 118:19  I am a sojourner on the earth: hide not thy commandments from me.
+Psalm 118:20  My soul hath coveted to long for thy justifications, at all
+              times.
+Psalm 118:21  Thou hast rebuked the proud: they are cursed who decline from thy
+              commandments.
+Psalm 118:22  Remove from reproach and contempt: because I have sought after
+              thy testimonies.
+Psalm 118:23  For princes sat, and spoke against me: but thy servant was
+              employed in thy justifications.
+Psalm 118:24  For thy testimonies are my meditation: and thy justifications my
+              counsel.
+Psalm 118:25  DALETH. My soul hath cleaved to the pavement: quicken thou me
+              according to thy word.
+Psalm 118:26  I have declared my ways, and thou hast heard me: teach me thy
+              justifications.
+Psalm 118:27  Make me to understand the way of thy justifications: and I shall
+              be exercised in thy wondrous works.
+Psalm 118:28  My soul hath slumbered through heaviness: strengthen thou me in
+              thy words.
+Psalm 118:29  Remove from me the way of iniquity: and out of thy law have mercy
+              on me.
+Psalm 118:30  I have chosen the way of truth: thy judgments I have not
+              forgotten.
+Psalm 118:31  I have stuck to thy testimonies, O Lord: put me not to shame.
+Psalm 118:32  I have run the way of thy commandments, when thou didst enlarge
+              my heart.
+Psalm 118:33  HE. Set before me for a law the way of thy justifications, O
+              Lord: and I will always seek after it.
+Psalm 118:34  Give me understanding, and I will search thy law; and I will keep
+              it with my whole heart.
+Psalm 118:35  Lead me into the path of thy commandments; for this same I have
+              desired.
+Psalm 118:36  Incline my heart into thy testimonies and not to covetousness.
+Psalm 118:37  Turn away my eyes that they may not behold vanity: quicken me in
+              thy way.
+Psalm 118:38  Establish thy word to thy servant, in thy fear.
+Psalm 118:39  Turn away my reproach, which I have apprehended: for thy
+              judgments are delightful.
+Psalm 118:40  Behold I have longed after thy precepts: quicken me in thy
+              justice.
+Psalm 118:41  VAU. Let thy mercy also come upon me, O Lord: thy salvation
+              according to thy word.
+Psalm 118:42  So shall I answer them that reproach me in any thing; that I have
+              trusted in thy words.
+Psalm 118:43  And take not thou the word of truth utterly out of my mouth: for
+              in thy words have I hoped exceedingly.
+(168 verses; more: bible -v dra -s thy +41)
+-- mistakes, in words
+ok   % bible -s
+bible: -s: which words? (bible -s eeuwige leven)
+ok   % bible -s a;b
+bible: 'a;b': letters and digits only (and . * [ ] for grep)
+ok   % bible -s joh:
+bible: 'joh:': letters and digits only (and . * [ ] for grep)
+ok   % bible -s thy +x
+bible: '+x': from the n-th verse found is +n (+27)
+ok   % bible -v nab -s love
+bible: nab: no such version in /n/pc/files
+ok   % bible -s thy +20
+bible: pc: tail: not allowed on the PC (add it to ~/.config/p9pc/allow)
 all ok
 exit 0
