@@ -2293,9 +2293,9 @@ on, the buzzer, hot; the relay off at 36.0; HIGH off at 150:23 below
 
 | Test | Result |
 |---|---|
-| Setpoint e.g. 33.0, the skin sensor warmed to 34.5-35.3 (a hand): big digits blink, no HIGH LED, no beeps, the OK baby | pending |
-| Warmed above 35.5: HIGH, beeps/buzzer, HOT; back below 35.3: quiet, OK | pending |
-| Setpoint 36.5, skin 37.6: HIGH + beeps and HOT as before | pending |
+| Setpoint e.g. 33.0, the skin sensor warmed to 34.5-35.3 (a hand): big digits blink, no HIGH LED, no beeps, the OK baby | ok (2026-12-09, `LH20261209-ce74a78`) |
+| Warmed above 35.5: HIGH, beeps/buzzer, HOT; back below 35.3: quiet, OK | ok |
+| Setpoint 36.5, skin 37.6: HIGH + beeps and HOT as before | ok |
 
 **2026-12-09, the baby pictures, final layout** (branch `st7796`;
 `build-babywarmer/plan2040.uf2`; `tft/st7796/` = st7796 `b0e85e1`,
