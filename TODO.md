@@ -1932,6 +1932,98 @@ as a plain text file (`2026-12-07 10:00 dentist`) shown by a
 appointments live (/fram is small, the PC not always there), repeated
 ones, how a reminder shows. plan2040_ideas `IDEAS.md` 8.7.
 
+### 11. A more modern Catholic Dutch Bible (wish, Leon, 2026-12-11)
+
+The Canisius (1939) that `bible` and `readings` use is quite antique
+("den Zoon", "Jesus van Nazaret", "gewrocht"). Leon's readings app,
+Evangelizo (https://dagelijksevangelie.org/NL/gospel), shows a more
+modern version of the Canisius, but no download of that text has been
+found. To find out:
+- which translation and edition Evangelizo NL uses (they may name it on
+  their site, or answer if asked), and who holds the rights;
+- whether a modern Catholic Dutch text can be had as a file at all:
+  the usual ones (the Willibrordvertaling, the NBV21) are under
+  copyright. eBible.org's free Dutch texts are the Canisius and the
+  Statenvertaling (Protestant, older still);
+
+Decided (Leon, 2026-12-11): a copyrighted version is fine for his own
+use, **kept local**: the source file and its tree in `~/plan2040-pc`
+on his PC only, never in the repo (which keeps public domain texts
+only). `tools/bible` makes the tree from any verse-per-line file;
+`echo <version> > /fram/bible` makes it the default for `bible` and
+`readings`. Its verse numbering is to be checked against the readings:
+`tools/readings -c` checks the Canisius now, so it needs a version to
+check (a small change). The project's docs and tests keep using the
+public domain texts.
+
+Found (2026-12-11):
+- Evangelizo NL credits "Petrus Canisius bijbelvertaling &
+  vernieuwingen": the 1939 Canisius, modernized by themselves (no other
+  edition exists; they didn't answer Leon's email). Not available.
+  Modernizing the Canisius ourselves: no (Leon).
+- **NBV21** (not Catholic, but with the deuterocanonical books in some
+  editions): an EPUB e-book on bol.com, ISBN 9789089124135 (NBG, 2021,
+  ~EUR 21). To check (Leon): a watermark only, or Adobe DRM? The
+  deuterocanonical books in it (Sirach, Tobit, ... for the readings)?
+- **Willibrordvertaling 2012** (KBS, the Catholic one): found only on
+  paper and as a Logos module (no file to export). API.Bible gives a few
+  licensed Bibles free for non-commercial use; whether a Dutch modern
+  one is among them shows only after signing up.
+
+Plan if the EPUB has a watermark only (no DRM removal, ever):
+`tools/epub2vpl`, a converter from a Bible EPUB to the verse-per-line
+file `tools/bible` reads (generic, no text in it: may be in the repo);
+the text itself only in `~/plan2040-pc/nbv`. The NBV21 likely numbers
+as the Hebrew Bible (psalm headings as verses), which is the
+lectionary's own numbering: `tools/readings` then needs to know per
+version which numbering it has (convert for the Canisius and the KJV,
+not for the NBV21).
+
+### 12. The Holy Rosary in Dutch (idea, Leon, 2026-12-11)
+
+The prayers of the Rosary in Dutch, and above all the mysteries of the
+day: joyful (Monday, Saturday), sorrowful (Tuesday, Friday), glorious
+(Wednesday, Sunday), luminous (Thursday), as John Paul II set them in
+2002 (Rosarium Virginis Mariae). From the RTC's weekday, like
+`readings`. Open: the Dutch texts and their rights; the seasons'
+customs (Sundays of Advent and Lent). plan2040_ideas `IDEAS.md` 9.1.
+
+### 13. `vi`: a small, simple editor (wish, Leon, 2026-12-11)
+
+The editor most wished for: a real small and simpler vi (modes, hjkl,
+x dd yy p, :w :q, / search), on the console. Open: the size of a file
+it edits (RAM, no heap), the terminal it assumes (VT100), undo.
+plan2040_ideas `IDEAS.md` 9.2.
+
+### 14. LoRa (idea, Leon, 2026-12-11)
+
+A LoRa interface with the cheap RF96 module (SX1276-family, SPI), as
+Leon used it with the RP2040 in `../picogateway` (`lora.cpp`: up to 3
+remote soil probes, restartable bring-up). As a device: `/dev/lora`.
+plan2040_ideas `IDEAS.md` 9.3.
+
+### 15. Weather and remote sensing (idea, Leon, 2026-12-11)
+
+Comes with LoRa (14): remote sensors (temperature, humidity, soil, ...)
+sending over LoRa to a board, read as files. plan2040_ideas `IDEAS.md`
+9.4.
+
+### 16. The Pico W: wifi (idea, Leon, 2026-12-11)
+
+The RP2040 with wifi (CYW43); `../picogateway` already runs it
+(`pico_cyw43_arch_lwip_threadsafe_background`, uploads to ThingSpeak).
+plan2040_ideas `IDEAS.md` 9.5.
+
+### 17. The MPU-6050 (idea, Leon, 2026-12-11)
+
+Learn to use the MPU-6050 (I2C, 3-axis accelerometer and gyroscope):
+a driver and `/dev` files. plan2040_ideas `IDEAS.md` 9.6.
+
+### 18. A Psion-like handheld: a cyberdeck on the RP2350 (idea, Leon, 2026-12-11)
+
+Remember the Psion organizers: re-use one or rebuild one, with the
+RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7.
+
 ## Known open items
 
 - **babywarmer back, later**: cpu_rp2040 (73 × 54 mm, 2 × 20-pin
