@@ -338,6 +338,70 @@ int main()
         clock.join();
     }
     run("", "1:  7\n");
+
+    printf("-- step 3a (2026-12-10): SI letters in, eng out\n");
+    run("clear 4.7k 10u *", "0.047\n");                         // RC: 47 ms
+    run("eng", "47m\n");
+    run("clear 1k 470 par", "319.727891156\n");
+    run("clear 4k7", "4.7k\n");                                 // as on a resistor
+    run("clear 2M2 1n *", "2.2m\n");                            // M mega, m milli
+    run("clear 2.2m 1000 *", "2.2\n");
+    run("clear 0.0000221", "22.1u\n");
+    run("clear 1.5e15", "1.5e15\n");                            // past G: as e
+    run("clear -3.3p 1000 /", "-3.3e-15\n");
+    run("clear 999.9999999999", "1k\n");                        // 12 digits: rounds up to the next letter
+    run("clear 47m", "47m\n");                                  // shown as typed: reads back the same
+    run("clear 4k7x", "calc: '4k7x': not a number or a word calc knows (calc help)\n");
+    run("clear 4.7k7", "calc: '4.7k7': not a number or a word calc knows (calc help)\n");
+    run("dec clear 47m", "0.047\n");
+    printf("-- hex and bin: a word of ws bits (16 at first), three readings\n");
+    run("clear 0xff38", "0xff38   65336   -200\n");            // typed in hex: shown in hex
+    run("clear -200 hex", "0xff38   65336   -200\n");
+    run("clear 0x7fff", "0x7fff   32767\n");                    // top bit clear: one reading
+    run("clear 0x1ff38", "calc: 0x1ff38: over 16 bits (ws 32: more)\n");
+    run("clear 65536", "65536   (over 16 bits)\n");
+    run("clear 2.5", "2.5\n");                                  // no word: as itself
+    run("ws 8 0x9c", "0x9c   156   -100\n");
+    run("clear -1", "0xff   255   -1\n");
+    run("ws 32 -1", "0xffffffff   4294967295   -1\n");
+    run("clear 0b1010_0101", "0b1010_0101   165\n");
+    run("ws 8", "0b1010_0101   165   -91\n");
+    run("clear 0x12 0xf0 bor 4 shr", "0xf   15\n");
+    run("clear 0xF0", "0xf0   240   -16\n");                     // upper case digits too
+    run("clear 0x0f bnot", "0xf0   240   -16\n");
+    run("clear 0x81 1 shl", "0x2   2\n");                          // the top bit falls off, as in hardware
+    run("ws 16 clear 0xff 0x0f band", "0xf   15\n");
+    run("clear 0xff 0x0f bxor", "0xf0   240\n");
+    run("clear 0x10 4.7k *", "75200   (over 16 bits)\n");    // mixed: one kind of number
+    run("clear 2.5 1 band", "calc: band: 2.5 isn't a whole number\n");
+    run("clear 70000 1 band", "calc: band: 70000 is over 16 bits (ws 32: more)\n");
+    run("clear 1 99 shl", "calc: shl: shift by 0 to 64 bits, not 99\n");
+    run("ws 12", "calc: ws 12: the word size is 8, 16, 32 or 64 bits\n");
+    run("ws", "calc: ws: needs 8, 16, 32 or 64 after it (ws 32); now 16\n");
+    run("ws 64 clear -1", "0xffffffffffffffff   18446744073709551615   -1\n");
+    run("clear 0xffffffffffffffff", "0xffffffffffffffff   18446744073709551615   -1\n");
+    run("clear 0x8000000000000000", "0x8000000000000000   9223372036854775808   -9223372036854775808\n");
+    run("clear 0x123456789abcdef1", "calc: 0x123456789abcdef1: over 53 bits as a number: calc keeps a number as a double\n");
+    run("clear 0x1ffffffffffffffff", "calc: 0x1ffffffffffffffff: over 64 bits\n");
+    run("clear 0 bnot", "0xffffffffffffffff   18446744073709551615   -1\n");
+    run("ws 16 bin clear 0xff38", "0xff38   65336   -200\n");          // typed hex: hex again
+    run("bin", "0b1111_1111_0011_1000   65336   -200\n");
+    run("clear 255 0b1 +", "0b1_0000_0000   256\n");
+    run("dec", "256\n");
+    printf("   /fram/calc: %.*s", file_len, file);
+    run("help", "calc: a stack calculator (RPN, as the HP48)...");
+    printf("-- for ... step: another step than 1 (at least once, as the HP48)\n");
+    run("clear 0 0 1 for x x + 0.1 step", "5.5\n");             // 0 + 0.1 + ... + 1: all eleven
+    run("clear 0 10 1 for x x + -3 step", "22\n");              // 10 7 4 1
+    run("clear 0 5 1 for x x + 1 step", "5\n");                 // 5 to 1 counting up: once
+    run("clear 1 3 for x 0 step", "calc: step: 0 (the loop would never end)\n");
+    run("clear 1 3 for x step", "calc: step: needs a number, the stack has 0\n");
+    run("clear 1 3 for x 1 end", "calc: 'end' where 'next or step' was expected (after 'for')\n");
+    run("clear step", "calc: 'step' without 'for' before it\n");
+    run("def evens 0 swap 0 swap for e e + 2 step", "evens    0 swap 0 swap for e e + 2 step\n");
+    run("clear 10 evens", "30\n");
+    run("def mask 0xff band", "mask     0xff band\n");
+    run("dec clear 4660 mask", "52\n");                        // a program's 0xff: the display stays
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }

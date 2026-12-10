@@ -1969,8 +1969,21 @@ control stack (8 open at once), `skip()` finds the matching word. Tests:
 calctest (59 more checks; a thread moves the fake clock for the 0.5 s
 stop). +6.1 KB flash, +0.4 KB RAM.
 
-**Open (IDEAS.md 8.3, steps 3-4):** a for with another step than 1
-(HP48 `STEP`); complex numbers, lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
+**Step 3a, at the bench — built 2026-12-10 (branch `calc3a`):** decided
+(Leon): hex/bin with signed numbers is the big wish ("I often need python
+or octave to convert"); word size 16 at first, `ws 8|16|32|64` only (no
+60 bits), 64 accepted with the 53-bit limit of a double (refused when
+not exact); SI letters, `eng`, `hex`, `bin`, `dec`; `step`. Built: SI
+letters in (`4k7` too), `eng` out (reads back the same), hex/bin showing
+a word of ws bits as bits, unsigned and signed (`0xff38   65336   -200`);
+`0x`/`0b` typed switches the display (a program's don't); `band bor
+bxor bnot shl shr`; `for ... <n> step` (at least once, as the HP48;
+counted from + k*n). Numbers stay doubles, so all mix. `/fram/calc` gets
+a line `ws 16 dec`. Tests: calctest (59 more checks). +6.5 KB flash
+(estimated 2-3 KB: the help and man text, the parsing and three ways of
+showing), +0.1 KB RAM.
+
+**Open (IDEAS.md 8.3, steps 3-4):** complex numbers (3b), lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
 
 ### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)

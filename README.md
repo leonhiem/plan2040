@@ -1294,6 +1294,29 @@ calc> q                         # or exit, or Ctrl-D
   5050
   ```
 
+- **At the bench** (step 3a, since 2026-12-10): SI letters in numbers
+  (`4.7k 10u 2.2M`, `p n u m k M G`; resistor style `4k7`), and four
+  ways to show the stack: `dec` (plain), `eng` (`47m`, `22.1u`, typed back
+  the same), `hex` and `bin`. Hex and bin show a number as a word of `ws`
+  bits (`ws 8|16|32|64`, 16 at first), with its unsigned and signed
+  (two's complement) readings, so the conversion is always on screen;
+  `0x`/`0b` typed switches the display. `band bor bxor bnot shl shr` on
+  such words. All are plain doubles inside, so they mix (`0x10 4.7k *`);
+  a 64-bit word over 53 bits is refused, not shown wrong. And `<n> step`
+  ends a for with another step (`0 1 for x ... 0.1 step`; counted as
+  from + k*n, so 0.1 ten times ends at 1). +6.5 KB flash, +0.1 KB RAM.
+
+  ```
+  beta% calc 0xff38
+  0xff38   65336   -200
+  beta% calc -100 hex
+  0xff9c   65436   -100
+  beta% calc ws 8 0x12 0xf0 bor
+  0xf2   242   -14
+  beta% calc dec 4.7k 10u * eng
+  47m
+  ```
+
   **How the examples work**, word by word (the stack after each word, its
   top at the right; also in `man calc`):
 

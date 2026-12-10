@@ -87,6 +87,8 @@ typedef struct {
     char name[NVARS][NAME_LEN];
     double val[NVARS];
     int nvars;
+    char disp;                   // the display: d(ec) e(ng) h(ex) b(in) (step 3a)
+    int ws;                      // the word size for hex and bin: 8, 16, 32 or 64
 } State;
 
 static State st, saved;          // static: ~600 bytes, off the task's stack
@@ -104,13 +106,46 @@ static uint64_t deadline;        // the line stops when the time is past this
 
 // The open if/for/while/do's, of every program running (each one's from
 // its own base up): where a loop goes back to, a for's counter.
-typedef struct { char type; const char *start; const char *name; double i, to; } Ctl;
+typedef struct { char type; const char *start; const char *name; double i, to, from; int k; } Ctl;
 static Ctl ctl[NCTL];
 static int nctl;
 
 static const double PI = 3.14159265358979323846;
 
 // ---- numbers as text, without printf (see the top) ----
+
+// v (above 0, finite) as 12 digits d[], v = d.ddddddddddd * 10^e; the
+// digits without the trailing zeros returned.
+static int digits(double v, char *d, int *e)
+{
+    int ex = (int)floor(log10(v));
+    int k = 11 - ex;                               // v * 10^k: 12 digits before the point
+    double m = v;
+    if (k > 300) { m *= 1e100; k -= 100; }         // tiny numbers: pow(10, k) would overflow
+    m = k >= 0 ? m * pow(10, k) : m / pow(10, -k);
+    uint64_t q = (uint64_t)(m + 0.5);
+    if (q >= 1000000000000ULL) { q = (q + 5) / 10; ex++; }  // 9.99999999999 rounded up
+    else if (q < 100000000000ULL) { q *= 10; ex--; }        // log10 just below a power of 10
+    for (int i = 11; i >= 0; i--) { d[i] = (char)('0' + q % 10); q /= 10; }
+    int nd = 12;
+    while (nd > 1 && d[nd - 1] == '0') nd--;      // no trailing zeros
+    *e = ex;
+    return nd;
+}
+
+// The digits with the point after digit e (e < 0: 0.000ddd), at s + n.
+static int plain(char *s, int n, const char *d, int nd, int e)
+{
+    if (e < 0) {
+        s[n++] = '0'; s[n++] = '.';
+        for (int i = -1; i > e; i--) s[n++] = '0';
+        for (int i = 0; i < nd; i++) s[n++] = d[i];
+    } else {
+        for (int i = 0; i <= e; i++) s[n++] = i < nd ? d[i] : '0';
+        if (nd > e + 1) { s[n++] = '.'; for (int i = e + 1; i < nd; i++) s[n++] = d[i]; }
+    }
+    return n;
+}
 
 // 12 significant digits, as %.12g would: 7, 0.7, 1.41421356237,
 // 5.55111512313e-17, 1.204428152e+24; -0 shown as 0.
@@ -122,27 +157,10 @@ static int num(char *out, int len, double v)
     if (v < 0) { s[n++] = '-'; v = -v; }
     if (v == 0) return snprintf(out, len, "0");
     if (std::isinf(v)) return snprintf(out, len, "%sinf", n ? "-" : "");
-    int e = (int)floor(log10(v));
-    int k = 11 - e;                                // v * 10^k: 12 digits before the point
-    double m = v;
-    if (k > 300) { m *= 1e100; k -= 100; }         // tiny numbers: pow(10, k) would overflow
-    m = k >= 0 ? m * pow(10, k) : m / pow(10, -k);
-    uint64_t q = (uint64_t)(m + 0.5);
-    if (q >= 1000000000000ULL) { q = (q + 5) / 10; e++; }   // 9.99999999999 rounded up
-    else if (q < 100000000000ULL) { q *= 10; e--; }         // log10 just below a power of 10
     char d[12];
-    for (int i = 11; i >= 0; i--) { d[i] = (char)('0' + q % 10); q /= 10; }
-    int nd = 12;
-    while (nd > 1 && d[nd - 1] == '0') nd--;      // no trailing zeros
+    int e, nd = digits(v, d, &e);
     if (e >= -4 && e < 12) {                       // plain: 0.0001, 14, 0.7 (as %g)
-        if (e < 0) {
-            s[n++] = '0'; s[n++] = '.';
-            for (int i = -1; i > e; i--) s[n++] = '0';
-            for (int i = 0; i < nd; i++) s[n++] = d[i];
-        } else {
-            for (int i = 0; i <= e; i++) s[n++] = i < nd ? d[i] : '0';
-            if (nd > e + 1) { s[n++] = '.'; for (int i = e + 1; i < nd; i++) s[n++] = d[i]; }
-        }
+        n = plain(s, n, d, nd, e);
         s[n] = '\0';
         return snprintf(out, len, "%s", s);
     }
@@ -158,6 +176,108 @@ static const char *str(double v)
     static char b[32];
     num(b, sizeof(b), v);
     return b;
+}
+
+// ---- step 3a: SI letters, eng, hex and bin (2026-12-10) ----
+
+// Engineering: the power of 10 a multiple of 3, as an SI letter: 47m,
+// 22u, 4.7k, 1.5M; outside p..G as e-15, e12. Typed back, it's the same
+// number.
+static int eng(char *out, int len, double v)
+{
+    if (v == 0 || !std::isfinite(v)) return num(out, len, v);
+    char s[40], d[12];
+    int n = 0, e;
+    if (v < 0) { s[n++] = '-'; v = -v; }
+    int nd = digits(v, d, &e);
+    int k = e >= 0 ? e / 3 * 3 : -((-e + 2) / 3 * 3);
+    n = plain(s, n, d, nd, e - k);
+    s[n] = '\0';
+    static const char pre[] = "pnum kMG";          // 10^-12 ... 10^9
+    int i = k / 3 + 4;
+    if (i >= 0 && i < 8) { if (k) { s[n++] = pre[i]; s[n] = '\0'; } }
+    else n += snprintf(s + n, sizeof(s) - n, "e%d", k);
+    return snprintf(out, len, "%s", s);
+}
+
+static uint64_t mask(void) { return st.ws == 64 ? ~(uint64_t)0 : ((uint64_t)1 << st.ws) - 1; }
+
+// v as a word of ws bits (two's complement when below 0): 0; 1: not a
+// whole number; 2: doesn't fit in ws bits.
+static int pattern(double v, uint64_t *p)
+{
+    if (!std::isfinite(v) || v != floor(v)) return 1;
+    if (v < -ldexp(1, st.ws - 1) || v >= ldexp(1, st.ws)) return 2;
+    *p = v < 0 ? (uint64_t)(int64_t)v & mask() : (uint64_t)v;
+    return 0;
+}
+
+// A word back as a number: as it reads unsigned if that's exact in a
+// double (always, up to 32 bits), else signed (ws 64: 0xff..ff is -1).
+// False if neither is exact (more than 53 bits).
+static bool exact(uint64_t p, double *v)
+{
+    double d = (double)p;
+    if (d < 18446744073709551616.0 && (uint64_t)d == p) { *v = d; return true; }
+    uint64_t m = 0 - p;                            // ws 64, the top bit set: -m
+    d = (double)m;
+    if (p >> 63 && (uint64_t)d == m) { *v = -d; return true; }
+    return false;
+}
+
+static int udec(char *out, int len, uint64_t u)
+{
+    char t[24];
+    int n = 0;
+    do { t[n++] = (char)('0' + u % 10); u /= 10; } while (u);
+    int k = 0;
+    while (n > 0 && k < len - 1) out[k++] = t[--n];
+    out[k] = '\0';
+    return k;
+}
+
+// hex or bin: "0xff38   65336   -200" (the signed reading when it
+// differs); a number that isn't a word of ws bits as itself.
+static int word_of(char *out, int len, double v)
+{
+    uint64_t p;
+    int r = pattern(v, &p);
+    if (r == 1) return num(out, len, v);
+    if (r == 2) {
+        int n = num(out, len, v);
+        return n + snprintf(out + n, len - n, "   (over %d bits)", st.ws);
+    }
+    char b[96];
+    int n = 0, bits = 64;
+    while (bits > 1 && !(p >> (bits - 1) & 1)) bits--;
+    b[n++] = '0';
+    if (st.disp == 'h') {
+        b[n++] = 'x';
+        for (int i = (bits + 3) / 4 - 1; i >= 0; i--) b[n++] = "0123456789abcdef"[p >> (4 * i) & 15];
+    } else {
+        b[n++] = 'b';
+        for (int i = bits - 1; i >= 0; i--) {
+            b[n++] = (char)('0' + (p >> i & 1));
+            if (i && i % 4 == 0) b[n++] = '_';  // 0b1010_0101
+        }
+    }
+    b[n] = '\0';
+    n = snprintf(out, len, "%s   ", b);
+    n += udec(out + n, len - n, p);
+    if (p >> (st.ws - 1) & 1) {                    // the top bit: negative, signed
+        uint64_t m = st.ws == 64 ? 0 - p : ((uint64_t)1 << st.ws) - p;
+        n += snprintf(out + n, len - n, "   -");
+        n += udec(out + n, len - n, m);
+    }
+    return n;
+}
+
+// A number as the display shows it.
+static int fmt(char *out, int len, double v)
+{
+    if (st.disp == 'e') return eng(out, len, v);
+    if (st.disp == 'h' || st.disp == 'b') return word_of(out, len, v);
+    return num(out, len, v);
 }
 
 // "1.41421356237=3ff6a09e667f3bcd" in the file: readable, then exact.
@@ -213,6 +333,12 @@ static void load(void)
         if (sscanf(line, "%11s %n", key, &off) < 1) continue;
         char *rest = line + off;
         if (!strcmp(key, "angle")) st.rad = !strncmp(rest, "rad", 3);
+        else if (!strcmp(key, "ws")) {                         // "ws 16 hex"
+            int b = atoi(rest);
+            if (b == 8 || b == 16 || b == 32 || b == 64) st.ws = b;
+            const char *m = strchr(rest, ' ');
+            if (m) st.disp = m[1] == 'e' ? 'e' : m[1] == 'h' ? 'h' : m[1] == 'b' ? 'b' : 'd';
+        }
         else if (!strcmp(key, "stack")) {
             char *e;
             while (st.n < DEPTH && get(rest, &st.s[st.n], &e)) { st.n++; rest = e; }
@@ -222,6 +348,13 @@ static void load(void)
             if (get(rest, &st.val[st.nvars], &e)) st.nvars++;
         }
     }
+    if (!st.ws) st.ws = 16;                        // Leon, 2026-12-10: most registers
+    if (!st.disp) st.disp = 'd';
+}
+
+static const char *disp_name(void)
+{
+    return st.disp == 'e' ? "eng" : st.disp == 'h' ? "hex" : st.disp == 'b' ? "bin" : "dec";
 }
 
 // /fram/calc.prog into prog[]: "name word word ...", one per line.
@@ -294,7 +427,7 @@ static int find_prog(const char *name)
 // Writes the file; false (errstr says why) if it can't.
 static bool save(void)
 {
-    int n = snprintf(buf, sizeof(buf), "angle %s\nstack", st.rad ? "rad" : "deg");
+    int n = snprintf(buf, sizeof(buf), "angle %s\nws %d %s\nstack", st.rad ? "rad" : "deg", st.ws, disp_name());
     for (int i = 0; i < st.n; i++) {
         buf[n++] = ' ';
         n += put(buf + n, sizeof(buf) - n, st.s[i]);
@@ -319,9 +452,9 @@ static int show(char *out, int len, int levels)
 {
     if (st.n == 0) return snprintf(out, len, "(stack empty)\n");
     int n = 0, from = st.n > levels ? st.n - levels : 0;
-    for (int i = from; i < st.n && n < len - 40; i++) {
+    for (int i = from; i < st.n && n < len - 140; i++) {
         n += snprintf(out + n, len - n, "%d:  ", st.n - i);
-        n += num(out + n, len - n, st.s[i]);
+        n += fmt(out + n, len - n, st.s[i]);
         out[n++] = '\n';
     }
     return n;
@@ -347,6 +480,15 @@ static bool push(double v)
 }
 
 static double pop(void) { return st.s[--st.n]; }
+
+// A number as a word of ws bits, for band ... shr; false (errstr) if it isn't one.
+static bool bits(double v, uint64_t *p)
+{
+    int r = pattern(v, p);
+    if (r == 1) werrstr("%s: %s isn't a whole number", word, str(v));
+    else if (r == 2) werrstr("%s: %s is over %d bits (ws %d: more)", word, str(v), st.ws, st.ws == 64 ? 64 : st.ws == 32 ? 64 : st.ws * 2);
+    return r == 0;
+}
 
 // Angles in and out of the current mode.
 static double to_rad(double a) { return st.rad ? a : a * PI / 180; }
@@ -396,15 +538,67 @@ static bool valid_name(const char *s)
     return true;
 }
 
-// A number as people write it: 3, -3, .5, 1.5e3 ("-" alone is a word).
-static bool number(const char *w, double *v)
+// A number as people write it: 3, -3, .5, 1.5e3 ("-" alone is a word);
+// with an SI letter, 4.7k 10u 2.2M, or as on a resistor, 4k7 (the letter
+// is the point); a word of bits, 0xff38 0b1010_0101 (_ to read it
+// easier), ws bits at most. 1: a number (*kind: 'h' or 'b' if one of
+// those); 0: not a number; -1: one that can't be, errstr says why.
+static int number(const char *w, double *v, char *kind = 0)
 {
     const char *p = w;
+    bool neg = *p == '-';
     if (*p == '-' || *p == '+') p++;
-    if (!((*p >= '0' && *p <= '9') || (*p == '.' && p[1] >= '0' && p[1] <= '9'))) return false;
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X' || p[1] == 'b' || p[1] == 'B')) {
+        int base = p[1] == 'x' || p[1] == 'X' ? 16 : 2, nd = 0;
+        uint64_t u = 0;
+        bool over = false;
+        for (p += 2; *p; p++) {
+            if (*p == '_') continue;
+            char c = *p >= 'A' && *p <= 'F' ? *p + 'a' - 'A' : *p;
+            int h = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 99;
+            if (h >= base) return 0;
+            if (u >> (base == 16 ? 60 : 63)) over = true;
+            u = u * base + h;
+            nd++;
+        }
+        if (!nd) return 0;
+        if (over || u > mask()) {
+            if (st.ws == 64 || over) werrstr("%s: over 64 bits", w);
+            else werrstr("%s: over %d bits (ws %d: more)", w, st.ws, st.ws == 32 ? 64 : st.ws * 2);
+            return -1;
+        }
+        if (!exact(u, v)) { werrstr("%s: over 53 bits as a number: calc keeps a number as a double", w); return -1; }
+        if (neg) *v = -*v;
+        if (kind) *kind = base == 16 ? 'h' : 'b';
+        return 1;
+    }
+    if (!((*p >= '0' && *p <= '9') || (*p == '.' && p[1] >= '0' && p[1] <= '9'))) return 0;
     char *e;
     *v = strtod(w, &e);
-    return *e == '\0';
+    if (*e == '\0') return 1;
+    static const char si[] = "pnumkMG";
+    static const double ten[] = {1e12, 1e9, 1e6, 1e3, 1e3, 1e6, 1e9};
+    const char *s = strchr(si, *e);
+    if (!s) return 0;
+    int i = (int)(s - si);
+    if (e[1]) {                                    // 4k7: 4.7k
+        for (const char *q = e + 1; *q; q++) if (*q < '0' || *q > '9') return 0;
+        for (const char *q = w; q < e; q++) if (*q == '.' || *q == 'e' || *q == 'E') return 0;
+        char t[48];
+        snprintf(t, sizeof(t), "%.*s.%s", (int)(e - w), w, e + 1);
+        *v = strtod(t, 0);
+    }
+    *v = i < 4 ? *v / ten[i] : *v * ten[i];        // 47m: 47 / 1000, exact as typed
+    return 1;
+}
+
+// A word as calc takes it: lower case (DUP, IF), but a number as typed
+// (m and M, milli and mega).
+static void lower(char *p)
+{
+    const char *d = *p == '-' || *p == '+' ? p + 1 : p;
+    if ((*d >= '0' && *d <= '9') || (*d == '.' && d[1] >= '0' && d[1] <= '9')) return;
+    for (; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
 }
 
 // The built-in words, for def: a program can't take their names, and
@@ -417,6 +611,8 @@ static const char *const builtins[] = {
     "if", "then", "else", "end", "for", "next", "while", "repeat", "do", "until",
     "lt", "le", "gt", "ge", "eq", "ne", "<", "<=", ">", ">=", "==", "!=",
     "and", "or", "not", "mod", "abs", "ip", "fp", "min", "max",
+    // step 3a
+    "step", "dec", "eng", "hex", "bin", "ws", "band", "bor", "bxor", "bnot", "shl", "shr",
 };
 
 static bool builtin(const char *w)
@@ -449,6 +645,11 @@ static const char help[] =
     "more        mod abs ip (integer part) fp (fraction part) min max\n"
     "tests       lt le gt ge eq ne: 1 (true) or 0 (false); and or not\n"
     "            (calc -i: also < <= > >= == !=; at the prompt < > are the shell's)\n"
+    "numbers     4.7k 10u 2.2M (p n u m k M G), 4k7 as on a resistor, 0xff 0b1010\n"
+    "shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed\n"
+    "bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned\n"
+    "            and signed: calc -200 hex gives 0xff38   65336   -200\n"
+    "            band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)\n"
     "\n"
     "memory: 8 numbers, each under a name you choose (a letter, then letters\n"
     "or digits, at most 11). sto <name> takes the top number and keeps it,\n"
@@ -462,6 +663,7 @@ static const char help[] =
     "false), in programs and on a line; a line stops after 0.5 s:\n"
     "  if <test> then ... [else ...] end      <from> <to> for <name> ... next\n"
     "  while <test> repeat ... end            do ... until <test> end\n"
+    "  <from> <to> for <name> ... <n> step    the counter n further (0.1, -1)\n"
     "  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit\n"
     "  calc 37.5 c2f                            99.5\n"
     "  calc def par over over * rot rot + /     two resistors in parallel\n"
@@ -477,7 +679,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth);
 // ---- if and loops (step 2b) ----
 
 static bool is(const char *w, const char *a) { return !strcmp(w, a); }
-static bool named(const char *w) { return is(w, "sto") || is(w, "rcl") || is(w, "purge") || is(w, "for"); }
+static bool named(const char *w) { return is(w, "sto") || is(w, "rcl") || is(w, "purge") || is(w, "for") || is(w, "ws"); }
 static const char *after(const char *p) { return p + strlen(p) + 1; }
 
 // The word that ends the structure opened before p (if/while/do: end, for:
@@ -490,7 +692,7 @@ static const char *skip(const char *p, const char *lim, const char *a, const cha
     for (; p < lim; p = after(p)) {
         if (depth == 0 && (is(p, a) || (b && is(p, b)))) return p;
         if (is(p, "if") || is(p, "while") || is(p, "do") || is(p, "for")) depth++;
-        else if (is(p, "end") || is(p, "next")) depth--;
+        else if (is(p, "end") || is(p, "next") || is(p, "step")) depth--;
         if (named(p)) p = after(p);                // its name isn't a word
     }
     return lim;
@@ -505,7 +707,7 @@ static bool check(char **w, int nw, const char *prog_name)
     struct { char type; const char *word; const char *name; } open[NCTL];
     int n = 0;
     // what each open structure waits for, by type: i(f) t(hen) e(lse) w(hile) r(epeat) d(o) u(ntil) f(or)
-    static const char wants[] = "i then\0t else or end\0e end\0w repeat\0r end\0d until\0u end\0f next\0";
+    static const char wants[] = "i then\0t else or end\0e end\0w repeat\0r end\0d until\0u end\0f next or step\0";
     for (int k = 0; k < nw; k++) {
         const char *x = w[k];
         char top = n ? open[n - 1].type : 0;
@@ -536,21 +738,23 @@ static bool check(char **w, int nw, const char *prog_name)
         else if (is(x, "repeat")) { if (top == 'w') { open[n - 1].type = 'r'; continue; } misplaced = "repeat"; }
         else if (is(x, "until"))  { if (top == 'd') { open[n - 1].type = 'u'; continue; } misplaced = "until"; }
         else if (is(x, "end"))    { if (top == 't' || top == 'e' || top == 'r' || top == 'u') { n--; continue; } misplaced = "end"; }
-        else if (is(x, "next"))   { if (top == 'f') { n--; continue; } misplaced = "next"; }
+        else if (is(x, "next") || is(x, "step")) { if (top == 'f') { n--; continue; } misplaced = x[0] == 'n' ? "next" : "step"; }
         if (misplaced) {
             if (!top) {
                 static const char *const opener[][2] = {{"then", "if"}, {"else", "if ... then"}, {"repeat", "while"},
-                                                        {"until", "do"}, {"end", "if, while or do"}, {"next", "for"}};
+                                                        {"until", "do"}, {"end", "if, while or do"}, {"next", "for"}, {"step", "for"}};
                 for (auto &o : opener)
                     if (is(misplaced, o[0])) { werrstr("'%s' without '%s' before it", x, o[1]); return false; }
             }
             for (const char *p = wants; *p; p += strlen(p) + 1)
                 if (*p == top) { werrstr("'%s' where '%s' was expected (after '%s')", x, p + 2, open[n - 1].word); return false; }
         }
-        if (is(x, "sto") || is(x, "rcl") || is(x, "purge")) { k++; continue; }
+        if (is(x, "sto") || is(x, "rcl") || is(x, "purge") || is(x, "ws")) { k++; continue; }
         if (!prog_name) continue;                  // a line: its words are tried as they come
         double v;
-        if (number(x, &v) || builtin(x)) continue;
+        int r = number(x, &v);
+        if (r < 0) return false;
+        if (r || builtin(x)) continue;
         bool loopname = false;
         for (int j = 0; j < n; j++) if (open[j].name && is(open[j].name, x)) loopname = true;
         if (loopname) continue;
@@ -558,7 +762,7 @@ static bool check(char **w, int nw, const char *prog_name)
         if (find_prog(x) < 0) { werrstr("'%s': not a number, a word calc knows, or a program", x); return false; }
     }
     if (n) {
-        static const char *const closer[] = {"i then", "t end", "e end", "w repeat", "r end", "d until", "u end", "f next"};
+        static const char *const closer[] = {"i then", "t end", "e end", "w repeat", "r end", "d until", "u end", "f next or step"};
         for (const char *c : closer)
             if (c[0] == open[n - 1].type) { werrstr("'%s' without '%s'", open[n - 1].word, c + 2); return false; }
     }
@@ -612,14 +816,23 @@ static bool run(const char *p, const char *lim, int depth)
             if (!(ok = need(2))) break;
             double to = pop(), from = pop();
             next = after(arg);                     // past the name
-            if (from > to) next = after(skip(next, lim, "next", 0));   // not even once
-            else {
+            const char *close = skip(next, lim, "next", "step");
+            if (is(close, "next") && from > to) next = after(close);   // not even once
+            else {                                 // ... step: at least once, as the HP48
                 if (nctl == NCTL) { werrstr("for: more than %d if/for/while/do open at once", NCTL); ok = false; break; }
                 Ctl *c = &ctl[nctl++];
-                c->type = 'f'; c->start = next; c->name = arg; c->i = from; c->to = to;
+                c->type = 'f'; c->start = next; c->name = arg; c->i = from; c->to = to; c->from = from; c->k = 0;
             }
         } else if (is(x, "next")) {
             if (++top->i <= top->to) next = top->start; else nctl--;
+        } else if (is(x, "step")) {               // <n> step: the counter n further
+            if (!(ok = need(1))) break;
+            double inc = pop();
+            if (inc == 0) { werrstr("step: 0 (the loop would never end)"); ok = false; break; }
+            top->i = top->from + ++top->k * inc;   // counted, not added up: 0.1 ten times is 1
+            double slack = fabs(inc) * 1e-9;
+            if (inc > 0 ? top->i <= top->to + slack : top->i >= top->to - slack) next = top->start;
+            else nctl--;
         } else if (!is(x, "until")) {
             const Ctl *loop = 0;                   // a for's name: its counter
             for (int j = nctl - 1; j >= base && !loop; j--)
@@ -673,11 +886,18 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     char w[40];
     int len = strlen(in);
     if (len >= (int)sizeof(w)) { werrstr("'%.20s...': too long for a word or a number", in); return false; }
-    for (int i = 0; i <= len; i++) w[i] = in[i] >= 'A' && in[i] <= 'Z' ? in[i] + 'a' - 'A' : in[i];
+    memcpy(w, in, len + 1);
+    lower(w);
     word = w;
     *used = false;
     double x;
-    if (number(w, &x)) return push(x);
+    char kind = 0;
+    int r = number(w, &x, &kind);
+    if (r < 0) return false;
+    if (r) {
+        if (kind && depth == 0) st.disp = kind;   // 0xff38 typed: shown in hex (a program's: not)
+        return push(x);
+    }
     if (!w[1] && strchr("+-*/^%", w[0])) return two(w[0]);
     if (!strcmp(w, "neg")) { if (!need(1)) return false; return push(-pop()); }
     if (!strcmp(w, "inv")) {
@@ -737,6 +957,40 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         return true;
     }
     if (!strcmp(w, "clear")) { st.n = 0; return true; }
+    if (!strcmp(w, "dec") || !strcmp(w, "eng") || !strcmp(w, "hex") || !strcmp(w, "bin")) {
+        st.disp = w[0] == 'd' ? 'd' : w[0] == 'e' ? 'e' : w[0] == 'h' ? 'h' : 'b';
+        return true;
+    }
+    if (!strcmp(w, "ws")) {
+        if (!arg) { werrstr("ws: needs 8, 16, 32 or 64 after it (ws 32); now %d", st.ws); return false; }
+        if (strcmp(arg, "8") && strcmp(arg, "16") && strcmp(arg, "32") && strcmp(arg, "64")) {
+            werrstr("ws %s: the word size is 8, 16, 32 or 64 bits", arg);
+            return false;
+        }
+        *used = true;
+        st.ws = atoi(arg);
+        return true;
+    }
+    if (!strcmp(w, "band") || !strcmp(w, "bor") || !strcmp(w, "bxor") || !strcmp(w, "bnot")
+        || !strcmp(w, "shl") || !strcmp(w, "shr")) {
+        bool one = w[1] == 'n';
+        if (!need(one ? 1 : 2)) return false;
+        uint64_t a, b = 0;
+        double y = 0;
+        x = pop();
+        if (!one) y = pop();
+        bool shift = w[0] == 's';
+        if (shift) {                               // 0x12 4 shl: x is how far
+            if (x < 0 || x != floor(x) || x > 64) { werrstr("%s: shift by 0 to 64 bits, not %s", w, str(x)); return false; }
+        } else if (!bits(x, &b)) return false;
+        if (!bits(one ? x : y, &a)) return false;
+        int k = shift ? (int)x : 0;
+        uint64_t p = w[1] == 'n' ? ~a : w[1] == 'a' ? a & b : w[1] == 'o' ? a | b : w[1] == 'x' ? a ^ b
+                   : w[2] == 'l' ? (k >= 64 ? 0 : a << k) : (k >= 64 ? 0 : a >> k);
+        p &= mask();
+        if (!exact(p, &x)) { werrstr("%s: over 53 bits as a number: calc keeps a number as a double", w); return false; }
+        return push(x);
+    }
     static const char *const tests[] = {"lt", "le", "gt", "ge", "eq", "ne", "<", "<=", ">", ">=", "==", "!="};
     for (int t = 0; t < 12; t++)
         if (!strcmp(w, tests[t])) {
@@ -824,8 +1078,7 @@ static int show_prog(char *out, int len, int p)
 // def <name> <words...>   make (or replace) it, and keep it in /fram/calc.prog
 static int def(char **w, int nw, char *out, int outlen)
 {
-    for (int i = 1; i < nw; i++)
-        for (char *p = w[i]; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
+    for (int i = 1; i < nw; i++) lower(w[i]);
     if (nw == 1) {
         if (!nprogs) return snprintf(out, outlen, "no programs yet: def <name> <words...> (calc help)\n");
         int n = 0;
@@ -902,8 +1155,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     char *w[64];
     int nw = 0;
     for (char *p = strtok(words, " \t\r\n"); p && nw < 64; p = strtok(0, " \t\r\n")) w[nw++] = p;
-    for (int i = 0; i < nw; i++)                   // DUP, IF: as dup, if
-        for (char *p = w[i]; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
+    for (int i = 0; i < nw; i++) lower(w[i]);      // DUP, IF: as dup, if; 2.2M stays
 
     if (nw == 0 && !session) return show(out, outlen, DEPTH);
     if (nw >= 1 && !strcmp(w[0], "def")) {
@@ -911,8 +1163,8 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
         return def(w, nw, out, outlen);
     }
     if (nw >= 1 && !strcmp(w[0], "help")) {
-        int n = snprintf(out, outlen, "%s\nnow: angles in %s; names: %s", help,
-                         st.rad ? "radians" : "degrees", st.nvars ? "" : "none yet");
+        int n = snprintf(out, outlen, "%s\nnow: angles in %s; shown in %s, %d bits; names: %s", help,
+                         st.rad ? "radians" : "degrees", disp_name(), st.ws, st.nvars ? "" : "none yet");
         int col = n - (int)(strrchr(out, '\n') - out) - 1;
         for (int i = 0; i < st.nvars; i++) {               // "g = 9.81, r2 = 1.41421356237", wrapped
             char one[NAME_LEN + 40];
@@ -950,7 +1202,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     if (session) n = show(out, outlen, 4);
     else if (st.n == 0) n = snprintf(out, outlen, "(stack empty)\n");
     else {
-        n = num(out, outlen, st.s[st.n - 1]);
+        n = fmt(out, outlen, st.s[st.n - 1]);
         out[n++] = '\n';
     }
     if (!kept) n += snprintf(out + n, outlen - n, "(the stack isn't kept: no /fram)\n");

@@ -15,6 +15,7 @@ ok   % calc
 2:  14
 1:  0.7
    /fram/calc: angle deg
+ws 16 dec
 stack 14=402c000000000000 0.7=3fe6666666666680
 ok   % calc clear 1 3 /
 0.333333333333
@@ -112,6 +113,11 @@ the stack   dup (copy the top) swap (the top two) drop (the top)
 more        mod abs ip (integer part) fp (fraction part) min max
 tests       lt le gt ge eq ne: 1 (true) or 0 (false); and or not
             (calc -i: also < <= > >= == !=; at the prompt < > are the shell's)
+numbers     4.7k 10u 2.2M (p n u m k M G), 4k7 as on a resistor, 0xff 0b1010
+shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
+bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
+            and signed: calc -200 hex gives 0xff38   65336   -200
+            band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -125,6 +131,7 @@ programs; purge <name>: one away. If and loops, as the HP48 (a test: 0 is
 false), in programs and on a line; a line stops after 0.5 s:
   if <test> then ... [else ...] end      <from> <to> for <name> ... next
   while <test> repeat ... end            do ... until <test> end
+  <from> <to> for <name> ... <n> step    the counter n further (0.1, -1)
   calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
   calc 37.5 c2f                            99.5
   calc def par over over * rot rot + /     two resistors in parallel
@@ -135,12 +142,13 @@ false), in programs and on a line; a line stops after 0.5 s:
 calc -i: a session; lines as above, the stack shown after each one;
 an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
 
-now: angles in degrees; names: g = 9.81, a = 1, b = 2, d = 4, e = 5, f = 6,
-      h = 7, i = 8
+now: angles in degrees; shown in dec, 16 bits; names: g = 9.81, a = 1, b = 2,
+      d = 4, e = 5, f = 6, h = 7, i = 8
 programs: none yet
 ok   % calc purge a purge b purge d purge e purge f purge h purge i
 12
    /fram/calc: angle deg
+ws 16 dec
 stack 19.62=40339eb851eb851f 12=4028000000000000
 g 9.81=40239eb851eb851f
 -- piped words come first
@@ -184,6 +192,11 @@ the stack   dup (copy the top) swap (the top two) drop (the top)
 more        mod abs ip (integer part) fp (fraction part) min max
 tests       lt le gt ge eq ne: 1 (true) or 0 (false); and or not
             (calc -i: also < <= > >= == !=; at the prompt < > are the shell's)
+numbers     4.7k 10u 2.2M (p n u m k M G), 4k7 as on a resistor, 0xff 0b1010
+shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
+bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
+            and signed: calc -200 hex gives 0xff38   65336   -200
+            band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -197,6 +210,7 @@ programs; purge <name>: one away. If and loops, as the HP48 (a test: 0 is
 false), in programs and on a line; a line stops after 0.5 s:
   if <test> then ... [else ...] end      <from> <to> for <name> ... next
   while <test> repeat ... end            do ... until <test> end
+  <from> <to> for <name> ... <n> step    the counter n further (0.1, -1)
   calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
   calc 37.5 c2f                            99.5
   calc def par over over * rot rot + /     two resistors in parallel
@@ -207,7 +221,7 @@ false), in programs and on a line; a line stops after 0.5 s:
 calc -i: a session; lines as above, the stack shown after each one;
 an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
 
-now: angles in degrees; names: g = 9.81
+now: angles in degrees; shown in dec, 16 bits; names: g = 9.81
 programs: none yet
 -- mistakes, in words; the stack untouched
 ok   % calc clear 7
@@ -258,6 +272,7 @@ ok   % calc rcl r2 rcl r2 * 2 -
 ok   % calc clear 2 sqrt dup * 2 -
 4.4408920985e-16
    /fram/calc: angle deg
+ws 16 dec
 stack 4.4408920985e-16=3cc0000000000000
 g 9.81=40239eb851eb851f
 r2 1.41421356237=3ff6a09e667f3bcd
@@ -385,6 +400,11 @@ the stack   dup (copy the top) swap (the top two) drop (the top)
 more        mod abs ip (integer part) fp (fraction part) min max
 tests       lt le gt ge eq ne: 1 (true) or 0 (false); and or not
             (calc -i: also < <= > >= == !=; at the prompt < > are the shell's)
+numbers     4.7k 10u 2.2M (p n u m k M G), 4k7 as on a resistor, 0xff 0b1010
+shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
+bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
+            and signed: calc -200 hex gives 0xff38   65336   -200
+            band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -398,6 +418,7 @@ programs; purge <name>: one away. If and loops, as the HP48 (a test: 0 is
 false), in programs and on a line; a line stops after 0.5 s:
   if <test> then ... [else ...] end      <from> <to> for <name> ... next
   while <test> repeat ... end            do ... until <test> end
+  <from> <to> for <name> ... <n> step    the counter n further (0.1, -1)
   calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
   calc 37.5 c2f                            99.5
   calc def par over over * rot rot + /     two resistors in parallel
@@ -408,7 +429,8 @@ false), in programs and on a line; a line stops after 0.5 s:
 calc -i: a session; lines as above, the stack shown after each one;
 an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
 
-now: angles in degrees; names: g = 9.81, r2 = 1.41421356237, k = 42
+now: angles in degrees; shown in dec, 16 bits; names: g = 9.81,
+      r2 = 1.41421356237, k = 42
 programs: c2f par hyp vat net keep root2 sq3
    /fram/calc.prog:
 c2f 1.8 * 32 +
@@ -548,5 +570,183 @@ ok   % calc clear 1 forever
 calc: forever: stopped after 0.5 s (a loop that doesn't end?)
 ok   % calc 
 1:  7
+-- step 3a (2026-12-10): SI letters in, eng out
+ok   % calc clear 4.7k 10u *
+0.047
+ok   % calc eng
+47m
+ok   % calc clear 1k 470 par
+319.727891156
+ok   % calc clear 4k7
+4.7k
+ok   % calc clear 2M2 1n *
+2.2m
+ok   % calc clear 2.2m 1000 *
+2.2
+ok   % calc clear 0.0000221
+22.1u
+ok   % calc clear 1.5e15
+1.5e15
+ok   % calc clear -3.3p 1000 /
+-3.3e-15
+ok   % calc clear 999.9999999999
+1k
+ok   % calc clear 47m
+47m
+ok   % calc clear 4k7x
+calc: '4k7x': not a number or a word calc knows (calc help)
+ok   % calc clear 4.7k7
+calc: '4.7k7': not a number or a word calc knows (calc help)
+ok   % calc dec clear 47m
+0.047
+-- hex and bin: a word of ws bits (16 at first), three readings
+ok   % calc clear 0xff38
+0xff38   65336   -200
+ok   % calc clear -200 hex
+0xff38   65336   -200
+ok   % calc clear 0x7fff
+0x7fff   32767
+ok   % calc clear 0x1ff38
+calc: 0x1ff38: over 16 bits (ws 32: more)
+ok   % calc clear 65536
+65536   (over 16 bits)
+ok   % calc clear 2.5
+2.5
+ok   % calc ws 8 0x9c
+0x9c   156   -100
+ok   % calc clear -1
+0xff   255   -1
+ok   % calc ws 32 -1
+0xffffffff   4294967295   -1
+ok   % calc clear 0b1010_0101
+0b1010_0101   165
+ok   % calc ws 8
+0b1010_0101   165   -91
+ok   % calc clear 0x12 0xf0 bor 4 shr
+0xf   15
+ok   % calc clear 0xF0
+0xf0   240   -16
+ok   % calc clear 0x0f bnot
+0xf0   240   -16
+ok   % calc clear 0x81 1 shl
+0x2   2
+ok   % calc ws 16 clear 0xff 0x0f band
+0xf   15
+ok   % calc clear 0xff 0x0f bxor
+0xf0   240
+ok   % calc clear 0x10 4.7k *
+75200   (over 16 bits)
+ok   % calc clear 2.5 1 band
+calc: band: 2.5 isn't a whole number
+ok   % calc clear 70000 1 band
+calc: band: 70000 is over 16 bits (ws 32: more)
+ok   % calc clear 1 99 shl
+calc: shl: shift by 0 to 64 bits, not 99
+ok   % calc ws 12
+calc: ws 12: the word size is 8, 16, 32 or 64 bits
+ok   % calc ws
+calc: ws: needs 8, 16, 32 or 64 after it (ws 32); now 16
+ok   % calc ws 64 clear -1
+0xffffffffffffffff   18446744073709551615   -1
+ok   % calc clear 0xffffffffffffffff
+0xffffffffffffffff   18446744073709551615   -1
+ok   % calc clear 0x8000000000000000
+0x8000000000000000   9223372036854775808   -9223372036854775808
+ok   % calc clear 0x123456789abcdef1
+calc: 0x123456789abcdef1: over 53 bits as a number: calc keeps a number as a double
+ok   % calc clear 0x1ffffffffffffffff
+calc: 0x1ffffffffffffffff: over 64 bits
+ok   % calc clear 0 bnot
+0xffffffffffffffff   18446744073709551615   -1
+ok   % calc ws 16 bin clear 0xff38
+0xff38   65336   -200
+ok   % calc bin
+0b1111_1111_0011_1000   65336   -200
+ok   % calc clear 255 0b1 +
+0b1_0000_0000   256
+ok   % calc dec
+256
+   /fram/calc: angle deg
+ws 16 dec
+stack 256=4070000000000000
+g 9.81=40239eb851eb851f
+r2 1.41421356237=3ff6a09e667f3bcd
+k 42=4045000000000000
+ok   % calc help
+calc: a stack calculator (RPN, as the HP48). The words are read from left
+to right: a number goes onto the stack; a word takes numbers off the stack
+and puts its result back. The stack is kept between calls, in /fram/calc.
+
+  calc 3 4 +          7       3, then 4, then + adds them
+  calc 2 *            14      the 7 was still on the stack
+  calc 37.5 36.8 -    0.7     the first number minus the last
+  calc 200 15 %       30      15 percent of 200
+  calc 2 sqrt         1.41421356237
+  calc 30 sin         0.5     angles in degrees (rad: radians, deg: back)
+  calc                        show the stack; level 1 is the top
+
+arithmetic  + - * /  ^ (power: 2 10 ^ is 1024)  % neg (sign)  inv (1/x)
+functions   sq sqrt  ln log exp pi  sin cos tan asin acos atan  deg rad
+the stack   dup (copy the top) swap (the top two) drop (the top)
+            over (copy the second) rot (the third to the top) clear (all)
+more        mod abs ip (integer part) fp (fraction part) min max
+tests       lt le gt ge eq ne: 1 (true) or 0 (false); and or not
+            (calc -i: also < <= > >= == !=; at the prompt < > are the shell's)
+numbers     4.7k 10u 2.2M (p n u m k M G), 4k7 as on a resistor, 0xff 0b1010
+shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
+bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
+            and signed: calc -200 hex gives 0xff38   65336   -200
+            band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
+
+memory: 8 numbers, each under a name you choose (a letter, then letters
+or digits, at most 11). sto <name> takes the top number and keeps it,
+rcl <name> puts a copy back on the stack, purge <name> forgets it.
+  calc 9.81 sto g     keep 9.81 as g (the stack: without it)
+  calc rcl g 2 *      19.62
+
+programs: def <name> <words...> makes a new word of the words after the
+name; it is used like sqrt, and kept in /fram/calc.prog. calc def: your
+programs; purge <name>: one away. If and loops, as the HP48 (a test: 0 is
+false), in programs and on a line; a line stops after 0.5 s:
+  if <test> then ... [else ...] end      <from> <to> for <name> ... next
+  while <test> repeat ... end            do ... until <test> end
+  <from> <to> for <name> ... <n> step    the counter n further (0.1, -1)
+  calc def c2f 9 * 5 / 32 +                Celsius to Fahrenheit
+  calc 37.5 c2f                            99.5
+  calc def par over over * rot rot + /     two resistors in parallel
+  calc 1000 470 par                        319.727891156
+  calc def fact 1 swap 1 swap for i i * next   5 fact: 120 (i: the counter)
+  calc def gcd while dup 0 ne repeat swap over mod end drop   12 18 gcd: 6
+
+calc -i: a session; lines as above, the stack shown after each one;
+an empty line copies the top (dup); q or Ctrl-D: back to the prompt.
+
+now: angles in degrees; shown in dec, 16 bits; names: g = 9.81,
+      r2 = 1.41421356237, k = 42
+programs: c2f par hyp vat net keep root2 sq3 dbl sign fact sumfact grow gcd
+          forever
+-- for ... step: another step than 1 (at least once, as the HP48)
+ok   % calc clear 0 0 1 for x x + 0.1 step
+5.5
+ok   % calc clear 0 10 1 for x x + -3 step
+22
+ok   % calc clear 0 5 1 for x x + 1 step
+5
+ok   % calc clear 1 3 for x 0 step
+calc: step: 0 (the loop would never end)
+ok   % calc clear 1 3 for x step
+calc: step: needs a number, the stack has 0
+ok   % calc clear 1 3 for x 1 end
+calc: 'end' where 'next or step' was expected (after 'for')
+ok   % calc clear step
+calc: 'step' without 'for' before it
+ok   % calc def evens 0 swap 0 swap for e e + 2 step
+evens    0 swap 0 swap for e e + 2 step
+ok   % calc clear 10 evens
+30
+ok   % calc def mask 0xff band
+mask     0xff band
+ok   % calc dec clear 4660 mask
+52
 all ok
 exit 0
