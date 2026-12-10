@@ -19,12 +19,12 @@ SIM = fakefram.cpp $(K) $(P)/dev/fram.cpp $(FS)
 pr  = $(foreach n,$(1),$(P)/prog/$(n).cpp)
 
 # filesystem and hour-counter tests (warnings on: these are clean)
-UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest bibletest calctest mantest
+UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest calctest mantest
 # whole-shell simulations (-w: the fakes are quick and dirty)
 SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim
 # babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
 APP  = outtest bwsim bwsim7735 tfttest adctest eetest drvtest btntest sptest resumetest alarmtest
-ALL  = $(UNIT) $(SIMS) bootsim $(APP)
+ALL  = $(UNIT) bibletest $(SIMS) bootsim $(APP)
 
 all: $(ALL)
 
@@ -36,13 +36,17 @@ p9test:    p9test.cpp    $(P)/9p/fcall.cpp $(P)/9p/frame.cpp
 srvtest:   srvtest.cpp   $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 mantest:   mantest.cpp $(P)/prog/man.cpp $(P)/prog/wc.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 calctest:  calctest.cpp $(P)/prog/calc.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
-bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
+bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/prog/readings.cpp $(P)/drivers/pcf8563.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 tasktest:  tasktest.cpp  $(P)/kernel/task.cpp $(P)/dev/sysstat.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 imptest:   imptest.cpp   $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 luttest:   luttest.cpp   $(P)/apps/babywarmer/ntclut.cpp $(P)/kernel/errstr.cpp
 $(UNIT):
 	$(CXX) -Wall -I fake -I $(P) -I $(P)/apps/babywarmer -o $@ $^ $(LIBS_$@)
 LIBS_calctest = -pthread   # a thread moves the fake clock on: calc's 0.5 s limit
+# bibletest (also readings, 2026-12-10): the RTC driver for rtc_parse(),
+# with the fake board's I2C (as eetest)
+bibletest:
+	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
 
 BW  = $(P)/apps/babywarmer
 outtest:  outtest.cpp  $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp $(BW)/heater.cpp $(BW)/seg7.cpp $(BW)/dev/heater.cpp $(BW)/dev/relay.cpp $(BW)/dev/alarm.cpp $(BW)/dev/seg7.cpp

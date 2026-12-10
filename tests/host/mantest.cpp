@@ -94,9 +94,11 @@ int main()
     run("wc", "man: the manual is on the PC", "\nwc [-l]\n    count the lines");
     fs_mount(&pc);
     printf("-- the pages\n");
-    run("", "man <name>, the pages:\nbible calc cpu cron dev fmt fram hexdump import man proc serve shell\n");
+    run("", "man <name>, the pages:\nbible calc cpu cron dev fmt fram hexdump import man proc readings serve shell\n");
     run("fram", "FRAM(4) ", "\nA POWER CUT\n", "     prog/rm.cpp, prog/fsck.cpp, prog/mkfs.cpp\n");   // 2026-12-10: five more pages
     run("cron", "CRON(8) ", "\nTHE FIELDS\n");
+    run("readings", "READINGS(1) ", "\nTHE CALENDAR\n", "(more: man readings 2)\n");     // 2026-12-10
+    run("readings 2", "BUGS\n", "Felix Just");
     run("dev", "DEV(3) ", "/dev/usb9p");
     run("fmt", "FMT(1) ");
     run("hexdump", "HEXDUMP(1) ", "-- more: hexdump");

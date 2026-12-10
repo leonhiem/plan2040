@@ -1,0 +1,731 @@
+# The readings at Mass, one line per liturgical day (tools/lectionary,
+# 2026-12-10): key | lectionary number | name | first | psalm | second | gospel,
+# in the lectionary's own verse numbers (tools/readings converts).
+#
+# Material provided by Rev. Felix Just, S.J., at https://catholic-resources.org
+# (the tables of the 1998/2002 USA lectionary, catholic-resources.org/Lectionary/;
+# free for non-profit use with this credit).
+adv1-sun-A | 1 | 1st Sunday of Advent | Isa 2:1-5 | Ps 122:1-2, 3-4, 4-5, 6-7, 8-9 | Rom 13:11-14 | Matt 24:37-44
+adv2-sun-A | 4 | 2nd Sunday of Advent | Isa 11:1-10 | Ps 72:1-2, 7-8, 12-13, 17 | Rom 15:4-9 | Matt 3:1-12
+adv3-sun-A | 7 | 3rd Sunday of Advent | Isa 35:1-6, 10 | Ps 146:6-7, 8-9, 9-10 | Jas 5:7-10 | Matt 11:2-11
+adv4-sun-A | 10 | 4th Sunday of Advent | Isa 7:10-14 | Ps 24:1-2, 3-4, 5-6 | Rom 1:1-7 | Matt 1:18-24
+adv1-sun-B | 2 | 1st Sunday of Advent | Isa 63:16-17, 19; 64:2-7 | Ps 80:2-3, 15-16, 18-19 | 1 Cor 1:3-9 | Mark 13:33-37
+adv2-sun-B | 5 | 2nd Sunday of Advent | Isa 40:1-5, 9-11 | Ps 85:9, 10, 11-12, 13-14 | 2 Pet 3:8-14 | Mark 1:1-8
+adv3-sun-B | 8 | 3rd Sunday of Advent | Isa 61:1-2, 10-11 | Luke 1:46-48, 49-50, 53-54 | 1 Thess 5:16-24 | John 1:6-8, 19-28
+adv4-sun-B | 11 | 4th Sunday of Advent | 2 Sam 7:1-5, 8-12, 14, 16 | Ps 89:2-3, 4-5, 27, 29 | Rom 16:25-27 | Luke 1:26-38
+adv1-sun-C | 3 | 1st Sunday of Advent | Jer 33:14-16 | Ps 25:4-5, 8-9, 10, 14 | 1 Thess 3:12-4:2 | Luke 21:25-28, 34-36
+adv2-sun-C | 6 | 2nd Sunday of Advent | Bar 5:1-9 | Ps 126:1-2, 2-3, 4-5, 6 | Phil 1:4-6, 8-11 | Luke 3:1-6
+adv3-sun-C | 9 | 3rd Sunday of Advent | Zeph 3:14-18 | Isa 12:2-3, 4, 5-6 | Phil 4:4-7 | Luke 3:10-18
+adv4-sun-C | 12 | 4th Sunday of Advent | Mic 5:1-4 | Ps 80:2-3, 15-16, 18-19 | Heb 10:5-10 | Luke 1:39-45
+christmas-vigil | 13 | The Nativity of the Lord: At the Vigil Mass | Isa 62:1-5 | Ps 89:4-5, 16-17, 27, 29 | Acts 13:16-17, 22-25 | Matt 1:1-25
+christmas-night | 14 | Christmas: Mass during the Night | Isa 9:1-6 | Ps 96:1-2, 2-3, 11-12, 13 | Titus 2:11-14 | Luke 2:1-14
+christmas-dawn | 15 | Christmas: Mass at Dawn | Isa 62:11-12 | Ps 97:1, 6, 11-12 | Titus 3:4-7 | Luke 2:15-20
+christmas-day | 16 | Christmas: Mass during the Day | Isa 52:7-10 | Ps 98:1, 2-3, 3-4, 5-6 | Heb 1:1-6 | John 1:1-18
+holy-family-A | 17 | The Holy Family of Jesus, Mary, and Joseph | Sir 3:2-6, 12-14 | Ps 128:1-2, 3, 4-5 | Col 3:12-21 | Matt 2:13-15, 19-23
+holy-family-B | 17 | The Holy Family | Gen 15:1-6; 21:1-3 | Ps 105:1-2, 3-4, 5-6, 8-9 | Heb 11:8, 11-12, 17-19 | Luke 2:22-40
+holy-family-C | 17 | The Holy Family | 1 Sam 1:20-22, 24-28 | Ps 84:2-3, 5-6, 9-10 | 1 John 3:1-2, 21-24 | Luke 2:41-52
+mary-mother | 18 | Jan. 1: The Octave Day of Christmas: Solemnity of the Blessed Virgin Mary, the Mother of God | Num 6:22-27 | Ps 67:2-3, 5, 6, 8 | Gal 4:4-7 | Luke 2:16-21
+epiphany | 20 | The Epiphany of the Lord | Isa 60:1-6 | Ps 72:1-2, 7-8, 10-11, 12-13 | Eph 3:2-3, 5-6 | Matt 2:1-12
+baptism-A | 21 | The Baptism of the Lord | Isa 42:1-4, 6-7 | Ps 29:1-2, 3, 4, 3, 9-10 | Acts 10:34-38 | Matt 3:13-17
+baptism-B | 21 | The Baptism of the Lord | Isa 55:1-11 | Isa 12:2-3, 4, 5-6 | 1 John 5:1-9 | Mark 1:7-11
+baptism-C | 21 | The Baptism of the Lord | Isa 40:1-5, 9-11 | Ps 104:1-2, 3-4, 24-25, 27-28, 29-30 | Titus 2:11-14; 3:4-7 | Luke 3:15-16, 21-22
+lent1-sun-A | 22 | 1st Sunday of Lent | Gen 2:7-9; 3:1-7 | Ps 51:3-4, 5-6, 12-13, 14, 17 | Rom 5:12-19 | Matt 4:1-11
+lent2-sun-A | 25 | 2nd Sunday of Lent | Gen 12:1-4 | Ps 33:4-5, 18-19, 20, 22 | 2 Tim 1:8-10 | Matt 17:1-9
+lent3-sun-A | 28 | 3rd Sunday of Lent | Exod 17:3-7 | Ps 95:1-2, 6-7, 7-9 | Rom 5:1-2, 5-8 | John 4:5-42
+lent4-sun-A | 31 | 4th Sunday of Lent | 1 Sam 16:1, 6-7, 10-13 | Ps 23:1-3, 3-4, 5, 6 | Eph 5:8-14 | John 9:1-41
+lent5-sun-A | 34 | 5th Sunday of Lent | Ezek 37:12-14 | Ps 130:1-2, 3-4, 5-6, 7-8 | Rom 8:8-11 | John 11:1-45
+lent1-sun-B | 23 | 1st Sunday of Lent | Gen 9:8-15 | Ps 25:4-5, 6-7, 8-9 | 1 Pet 3:18-22 | Mark 1:12-15
+lent2-sun-B | 26 | 2nd Sunday of Lent | Gen 22:1-2, 9, 10-13, 15-18 | Ps 116:10, 15, 16-17, 18-19 | Rom 8:31-34 | Mark 9:2-10
+lent3-sun-B | 29 | 3rd Sunday of Lent | Exod 20:1-17 | Ps 19:8, 9, 10, 11 | 1 Cor 1:22-25 | John 2:13-25
+lent4-sun-B | 32 | 4th Sunday of Lent | 2 Chr 36:14-16, 19-23 | Ps 137:1-2, 3, 4-5, 6 | Eph 2:4-10 | John 3:14-21
+lent5-sun-B | 35 | 5th Sunday of Lent | Jer 31:31-34 | Ps 51:3-4, 12-13, 14-15 | Heb 5:7-9 | John 12:20-33
+lent1-sun-C | 24 | 1st Sunday of Lent | Deut 26:4-10 | Ps 91:1-2, 10-11, 12-13, 14-15 | Rom 10:8-13 | Luke 4:1-13
+lent2-sun-C | 27 | 2nd Sunday of Lent | Gen 15:5-12, 17-18 | Ps 27:1, 7-8, 8-9, 13-14 | Phil 3:17-4:1 | Luke 9:28-36
+lent3-sun-C | 30 | 3rd Sunday of Lent | Exod 3:1-8, 13-15 | Ps 103:1-2, 3-4, 6-7, 8, 11 | 1 Cor 10:1-6, 10-12 | Luke 13:1-9
+lent4-sun-C | 33 | 4th Sunday of Lent | Josh 5:9, 10-12 | Ps 34:2-3, 4-5, 6-7 | 2 Cor 5:17-21 | Luke 15:1-3, 11-32
+lent5-sun-C | 36 | 5th Sunday of Lent | Isa 43:16-21 | Ps 126:1-2, 2-3, 4-5, 6 | Phil 3:8-14 | John 8:1-11
+palm-A | 38 | Palm/Passion Sunday: At the Mass | Isa 50:4-7 | Ps 22:8-9, 17-18, 19-20, 23-24 | Phil 2:6-11 | Matt 26:14-27:66
+palm-B | 38 | Palm/Passion Sunday: At the Mass | Isa 50:4-7 | Ps 22:8-9, 17-18, 19-20, 23-24 | Phil 2:6-11 | Mark 14:1-15:47
+palm-C | 38 | Palm/Passion Sunday: At the Mass | Isa 50:4-7 | Ps 22:8-9, 17-18, 19-20, 23-24 | Phil 2:6-11 | Luke 22:14-23:56
+holy-thu | 39 | Holy Thursday: Evening Mass of the Lord's Supper | Exod 12:1-8, 11-14 | Ps 116:12-13, 15-16, 17-18 | 1 Cor 11:23-26 | John 13:1-15
+good-fri | 40 | Good Friday of the Lord's Passion | Isa 52:13-53:12 | Ps 31:2, 6, 12-13, 15-16, 17, 25 | Heb 4:14-16; 5:7-9 | John 18:1-19:42
+easter-vigil-A | 41 | Easter Vigil in the Holy Night | Gen 1:1-2:2 / Gen 22:1-18 / Exod 14:15-15:1 / Isa 54:5-14 / Isa 55:1-11 / Bar 3:9-15, 32-4:4 / Ezek 36:16-17, 18-28 | Ps 104:1-2, 5-6, 10, 12, 13-14, 24, 35 / Ps 16:5, 8, 9-10, 11 / Exod 15:1-2, 3-4, 5-6, 17-18 / Ps 30:2, 4, 5-6, 11-12, 13 / Isa 12:2-3, 4, 5-6 / Ps 19:8, 9, 10, 11 / Ps 42:3, 5; 43:3, 4 | Rom 6:3-11 / Ps 118:1-2, 16-17, 22-23 | Matt 28:1-10
+easter-vigil-B | 41 | Easter Vigil in the Holy Night | Gen 1:1-2:2 / Gen 22:1-18 / Exod 14:15-15:1 / Isa 54:5-14 / Isa 55:1-11 / Bar 3:9-15, 32-4:4 / Ezek 36:16-17, 18-28 | Ps 104:1-2, 5-6, 10, 12, 13-14, 24, 35 / Ps 16:5, 8, 9-10, 11 / Exod 15:1-2, 3-4, 5-6, 17-18 / Ps 30:2, 4, 5-6, 11-12, 13 / Isa 12:2-3, 4, 5-6 / Ps 19:8, 9, 10, 11 / Ps 42:3, 5; 43:3, 4 | Rom 6:3-11 / Ps 118:1-2, 16-17, 22-23 | Mark 16:1-7
+easter-vigil-C | 41 | Easter Vigil in the Holy Night | Gen 1:1-2:2 / Gen 22:1-18 / Exod 14:15-15:1 / Isa 54:5-14 / Isa 55:1-11 / Bar 3:9-15, 32-4:4 / Ezek 36:16-17, 18-28 | Ps 104:1-2, 5-6, 10, 12, 13-14, 24, 35 / Ps 16:5, 8, 9-10, 11 / Exod 15:1-2, 3-4, 5-6, 17-18 / Ps 30:2, 4, 5-6, 11-12, 13 / Isa 12:2-3, 4, 5-6 / Ps 19:8, 9, 10, 11 / Ps 42:3, 5; 43:3, 4 | Rom 6:3-11 / Ps 118:1-2, 16-17, 22-23 | Luke 24:1-12
+easter | 42 | Easter Sunday: Resurrection of the Lord; Mass of Easter Day | Acts 10:34, 37-43 | Ps 118:1-2, 16-17, 22-23 | Col 3:1-4 | John 20:1-9
+east2-sun-A | 43 | 2nd Sunday of Easter | Acts 2:42-47 | Ps 118:2-4, 13-15, 22-24 | 1 Pet 1:3-9 | John 20:19-31
+east3-sun-A | 46 | 3rd Sunday of Easter | Acts 2:14, 22-33 | Ps 16:1-2, 5, 7-8, 9-10, 11 | 1 Pet 1:17-21 | Luke 24:13-35
+east4-sun-A | 49 | 4th Sunday of Easter | Acts 2:14, 36-41 | Ps 23:1-3, 3-4, 5, 6 | 1 Pet 2:20-25 | John 10:1-10
+east5-sun-A | 52 | 5th Sunday of Easter | Acts 6:1-7 | Ps 33:1-2, 4-5, 18-19 | 1 Pet 2:4-9 | John 14:1-12
+east6-sun-A | 55 | 6th Sunday of Easter | Acts 8:5-8, 14-17 | Ps 66:1-3, 4-5, 6-7, 16, 20 | 1 Pet 3:15-18 | John 14:15-21
+ascension-A | 58 | Ascension of the Lord | Acts 1:1-11 | Ps 47:2-3, 6-7, 8-9 | Eph 1:17-23 | Matt 28:16-20
+east7-sun-A | 59 | 7th Sunday of Easter | Acts 1:12-14 | Ps 27:1, 4, 7-8 | 1 Pet 4:13-16 | John 17:1-11
+east2-sun-B | 44 | 2nd Sunday of Easter | Acts 4:32-35 | Ps 118:2-4, 13-15, 22-24 | 1 John 5:1-6 | John 20:19-31
+east3-sun-B | 47 | 3rd Sunday of Easter | Acts 3:13-15, 17-19 | Ps 4:2, 4, 7-8, 9 | 1 John 2:1-5 | Luke 24:35-48
+east4-sun-B | 50 | 4th Sunday of Easter | Acts 4:8-12 | Ps 118:1, 8-9, 21-23, 26, 21, 29 | 1 John 3:1-2 | John 10:11-18
+east5-sun-B | 53 | 5th Sunday of Easter | Acts 9:26-31 | Ps 22:26-27, 28, 30, 31-32 | 1 John 3:18-24 | John 15:1-8
+east6-sun-B | 56 | 6th Sunday of Easter | Acts 10:25-26, 34-35, 44-48 | Ps 98:1, 2-3, 3-4 | 1 John 4:7-10 | John 15:9-17
+ascension-B | 58 | Ascension of the Lord | Acts 1:1-11 | Ps 47:2-3, 6-7, 8-9 | Eph 4:1-13 | Mark 16:15-20
+east7-sun-B | 60 | 7th Sunday of Easter | Acts 1:15-17, 20, 20-26 | Ps 103:1-2, 11-12, 19-20 | 1 John 4:11-16 | John 17:11-19
+east2-sun-C | 45 | 2nd Sunday of Easter | Acts 5:12-16 | Ps 118:2-4, 13-15, 22-24 | Rev 1:9-11, 12-13, 17-19 | John 20:19-31
+east3-sun-C | 48 | 3rd Sunday of Easter | Acts 5:27-32, 40-41 | Ps 30:2, 4, 5-6, 11-12, 13 | Rev 5:11-14 | John 21:1-19
+east4-sun-C | 51 | 4th Sunday of Easter | Acts 13:14, 43-52 | Ps 100:1-2, 3, 5 | Rev 7:9, 14-17 | John 10:27-30
+east5-sun-C | 54 | 5th Sunday of Easter | Acts 14:21-27 | Ps 145:8-9, 10-11, 12-13 | Rev 21:1-5 | John 13:31-33, 34-35
+east6-sun-C | 57 | 6th Sunday of Easter | Acts 15:1-2, 22-29 | Ps 67:2-3, 5, 6, 8 | Rev 21:10-14, 22-23 | John 14:23-29
+ascension-C | 58 | Ascension of the Lord | Acts 1:1-11 | Ps 47:2-3, 6-7, 8-9 | Heb 9:24-28; 10:19-23 | Luke 24:46-53
+east7-sun-C | 61 | 7th Sunday of Easter | Acts 7:55-60 | Ps 97:1-2, 6-7, 9 | Rev 22:12-14, 16-17, 20 | John 17:20-26
+pentecost-A | 63 | Pentecost Sunday: Mass during the Day | Acts 2:1-11 | Ps 104:1, 24, 29-30, 31, 34 | 1 Cor 12:3-7, 12-13 | John 20:19-23
+pentecost-B | 63 | Pentecost Sunday | Acts 2:1-11 | Ps 104:1, 24, 29-30, 31, 34 | Gal 5:16-25 | John 15:26-27; 16:12-15
+pentecost-C | 63 | Pentecost Sunday | Acts 2:1-11 | Ps 104:1, 24, 29-30, 31, 34 | Rom 8:8-17 | John 14:15-16, 23-26
+east1-mon | 261 | Octave of Easter - Monday | Acts 2:14, 22-33 | Ps 16:1-2, 5, 7-8, 9-10, 11 |  | Matt 28:8-15
+east1-tue | 262 | Octave of Easter - Tuesday | Acts 2:36-41 | Ps 33:4-5, 18-19, 20, 22 |  | John 20:11-18
+east1-wed | 263 | Octave of Easter - Wednesday | Acts 3:1-10 | Ps 105:1-2, 3-4, 6-7, 8-9 |  | Luke 24:13-35
+east1-thu | 264 | Octave of Easter - Thursday | Acts 3:11-26 | Ps 8:2, 5, 6-7, 8-9 |  | Luke 24:35-48
+east1-fri | 265 | Octave of Easter - Friday | Acts 4:1-12 | Ps 118:1-2, 4, 22-24, 25-27 |  | John 21:1-14
+east1-sat | 266 | Octave of Easter - Saturday | Acts 4:13-21 | Ps 118:1, 14-15, 16-18, 19-21 |  | Mark 16:9-15
+ot2-sun-A | 64 | 2nd Sunday in Ordinary Time | Isa 49:3, 5-6 | Ps 40:2, 4, 7-8, 8-9, 10 | 1 Cor 1:1-3 | John 1:29-34
+ot3-sun-A | 67 | 3rd Sunday in Ordinary Time: Sunday of the Word of God | Isa 8:23-9:3 | Ps 27:1, 4, 13-14 | 1 Cor 1:10-13, 17 | Matt 4:12-23
+ot4-sun-A | 70 | 4th Sunday in Ordinary Time | Zeph 2:3; 3:12-13 | Ps 146:6-7, 8-9, 9-10 | 1 Cor 1:26-31 | Matt 5:1-12
+ot5-sun-A | 73 | 5th Sunday in Ordinary Time | Isa 58:7-10 | Ps 112:4-5, 6-7, 8-9 | 1 Cor 2:1-5 | Matt 5:13-16
+ot6-sun-A | 76 | 6th Sunday in Ordinary Time | Sir 15:15-20 | Ps 119:1-2, 4-5, 17-18, 33-34 | 1 Cor 2:6-10 | Matt 5:17-37
+ot7-sun-A | 79 | 7th Sunday in Ordinary Time | Lev 19:1-2, 17-18 | Ps 103:1-2, 3-4, 8, 10, 12-13 | 1 Cor 3:16-23 | Matt 5:38-48
+ot8-sun-A | 82 | 8th Sunday in Ordinary Time | Isa 49:14-15 | Ps 62:2-3, 6-7, 8-9 | 1 Cor 4:1-5 | Matt 6:24-34
+ot9-sun-A | 85 | 9th Sunday in Ordinary Time | Deut 11:18, 26-28, 32 | Ps 31:2-3, 3-4, 17, 25 | Rom 3:21-25, 28 | Matt 7:21-27
+ot10-sun-A | 88 | 10th Sunday in Ordinary Time | Hos 6:3-6 | Ps 50:1, 8, 12-13, 14-15 | Rom 4:18-25 | Matt 9:9-13
+ot11-sun-A | 91 | 11th Sunday in Ordinary Time | Exod 19:2-6 | Ps 100:1-2, 3, 5 | Rom 5:6-11 | Matt 9:36-10:8
+ot12-sun-A | 94 | 12th Sunday in Ordinary Time | Jer 20:10-13 | Ps 69:8-10, 14, 17, 33-35 | Rom 5:12-15 | Matt 10:26-33
+ot13-sun-A | 97 | 13th Sunday in Ordinary Time | 2 Kgs 4:8-11, 14-16 | Ps 89:2-3, 16-17, 18-19 | Rom 6:3-4, 8-11 | Matt 10:37-42
+ot14-sun-A | 100 | 14th Sunday in Ordinary Time | Zech 9:9-10 | Ps 145:1-2, 8-9, 10-11, 13-14 | Rom 8:9, 11-13 | Matt 11:25-30
+ot15-sun-A | 103 | 15th Sunday in Ordinary Time | Isa 55:10-11 | Ps 65:10, 11, 12-13, 14 | Rom 8:18-23 | Matt 13:1-23
+ot16-sun-A | 106 | 16th Sunday in Ordinary Time | Wis 12:13, 16-19 | Ps 86:5-6, 9-10, 15-16 | Rom 8:26-27 | Matt 13:24-43
+ot17-sun-A | 109 | 17th Sunday in Ordinary Time | 1 Kgs 3:5, 7-12 | Ps 119:57, 72, 76-77, 127-128, 129-130 | Rom 8:28-30 | Matt 13:44-52
+ot18-sun-A | 112 | 18th Sunday in Ordinary Time | Isa 55:1-3 | Ps 145:8-9, 15-16, 17-18 | Rom 8:35, 37-39 | Matt 14:13-21
+ot19-sun-A | 115 | 19th Sunday in Ordinary Time | 1 Kgs 19:9, 11-13 | Ps 85:9, 10, 11-12, 13-14 | Rom 9:1-5 | Matt 14:22-33
+ot20-sun-A | 118 | 20th Sunday in Ordinary Time | Isa 56:1, 6-7 | Ps 67:2-3, 5, 6, 8 | Rom 11:13-15, 29-32 | Matt 15:21-28
+ot21-sun-A | 121 | 21st Sunday in Ordinary Time | Isa 22:19-23 | Ps 138:1-2, 2-3, 6, 8 | Rom 11:33-36 | Matt 16:13-20
+ot22-sun-A | 124 | 22nd Sunday in Ordinary Time | Jer 20:7-9 | Ps 63:2, 3-4, 5-6, 8-9 | Rom 12:1-2 | Matt 16:21-27
+ot23-sun-A | 127 | 23rd Sunday in Ordinary Time | Ezek 33:7-9 | Ps 95:1-2, 6-7, 7-9 | Rom 13:8-10 | Matt 18:15-20
+ot24-sun-A | 130 | 24th Sunday in Ordinary Time | Sir 27:30-28:7 | Ps 103:1-2, 3-4, 9-10, 11-12 | Rom 14:7-9 | Matt 18:21-35
+ot25-sun-A | 133 | 25th Sunday in Ordinary Time | Isa 55:6-9 | Ps 145:2-3, 8-9, 17-18 | Phil 1:20-24, 27 | Matt 20:1-16
+ot26-sun-A | 136 | 26th Sunday in Ordinary Time | Ezek 18:25-28 | Ps 25:4-5, 6-7, 8-9 | Phil 2:1-11 | Matt 21:28-32
+ot27-sun-A | 139 | 27th Sunday in Ordinary Time | Isa 5:1-7 | Ps 80:9, 12, 13-14, 15-16, 19-20 | Phil 4:6-9 | Matt 21:33-43
+ot28-sun-A | 142 | 28th Sunday in Ordinary Time | Isa 25:6-10 | Ps 23:1-3, 3-4, 5, 6 | Phil 4:12-14, 19-20 | Matt 22:1-14
+ot29-sun-A | 145 | 29th Sunday in Ordinary Time | Isa 45:1, 4-6 | Ps 96:1, 3, 4-5, 7-8, 9-10 | 1 Thess 1:1-5 | Matt 22:15-21
+ot30-sun-A | 148 | 30th Sunday in Ordinary Time | Exod 22:20-26 | Ps 18:2-3, 3-4, 47, 51 | 1 Thess 1:5-10 | Matt 22:34-40
+ot31-sun-A | 151 | 31st Sunday in Ordinary Time | Mal 1:14-2:2, 8-10 | Ps 131:1, 2, 3 | 1 Thess 2:7-9, 13 | Matt 23:1-12
+ot32-sun-A | 154 | 32nd Sunday in Ordinary Time | Wis 6:12-16 | Ps 63:2, 3-4, 5-6, 7-8 | 1 Thess 4:13-18 | Matt 25:1-13
+ot33-sun-A | 157 | 33rd Sunday in Ordinary Time | Prov 31:10-13, 19-20, 30-31 | Ps 128:1-2, 3, 4-5 | 1 Thess 5:1-6 | Matt 25:14-30
+ot34-sun-A | 160 | 34th or Last Sunday in Ordinary Time: Solemnity of Our Lord Jesus Christ the King | Ezek 34:11-12, 15-17 | Ps 23:1-2, 2-3, 5, 6 | 1 Cor 15:20-26, 28 | Matt 25:31-46
+ot2-sun-B | 65 | 2nd Sunday in Ordinary Time | 1 Sam 3:3-10, 19 | Ps 40:2, 4, 7-8, 8-9, 10 | 1 Cor 6:13-15, 17-20 | John 1:35-42
+ot3-sun-B | 68 | 3rd Sunday in Ordinary Time: Sunday of the Word of God | Jon 3:1-5, 10 | Ps 25:4-5, 6-7, 8-9 | 1 Cor 7:29-31 | Mark 1:14-20
+ot4-sun-B | 71 | 4th Sunday in Ordinary Time | Deut 18:15-20 | Ps 95:1-2, 6-7, 7-9 | 1 Cor 7:32-35 | Mark 1:21-28
+ot5-sun-B | 74 | 5th Sunday in Ordinary Time | Job 7:1-4, 6-7 | Ps 147:1-2, 3-4, 5-6 | 1 Cor 9:16-19, 22-23 | Mark 1:29-39
+ot6-sun-B | 77 | 6th Sunday in Ordinary Time | Lev 13:1-2, 44-46 | Ps 32:1-2, 5, 11 | 1 Cor 10:31-11:1 | Mark 1:40-45
+ot7-sun-B | 80 | 7th Sunday in Ordinary Time | Isa 43:18-19, 21-22, 24-25 | Ps 41:2-3, 4-5, 13-14 | 2 Cor 1:18-22 | Mark 2:1-12
+ot8-sun-B | 83 | 8th Sunday in Ordinary Time | Hos 2:16, 17, 21-22 | Ps 103:1-2, 3-4, 8, 10, 12-13 | 2 Cor 3:1-6 | Mark 2:18-22
+ot9-sun-B | 86 | 9th Sunday in Ordinary Time | Deut 5:12-15 | Ps 81:3-4, 5-6, 7-8, 10-11 | 2 Cor 4:6-11 | Mark 2:23-3:6
+ot10-sun-B | 89 | 10th Sunday in Ordinary Time | Gen 3:9-15 | Ps 130:1-2, 3-4, 5-6, 7-8 | 2 Cor 4:13-5:1 | Mark 3:20-35
+ot11-sun-B | 92 | 11th Sunday in Ordinary Time | Ezek 17:22-24 | Ps 92:2-3, 13-14, 15-16 | 2 Cor 5:6-10 | Mark 4:26-34
+ot12-sun-B | 95 | 12th Sunday in Ordinary Time | Job 38:1, 8-11 | Ps 107:23-24, 25-26, 28-29, 30-31 | 2 Cor 5:14-17 | Mark 4:35-41
+ot13-sun-B | 98 | 13th Sunday in Ordinary Time | Wis 1:13-15; 2:23-24 | Ps 30:2, 4, 5-6, 11-12, 13 | 2 Cor 8:7, 9, 13-15 | Mark 5:21-43
+ot14-sun-B | 101 | 14th Sunday in Ordinary Time | Ezek 2:2-5 | Ps 123:1-2, 2, 3-4 | 2 Cor 12:7-10 | Mark 6:1-6
+ot15-sun-B | 104 | 15th Sunday in Ordinary Time | Amos 7:12-15 | Ps 85:9, 10, 11-12, 13-14 | Eph 1:3-14 | Mark 6:7-13
+ot16-sun-B | 107 | 16th Sunday in Ordinary Time | Jer 23:1-6 | Ps 23:1-3, 3-4, 5, 6 | Eph 2:13-18 | Mark 6:30-34
+ot17-sun-B | 110 | 17th Sunday in Ordinary Time | 2 Kgs 4:42-44 | Ps 145:10-11, 15-16, 17-18 | Eph 4:1-6 | John 6:1-15
+ot18-sun-B | 113 | 18th Sunday in Ordinary Time | Exod 16:2-4, 12-15 | Ps 78:3-4, 23-24, 25, 54 | Eph 4:17, 20-24 | John 6:24-35
+ot19-sun-B | 116 | 19th Sunday in Ordinary Time | 1 Kgs 19:4-8 | Ps 34:2-3, 4-5, 6-7, 8-9 | Eph 4:30-5:2 | John 6:41-51
+ot20-sun-B | 119 | 20th Sunday in Ordinary Time | Prov 9:1-6 | Ps 34:2-3, 4-5, 6-7 | Eph 5:15-20 | John 6:51-58
+ot21-sun-B | 122 | 21st Sunday in Ordinary Time | Josh 24:1-2, 15-17, 18 | Ps 34:2-3, 16-17, 18-19, 20-21 | Eph 5:21-32 | John 6:60-69
+ot22-sun-B | 125 | 22nd Sunday in Ordinary Time | Deut 4:1-2, 6-8 | Ps 15:2-3, 3-4, 4-5 | Jas 1:17-18, 21-22, 27 | Mark 7:1-8, 14-15, 21-23
+ot23-sun-B | 128 | 23rd Sunday in Ordinary Time | Isa 35:4-7 | Ps 146:6-7, 8-9, 9-10 | Jas 2:1-5 | Mark 7:31-37
+ot24-sun-B | 131 | 24th Sunday in Ordinary Time | Isa 50:5-9 | Ps 116:1-2, 3-4, 5-6, 8-9 | Jas 2:14-18 | Mark 8:27-35
+ot25-sun-B | 134 | 25th Sunday in Ordinary Time | Wis 2:12, 17-20 | Ps 54:3-4, 5, 6-8 | Jas 3:16-4:3 | Mark 9:30-37
+ot26-sun-B | 137 | 26th Sunday in Ordinary Time | Num 11:25-29 | Ps 19:8, 10, 12-13, 14 | Jas 5:1-6 | Mark 9:38-43, 45, 47-48
+ot27-sun-B | 140 | 27th Sunday in Ordinary Time | Gen 2:18-24 | Ps 128:1-2, 3, 4-5, 6 | Heb 2:9-11 | Mark 10:2-16
+ot28-sun-B | 143 | 28th Sunday in Ordinary Time | Wis 7:7-11 | Ps 90:12-13, 14-15, 16-17 | Heb 4:12-13 | Mark 10:17-30
+ot29-sun-B | 146 | 29th Sunday in Ordinary Time | Isa 53:10-11 | Ps 33:4-5, 18-19, 20, 22 | Heb 4:14-16 | Mark 10:35-45
+ot30-sun-B | 149 | 30th Sunday in Ordinary Time | Jer 31:7-9 | Ps 126:1-2, 2-3, 4-5, 6 | Heb 5:1-6 | Mark 10:46-52
+ot31-sun-B | 152 | 31st Sunday in Ordinary Time | Deut 6:2-6 | Ps 18:2-3, 3-4, 47, 51 | Heb 7:23-28 | Mark 12:28-34
+ot32-sun-B | 155 | 32nd Sunday in Ordinary Time | 1 Kgs 17:10-16 | Ps 146:6-7, 8-9, 9-10 | Heb 9:24-28 | Mark 12:38-44
+ot33-sun-B | 158 | 33rd Sunday in Ordinary Time | Dan 12:1-3 | Ps 16:5, 8, 9-10, 11 | Heb 10:11-14, 18 | Mark 13:24-32
+ot34-sun-B | 161 | 34th or Last Sunday in Ordinary Time: Solemnity of Christ the King | Dan 7:13-14 | Ps 93:1, 1-2, 5 | Rev 1:5-8 | John 18:33-37
+ot2-sun-C | 66 | 2nd Sunday in Ordinary Time | Isa 62:1-5 | Ps 96:1-2, 2-3, 7-8, 9-10 | 1 Cor 12:4-11 | John 2:1-11
+ot3-sun-C | 69 | 3rd Sunday in Ordinary Time: Sunday of the Word of God | Neh 8:2-4, 5-6, 8-10 | Ps 19:8, 9, 10, 15 | 1 Cor 12:12-30 | Luke 1:1-4; 4:14-21
+ot4-sun-C | 72 | 4th Sunday in Ordinary Time | Jer 1:4-5, 17-19 | Ps 71:1-2, 3-4, 5-6, 15, 17 | 1 Cor 12:31-13:13 | Luke 4:21-30
+ot5-sun-C | 75 | 5th Sunday in Ordinary Time | Isa 6:1-2, 3-8 | Ps 138:1-2, 2-3, 4-5, 7-8 | 1 Cor 15:1-11 | Luke 5:1-11
+ot6-sun-C | 78 | 6th Sunday in Ordinary Time | Jer 17:5-8 | Ps 1:1-2, 3, 4, 6 | 1 Cor 15:12, 16-20 | Luke 6:17, 20-26
+ot7-sun-C | 81 | 7th Sunday in Ordinary Time | 1 Sam 26:2, 7-9, 12-13, 22-23 | Ps 103:1-2, 3-4, 8, 10, 12-13 | 1 Cor 15:45-49 | Luke 6:27-38
+ot8-sun-C | 84 | 8th Sunday in Ordinary Time | Sir 27:4-7 | Ps 92:2-3, 13-14, 15-16 | 1 Cor 15:54-58 | Luke 6:39-45
+ot9-sun-C | 87 | 9th Sunday in Ordinary Time | 1 Kgs 8:41-43 | Ps 117:1, 2 | Gal 1:1-2, 6-10 | Luke 7:1-10
+ot10-sun-C | 90 | 10th Sunday in Ordinary Time | 1 Kgs 17:17-24 | Ps 30:2, 4, 5-6, 11-12, 13 | Gal 1:11-19 | Luke 7:11-17
+ot11-sun-C | 93 | 11th Sunday in Ordinary Time | 2 Sam 12:7-10, 13 | Ps 32:1-2, 5, 7, 11 | Gal 2:16, 19-21 | Luke 7:36-8:3
+ot12-sun-C | 96 | 12th Sunday in Ordinary Time | Zech 12:10-11; 13:1 | Ps 63:2, 3-4, 5-6, 8-9 | Gal 3:26-29 | Luke 9:18-24
+ot13-sun-C | 99 | 13th Sunday in Ordinary Time | 1 Kgs 19:16, 19-21 | Ps 16:1-2, 5, 7-8, 9-10, 11 | Gal 5:1, 13-18 | Luke 9:51-62
+ot14-sun-C | 102 | 14th Sunday in Ordinary Time | Isa 66:10-14 | Ps 66:1-3, 4-5, 6-7, 16, 20 | Gal 6:14-18 | Luke 10:1-12, 17-20
+ot15-sun-C | 105 | 15th Sunday in Ordinary Time | Deut 30:10-14 | Ps 69:14, 17, 30-31, 33-34, 36, 37 | Col 1:15-20 | Luke 10:25-37
+ot16-sun-C | 108 | 16th Sunday in Ordinary Time | Gen 18:1-10 | Ps 15:2-3, 3-4, 5 | Col 1:24-28 | Luke 10:38-42
+ot17-sun-C | 111 | 17th Sunday in Ordinary Time | Gen 18:20-32 | Ps 138:1-2, 2-3, 6-7, 7-8 | Col 2:12-14 | Luke 11:1-13
+ot18-sun-C | 114 | 18th Sunday in Ordinary Time | Eccl 1:2; 2:21-23 | Ps 90:3-4, 5-6, 12-13, 14, 17 | Col 3:1-5, 9-11 | Luke 12:13-21
+ot19-sun-C | 117 | 19th Sunday in Ordinary Time | Wis 18:6-9 | Ps 33:1, 12, 18-19, 20-22 | Heb 11:1-2, 8-19 | Luke 12:32-48
+ot20-sun-C | 120 | 20th Sunday in Ordinary Time | Jer 38:4-6, 8-10 | Ps 40:2, 3, 4, 18 | Heb 12:1-4 | Luke 12:49-53
+ot21-sun-C | 123 | 21st Sunday in Ordinary Time | Isa 66:18-21 | Ps 117:1, 2 | Heb 12:5-7, 11-13 | Luke 13:22-30
+ot22-sun-C | 126 | 22nd Sunday in Ordinary Time | Sir 3:17-18, 20, 28-29 | Ps 68:4-5, 6-7, 10-11 | Heb 12:18-19, 22-24 | Luke 14:1, 7-14
+ot23-sun-C | 129 | 23rd Sunday in Ordinary Time | Wis 9:13-18 | Ps 90:3-4, 5-6, 12-13, 14, 17 | Phlm 9-10, 12-17 | Luke 14:25-33
+ot24-sun-C | 132 | 24th Sunday in Ordinary Time | Exod 32:7-11, 13-14 | Ps 51:3-4, 12-13, 17, 19 | 1 Tim 1:12-17 | Luke 15:1-32
+ot25-sun-C | 135 | 25th Sunday in Ordinary Time | Amos 8:4-7 | Ps 113:1-2, 4-6, 7-8 | 1 Tim 2:1-8 | Luke 16:1-13
+ot26-sun-C | 138 | 26th Sunday in Ordinary Time | Amos 6:1, 4-7 | Ps 146:6-7, 8-9, 9-10 | 1 Tim 6:11-16 | Luke 16:19-31
+ot27-sun-C | 141 | 27th Sunday in Ordinary Time | Hab 1:2-3; 2:2-4 | Ps 95:1-2, 6-7, 7-9 | 2 Tim 1:6-8, 13-14 | Luke 17:5-10
+ot28-sun-C | 144 | 28th Sunday in Ordinary Time | 2 Kgs 5:14-17 | Ps 98:1, 2-3, 3-4 | 2 Tim 2:8-13 | Luke 17:11-19
+ot29-sun-C | 147 | 29th Sunday in Ordinary Time | Exod 17:8-13 | Ps 121:1-2, 3-4, 5-6, 7-8 | 2 Tim 3:14-4:2 | Luke 18:1-8
+ot30-sun-C | 150 | 30th Sunday in Ordinary Time | Sir 35:12-14, 16-18 | Ps 34:2-3, 17-18, 19, 23 | 2 Tim 4:6-8, 16-18 | Luke 18:9-14
+ot31-sun-C | 153 | 31st Sunday in Ordinary Time | Wis 11:22-12:2 | Ps 145:1-2, 8-9, 10-11, 13-14 | 2 Thess 1:11-2:2 | Luke 19:1-10
+ot32-sun-C | 156 | 32nd Sunday in Ordinary Time | 2 Macc 7:1-2, 9-14 | Ps 17:1, 5-6, 8, 15 | 2 Thess 2:16-3:5 | Luke 20:27-38
+ot33-sun-C | 159 | 33rd Sunday in Ordinary Time | Mal 3:19-20 | Ps 98:5-6, 7-8, 9 | 2 Thess 3:7-12 | Luke 21:5-19
+ot34-sun-C | 162 | 34th or Last Sunday in Ordinary Time: Solemnity of Our Lord Jesus Christ the King | 2 Sam 5:1-3 | Ps 122:1-2, 3-4, 4-5 | Col 1:12-20 | Luke 23:35-43
+trinity-A | 164 | Sunday after Pentecost: Solemnity of the Most Holy Trinity | Exod 34:4-6, 8-9 | Dan 3:52, 53, 54, 55 | 2 Cor 13:11-13 | John 3:16-18
+trinity-B | 165 | Trinity Sunday | Deut 4:32-34, 39-40 | Ps 33:4-5, 6, 9, 18-19, 20, 22 | Rom 8:14-17 | Matt 28:16-20
+trinity-C | 166 | Trinity Sunday | Prov 8:22-31 | Ps 8:4-5, 6-7, 8-9 | Rom 5:1-5 | John 16:12-15
+corpus-A | 167 | Sunday after Trinity Sunday: Solemnity of the Most Holy Body and Blood of Christ | Deut 8:2-3, 14-16 | Ps 147:12-13, 14-15, 19-20 | 1 Cor 10:16-17 | John 6:51-58
+corpus-B | 168 | Body and Blood Corpus Christi | Exod 24:3-8 | Ps 116:12-13, 15-16, 17-18 | Heb 9:11-15 | Mark 14:12-16, 22-26
+corpus-C | 169 | Body and Blood Corpus Christi | Gen 14:18-20 | Ps 110:1, 2, 3, 4 | 1 Cor 11:23-26 | Luke 9:11-17
+sacred-heart-A | 170 | Friday after the Second Sunday after Pentecost: Solemnity of the Most Sacred Heart of Jesus | Deut 7:6-11 | Ps 103:1-2, 3-4, 8, 10 | 1 John 4:7-16 | Matt 11:25-30
+sacred-heart-B | 171 | Sacred Heart | Hos 11:1, 3-4, 8-9 | Isa 12:2-3, 4, 5-6 | Eph 3:8-12, 14-19 | John 19:31-37
+sacred-heart-C | 172 | Sacred Heart | Ezek 34:11-16 | Ps 23:1-3, 3-4, 5, 6 | Rom 5:5-11 | Luke 15:3-7
+feb02 | 524 | Feb. 2: The Presentation of the Lord | Mal 3:1-4 | Ps 24:7, 8, 9, 10 | Heb 2:14-18 | Luke 2:22-40
+mar19 | 543 | March 19: St. Joseph, Spouse of the Blessed Virgin Mary | 2 Sam 7:4-5, 12-14, 16 | Ps 89:2-3, 4-5, 27, 29 | Rom 4:13, 16-18, 22 | Matt 1:16, 18-21, 24
+mar25 | 545 | March 25: The Annunciation of the Lord | Isa 7:10-14; 8:10 | Ps 40:7-8, 8-9, 10, 11 | Heb 10:4-10 | Luke 1:26-38
+jun24 | 587 | June 24: The Nativity of St. John the Baptist: Day | Isa 49:1-6 | Ps 139:1-3, 13-14, 14-15 | Acts 13:22-26 | Luke 1:57-66, 80
+jun29 | 591 | June 29: SS. Peter and Paul, Apostles: Day | Acts 12:1-11 | Ps 34:2-3, 4-5, 6-7, 8-9 | 2 Tim 4:6-8, 17-18 | Matt 16:13-19
+aug06-A | 614 | Aug 6: The Transfiguration of the Lord | Dan 7:9-10, 13-14 | Ps 97:1-2, 5-6, 9 | 2 Pet 1:16-19 | Matt 17:1-9
+aug06-B | 614 | Aug 6: The Transfiguration of the Lord | Dan 7:9-10, 13-14 | Ps 97:1-2, 5-6, 9 | 2 Pet 1:16-19 | Mark 9:2-10
+aug06-C | 614 | Aug 6: The Transfiguration of the Lord | Dan 7:9-10, 13-14 | Ps 97:1-2, 5-6, 9 | 2 Pet 1:16-19 | Luke 9:28-36
+aug15 | 622 | Aug. 15: The Assumption of the Blessed Virgin Mary: Day | Rev 11:19; 12:1-6, 10 | Ps 45:10, 11, 12, 16 | 1 Cor 15:20-27 | Luke 1:39-56
+sep14 | 638 | Sept. 14: The Exaltation of the Cross | Num 21:4-9 | Ps 78:1-2, 34-35, 36-37, 38 | Phil 2:6-11 | John 3:13-17
+nov01 | 667 | Nov 1: All Saints | Rev 7:2-4, 9-14 | Ps 24:1-2, 3-4, 5-6 | 1 John 3:1-3 | Matt 5:1-12
+nov02 | 668 | Nov 2: The Commemoration of All the Faithful Departed | Wis 3:1-9 | Ps 23:1-3, 3-4, 5, 6 | Rom 5:5-11 | Matt 5:1-12
+nov09 | 671 | Nov 9: The Dedication of the Lateran Basilica | Ezek 47:1-2, 8-9, 12 | Ps 46:2-3, 5-6, 8-9 | 1 Cor 3:9-11, 16-17 | John 2:13-22
+dec08 | 689 | Dec. 8: The Immaculate Conception of the Blessed Virgin Mary | Gen 3:9-15, 20 | Ps 98:1, 2-3, 3-4 | Eph 1:3-6, 11-12 | Luke 1:26-38
+adv1-mon | 175 | 1st Week of Advent - Mon | Isa 2:1-5 | Ps 122:1-2, 3-4, 4-5, 6-7, 8-9 |  | Matt 8:5-11
+adv1-tue | 176 | 1st Week of Advent - Tues | Isa 11:1-10 | Ps 72:1-2, 7-8, 12-13, 17 |  | Luke 10:21-24
+adv1-wed | 177 | 1st Week of Advent - Wed | Isa 25:6-10 | Ps 23:1-3, 3-4, 5, 6 |  | Matt 15:29-37
+adv1-thu | 178 | 1st Week of Advent - Thurs | Isa 26:1-6 | Ps 118:1, 8-9, 19-21, 25-27 |  | Matt 7:21, 24-27
+adv1-fri | 179 | 1st Week of Advent - Fri | Isa 29:17-24 | Ps 27:1, 4, 13-14 |  | Matt 9:27-31
+adv1-sat | 180 | 1st Week of Advent - Sat | Isa 30:19-21, 23-26 | Ps 147:1-2, 3-4, 5-6 |  | Matt 9:35-10:1, 5, 6-8
+adv2-mon | 181 | 2nd Week of Advent - Mon | Isa 35:1-10 | Ps 85:9, 10, 11-12, 13-14 |  | Luke 5:17-26
+adv2-tue | 182 | 2nd Week of Advent - Tues | Isa 40:1-11 | Ps 96:1-2, 3, 10, 11-12, 13 |  | Matt 18:12-14
+adv2-wed | 183 | 2nd Week of Advent - Wed | Isa 40:25-31 | Ps 103:1-2, 3-4, 8, 10 |  | Matt 11:28-30
+adv2-thu | 184 | 2nd Week of Advent - Thurs | Isa 41:13-20 | Ps 145:1, 9, 10-11, 12-13 |  | Matt 11:11-15
+adv2-fri | 185 | 2nd Week of Advent - Fri | Isa 48:17-19 | Ps 1:1-2, 3, 4, 6 |  | Matt 11:16-19
+adv2-sat | 186 | 2nd Week of Advent - Sat | Sir 48:1-4, 9-11 | Ps 80:2, 3, 15-16, 18-19 |  | Matt 17:9, 10-13
+adv3-mon | 187 | 3rd Week of Advent - Mon | Num 24:2-7, 15-17 | Ps 25:4-5, 6, 7, 8-9 |  | Matt 21:23-27
+adv3-tue | 188 | 3rd Week of Advent - Tues | Zeph 3:1-2, 9-13 | Ps 34:2-3, 6-7, 17-18, 19, 23 |  | Matt 21:28-32
+adv3-wed | 189 | 3rd Week of Advent - Wed | Isa 45:6-8, 18, 21-25 | Ps 85:9, 10, 11-12, 13-14 |  | Luke 7:18-23
+adv3-thu | 190 | 3rd Week of Advent - Thurs | Isa 54:1-10 | Ps 30:2, 4, 5-6, 11-12, 13 |  | Luke 7:24-30
+adv3-fri | 191 | 3rd Week of Advent - Fri | Isa 56:1-3, 6-8 | Ps 67:2-3, 5, 7-8 |  | John 5:33-36
+dec17 | 193 | December 17 | Gen 49:2, 8-10 | Ps 72:1-2, 3-4, 7-8, 17 |  | Matt 1:1-17
+dec18 | 194 | December 18 | Jer 23:5-8 | Ps 72:1-2, 12-13, 18-19 |  | Matt 1:18-25
+dec19 | 195 | December 19 | Judg 13:2-7, 24-25 | Ps 71:3-4, 5-6, 16-17 |  | Luke 1:5-25
+dec20 | 196 | December 20 | Isa 7:10-14 | Ps 24:1-2, 3-4, 5-6 |  | Luke 1:26-38
+dec21 | 197 | December 21 | Cant 2:8-14 | Ps 33:2-3, 11-12, 20-21 |  | Luke 1:39-45
+dec22 | 198 | December 22 | 1 Sam 1:24-28 | 1 Sam 2:1, 4-5, 6-7, 8 |  | Luke 1:46-56
+dec23 | 199 | December 23 | Mal 3:1-4, 23-24 | Ps 25:4-5, 8-9, 10, 14 |  | Luke 1:57-66
+dec24 | 200 | December 24 | 2 Sam 7:1-5, 8-12, 14, 16 | Ps 89:2-3, 4-5, 27, 29 |  | Luke 1:67-79
+dec26 | 696 | December 26: Feast of St. Stephen, first martyr | Acts 6:8-10; 7:54-59 | Ps 31:3-4, 6, 8, 16, 17 |  | Matt 10:17-22
+dec27 | 697 | December 27: Feast of St. John, Apostle and Evangelist | 1 John 1:1-4 | Ps 97:1-2, 5-6, 11-12 |  | John 20:1, 2-8
+dec28 | 698 | December 28: Feast of the Holy Innocents, martyrs | 1 John 1:5-2:2 | Ps 124:2-3, 4-5, 7-8 |  | Matt 2:13-18
+dec29 | 202 | December 29: 5th Day in the Octave of Christmas | 1 John 2:3-11 | Ps 96:1-2, 2-3, 5-6 |  | Luke 2:22-35
+dec30 | 203 | December 30: 6th Day in the Octave of Christmas | 1 John 2:12-17 | Ps 96:7-8, 8-9, 10 |  | Luke 2:36-40
+dec31 | 204 | December 31: 7th Day in the Octave of Christmas | 1 John 2:18-21 | Ps 96:1-2, 11-12, 13 |  | John 1:1-18
+jan02 | 205 | January 2 | 1 John 2:22-28 | Ps 98:1, 2-3, 3-4 |  | John 1:19-28
+jan03 | 206 | January 3 | 1 John 2:29-3:6 | Ps 98:1, 3-4, 5-6 |  | John 1:29-34
+jan04 | 207 | January 4 | 1 John 3:7-10 | Ps 98:1, 7-8, 9 |  | John 1:35-42
+jan05 | 208 | January 5 | 1 John 3:11-21 | Ps 100:1-2, 3, 4, 5 |  | John 1:43-51
+jan06 | 209 | January 6 | 1 John 5:5-13 | Ps 147:12-13, 14-15, 19-20 |  | Mark 1:7-11
+jan07 | 210 | January 7 | 1 John 5:14-21 | Ps 149:1-2, 3-4, 5, 6, 9 |  | John 2:1-11
+epiph-mon | 212 | Monday after Epiphany | 1 John 3:22-4:6 | Ps 2:7-8, 10-12 |  | Matt 4:12-17, 23-25
+epiph-tue | 213 | Tuesday after Epiphany | 1 John 4:7-10 | Ps 72:1-2, 3-4, 7-8 |  | Mark 6:34-44
+epiph-wed | 214 | Wednesday after Epiphany | 1 John 4:11-18 | Ps 72:1-2, 10, 12-13 |  | Mark 6:45-52
+epiph-thu | 215 | Thursday after Epiphany | 1 John 4:19-5:4 | Ps 72:1-2, 14, 15, 17 |  | Luke 4:14-22
+epiph-fri | 216 | Friday after Epiphany | 1 John 5:5-13 | Ps 147:12-13, 14-15, 19-20 |  | Luke 5:12-16
+epiph-sat | 217 | Saturday after Epiphany | 1 John 5:14-21 | Ps 149:1-2, 3-4, 5, 6, 9 |  | John 3:22-30
+ash-wed | 219 | Ash Wednesday | Joel 2:12-18 | Ps 51:3-4, 5-6, 12-13, 14, 17 | 2 Cor 5:20-6:2 | Matt 6:1-6, 16-18
+ash-thu | 220 | Thursday after Ash Wed. | Deut 30:15-20 | Ps 1:1-2, 3, 4, 6 |  | Luke 9:22-25
+ash-fri | 221 | Friday after Ash Wed. | Isa 58:1-9 | Ps 51:3-4, 5-6, 18-19 |  | Matt 9:14-15
+ash-sat | 222 | Saturday after Ash Wed. | Isa 58:9-14 | Ps 86:1-2, 3-4, 5-6 |  | Luke 5:27-32
+lent1-mon | 224 | 1st Week of Lent - Mon | Lev 19:1-2, 11-18 | Ps 19:8, 9, 10, 15 |  | Matt 25:31-46
+lent1-tue | 225 | 1st Week of Lent - Tues | Isa 55:10-11 | Ps 34:4-5, 6-7, 16-17, 18-19 |  | Matt 6:7-15
+lent1-wed | 226 | 1st Week of Lent - Wed | Jon 3:1-10 | Ps 51:3-4, 12-13, 18-19 |  | Luke 11:29-32
+lent1-thu | 227 | 1st Week of Lent - Thurs | Esth C:12, 14-16, 23-25 | Ps 138:1-2, 2-3, 7-8 |  | Matt 7:7-12
+lent1-fri | 228 | 1st Week of Lent - Fri | Ezek 18:21-28 | Ps 130:1-2, 3-4, 5-7, 7-8 |  | Matt 5:20-26
+lent1-sat | 229 | 1st Week of Lent - Sat | Deut 26:16-19 | Ps 119:1-2, 4-5, 7-8 |  | Matt 5:43-48
+lent2-mon | 230 | 2nd Week of Lent - Mon | Dan 9:4-10 | Ps 79:8, 9, 11, 13 |  | Luke 6:36-38
+lent2-tue | 231 | 2nd Week of Lent - Tues | Isa 1:10, 16-20 | Ps 50:8-9, 16-17, 21, 23 |  | Matt 23:1-12
+lent2-wed | 232 | 2nd Week of Lent - Wed | Jer 18:18-20 | Ps 31:5-6, 14, 15-16 |  | Matt 20:17-28
+lent2-thu | 233 | 2nd Week of Lent - Thurs | Jer 17:5-10 | Ps 1:1-2, 3, 4, 6 |  | Luke 16:19-31
+lent2-fri | 234 | 2nd Week of Lent - Fri | Gen 37:3-4, 12-13, 17-28 | Ps 105:16-17, 18-19, 20-21 |  | Matt 21:33-43, 45-46
+lent2-sat | 235 | 2nd Week of Lent - Sat | Mic 7:14-15, 18-20 | Ps 103:1-2, 3-4, 9-10, 11-12 |  | Luke 15:1-3, 11-32
+lent3-mon | 237 | 3rd Week of Lent - Mon | 2 Kgs 5:1-15 | Ps 42:2, 3; 43:3, 4 |  | Luke 4:24-30
+lent3-tue | 238 | 3rd Week of Lent - Tues | Dan 3:25, 34-43 | Ps 25:4-5, 6, 7, 8-9 |  | Matt 18:21-35
+lent3-wed | 239 | 3rd Week of Lent - Wed | Deut 4:1, 5-9 | Ps 147:12-13, 15-16, 19-20 |  | Matt 5:17-19
+lent3-thu | 240 | 3rd Week of Lent - Thurs | Jer 7:23-28 | Ps 95:1-2, 6-7, 8-9 |  | Luke 11:14-23
+lent3-fri | 241 | 3rd Week of Lent - Fri | Hos 14:2-10 | Ps 81:6-8, 8-9, 10-11, 14, 17 |  | Mark 12:28-34
+lent3-sat | 242 | 3rd Week of Lent - Sat | Hos 6:1-6 | Ps 51:3-4, 18-19, 20-21 |  | Luke 18:9-14
+lent4-mon | 244 | 4th Week of Lent - Mon | Isa 65:17-21 | Ps 30:2, 4, 5-6, 11-12, 13 |  | John 4:43-54
+lent4-tue | 245 | 4th Week of Lent - Tues | Ezek 47:1-9, 12 | Ps 46:2-3, 5-6, 8-9 |  | John 5:1-3, 5-16
+lent4-wed | 246 | 4th Week of Lent - Wed | Isa 49:8-15 | Ps 145:8-9, 13-14, 17-18 |  | John 5:17-30
+lent4-thu | 247 | 4th Week of Lent - Thurs | Exod 32:7-14 | Ps 106:19-20, 21-22, 23 |  | John 5:31-47
+lent4-fri | 248 | 4th Week of Lent - Fri | Wis 2:1, 12-22 | Ps 34:17-18, 19-20, 21, 23 |  | John 7:1-2, 10, 25-30
+lent4-sat | 249 | 4th Week of Lent - Sat | Jer 11:18-20 | Ps 7:2-3, 9-10, 11-12 |  | John 7:40-53
+lent5-mon | 251 | 5th Week of Lent - Mon | Dan 13:1-9, 15-17, 19-30, 33-62 | Ps 23:1-3, 3-4, 5, 6 |  | John 8:1-11
+lent5-tue | 252 | 5th Week of Lent - Tues | Num 21:4-9 | Ps 102:2-3, 16-18, 19-21 |  | John 8:21-30
+lent5-wed | 253 | 5th Week of Lent - Wed | Dan 3:14-20, 91-92, 95 | Dan 3:52, 53, 54, 55, 56 |  | John 8:31-42
+lent5-thu | 254 | 5th Week of Lent - Thurs | Gen 17:3-9 | Ps 105:4-5, 6-7, 8-9 |  | John 8:51-59
+lent5-fri | 255 | 5th Week of Lent - Fri | Jer 20:10-13 | Ps 18:2-3, 3-4, 5-6, 7 |  | John 10:31-42
+lent5-sat | 256 | 5th Week of Lent - Sat | Ezek 37:21-28 | Jer 31:10, 11-12, 13 |  | John 11:45-56
+holy-mon | 257 | Holy Week - Mon | Isa 42:1-7 | Ps 27:1, 2, 3, 13-14 |  | John 12:1-11
+holy-tue | 258 | Holy Week - Tues | Isa 49:1-6 | Ps 71:1-2, 3-4, 5-6, 15, 17 |  | John 13:21-33, 36-38
+holy-wed | 259 | Holy Week - Wed | Isa 50:4-9 | Ps 69:8-10, 21-22, 31, 33-34 |  | Matt 26:14-25
+east2-mon | 267 | 2nd Week of Easter - Mon | Acts 4:23-31 | Ps 2:1-3, 4-7, 7-9 |  | John 3:1-8
+east2-tue | 268 | 2nd Week of Easter - Tues | Acts 4:32-37 | Ps 93:1, 1-2, 5 |  | John 3:7-15
+east2-wed | 269 | 2nd Week of Easter - Wed | Acts 5:17-26 | Ps 34:2-3, 4-5, 6-7, 8-9 |  | John 3:16-21
+east2-thu | 270 | 2nd Week of Easter - Thurs | Acts 5:27-33 | Ps 34:2, 9, 17-18, 19-20 |  | John 3:31-36
+east2-fri | 271 | 2nd Week of Easter - Fri | Acts 5:34-42 | Ps 27:1, 4, 13-14 |  | John 6:1-15
+east2-sat | 272 | 2nd Week of Easter - Sat | Acts 6:1-7 | Ps 33:1-2, 4-5, 18-19 |  | John 6:16-21
+east3-mon | 273 | 3rd Week of Easter - Mon | Acts 6:8-15 | Ps 119:23-24, 26-27, 29-30 |  | John 6:22-29
+east3-tue | 274 | 3rd Week of Easter - Tues | Acts 7:51-8:1 | Ps 31:3-4, 6, 7, 8, 17, 21 |  | John 6:30-35
+east3-wed | 275 | 3rd Week of Easter - Wed | Acts 8:1-8 | Ps 66:1-3, 4-5, 6-7 |  | John 6:35-40
+east3-thu | 276 | 3rd Week of Easter - Thurs | Acts 8:26-40 | Ps 66:8-9, 16-17, 20 |  | John 6:44-51
+east3-fri | 277 | 3rd Week of Easter - Fri | Acts 9:1-20 | Ps 117:1, 2 |  | John 6:52-59
+east3-sat | 278 | 3rd Week of Easter - Sat | Acts 9:31-42 | Ps 116:12-13, 14-15, 16-17 |  | John 6:60-69
+east4-mon | 279 | 4th Week of Easter - Mon | Acts 11:1-18 | Ps 42:2-3; 43:3, 4 |  | John 10:1-10
+east4-tue | 280 | 4th Week of Easter - Tues | Acts 11:19-26 | Ps 87:1-3, 4-5, 6-7 |  | John 10:22-30
+east4-wed | 281 | 4th Week of Easter - Wed | Acts 12:24-13:5 | Ps 67:2-3, 5, 6, 8 |  | John 12:44-50
+east4-thu | 282 | 4th Week of Easter - Thurs | Acts 13:13-25 | Ps 89:2-3, 21-22, 25, 27 |  | John 13:16-20
+east4-fri | 283 | 4th Week of Easter - Fri | Acts 13:26-33 | Ps 2:6-7, 8-9, 10-11 |  | John 14:1-6
+east4-sat | 284 | 4th Week of Easter - Sat | Acts 13:44-52 | Ps 98:1, 2-3, 3-4 |  | John 14:7-14
+east5-mon | 285 | 5th Week of Easter - Mon | Acts 14:5-18 | Ps 115:1-2, 3-4, 15-16 |  | John 14:21-26
+east5-tue | 286 | 5th Week of Easter - Tues | Acts 14:19-28 | Ps 145:10-11, 12-13, 21 |  | John 14:27-31
+east5-wed | 287 | 5th Week of Easter - Wed | Acts 15:1-6 | Ps 122:1-2, 3-4, 4-5 |  | John 15:1-8
+east5-thu | 288 | 5th Week of Easter - Thurs | Acts 15:7-21 | Ps 96:1-2, 2-3, 10 |  | John 15:9-11
+east5-fri | 289 | 5th Week of Easter - Fri | Acts 15:22-31 | Ps 57:8-9, 10, 12 |  | John 15:12-17
+east5-sat | 290 | 5th Week of Easter - Sat | Acts 16:1-10 | Ps 100:1-2, 3, 5 |  | John 15:18-21
+east6-mon | 291 | 6th Week of Easter - Mon | Acts 16:11-15 | Ps 149:1-2, 3-4, 5-6, 9 |  | John 15:26-16:4
+east6-tue | 292 | 6th Week of Easter - Tues | Acts 16:22-34 | Ps 138:1-2, 2-3, 7-8 |  | John 16:5-11
+east6-wed | 293 | 6th Week of Easter - Wed | Acts 17:15, 22-18:1 | Ps 148:1-2, 11-12, 13, 14 |  | John 16:12-15
+east6-thu | 294 | 6th Week of Easter - Thurs | Acts 18:1-8 | Ps 98:1, 2-3, 3-4 |  | John 16:16-20
+east6-fri | 295 | 6th Week of Easter - Fri | Acts 18:9-18 | Ps 47:2-3, 4-5, 6-7 |  | John 16:20-23
+east6-sat | 296 | 6th Week of Easter - Sat | Acts 18:23-28 | Ps 47:2-3, 8-9, 10 |  | John 16:23-28
+east7-mon | 297 | 7th Week of Easter - Mon | Acts 19:1-8 | Ps 68:2-3, 4-5, 6-7 |  | John 16:29-33
+east7-tue | 298 | 7th Week of Easter - Tues | Acts 20:17-27 | Ps 68:10-11, 20-21 |  | John 17:1-11
+east7-wed | 299 | 7th Week of Easter - Wed | Acts 20:28-38 | Ps 68:29-30, 33-35, 35-36 |  | John 17:11-19
+east7-thu | 300 | 7th Week of Easter - Thurs | Acts 22:30; 23:6-11 | Ps 16:1-2, 5, 7-8, 9-10, 11 |  | John 17:20-26
+east7-fri | 301 | 7th Week of Easter - Fri | Acts 25:13-21 | Ps 103:1-2, 11-12, 19-20 |  | John 21:15-19
+east7-sat | 302 | 7th Week of Easter - Sat morning | Acts 28:16-20, 30-31 | Ps 11:4, 5, 7 |  | John 21:20-25
+ot1-mon-I | 305 | Week 1 - Mon | Heb 1:1-6 | Ps 97:1, 2, 6, 7, 9 |  | Mark 1:14-20
+ot1-tue-I | 306 | Week 1 - Tues | Heb 2:5-12 | Ps 8:2, 5, 6-7, 8-9 |  | Mark 1:21-28
+ot1-wed-I | 307 | Week 1 - Wed | Heb 2:14-18 | Ps 105:1-2, 3-4, 6-7, 8-9 |  | Mark 1:29-39
+ot1-thu-I | 308 | Week 1 - Thurs | Heb 3:7-14 | Ps 95:6-7, 8-9, 10-11 |  | Mark 1:40-45
+ot1-fri-I | 309 | Week 1 - Fri | Heb 4:1-5, 11 | Ps 78:3, 4, 6-7, 8 |  | Mark 2:1-12
+ot1-sat-I | 310 | Week 1 - Sat | Heb 4:12-16 | Ps 19:8, 9, 10, 15 |  | Mark 2:13-17
+ot2-mon-I | 311 | Week 2 - Mon | Heb 5:1-10 | Ps 110:1, 2, 3, 4 |  | Mark 2:18-22
+ot2-tue-I | 312 | Week 2 - Tues | Heb 6:10-20 | Ps 111:1-2, 4-5, 9, 10 |  | Mark 2:23-28
+ot2-wed-I | 313 | Week 2 - Wed | Heb 7:1-3, 15-17 | Ps 110:1, 2, 3, 4 |  | Mark 3:1-6
+ot2-thu-I | 314 | Week 2 - Thurs | Heb 7:25-8:6 | Ps 40:7-8, 8-9, 10, 17 |  | Mark 3:7-12
+ot2-fri-I | 315 | Week 2 - Fri | Heb 8:6-13 | Ps 85:8, 10, 11-12, 13-14 |  | Mark 3:13-19
+ot2-sat-I | 316 | Week 2 - Sat | Heb 9:2-3, 11-14 | Ps 47:2-3, 6-7, 8-9 |  | Mark 3:20-21
+ot3-mon-I | 317 | Week 3 - Mon | Heb 9:15, 24-28 | Ps 98:1, 2-3, 3-4, 5-6 |  | Mark 3:22-30
+ot3-tue-I | 318 | Week 3 - Tues | Heb 10:1-10 | Ps 40:2, 4, 7-8, 10, 11 |  | Mark 3:31-35
+ot3-wed-I | 319 | Week 3 - Wed | Heb 10:11-18 | Ps 110:1, 2, 3, 4 |  | Mark 4:1-20
+ot3-thu-I | 320 | Week 3 - Thurs | Heb 10:19-25 | Ps 24:1-2, 3-4, 5-6 |  | Mark 4:21-25
+ot3-fri-I | 321 | Week 3 - Fri | Heb 10:32-39 | Ps 37:3-4, 5-6, 23-24, 39-40 |  | Mark 4:26-34
+ot3-sat-I | 322 | Week 3 - Sat | Heb 11:1-2, 8-19 | Luke 1:69-70, 71-72, 73-75 |  | Mark 4:35-41
+ot4-mon-I | 323 | Week 4 - Mon | Heb 11:32-40 | Ps 31:20, 21, 22, 23, 24 |  | Mark 5:1-20
+ot4-tue-I | 324 | Week 4 - Tues | Heb 12:1-4 | Ps 22:26-27, 28, 30, 31-32 |  | Mark 5:21-43
+ot4-wed-I | 325 | Week 4 - Wed | Heb 12:4-7, 11-15 | Ps 103:1-2, 13-14, 17-18 |  | Mark 6:1-6
+ot4-thu-I | 326 | Week 4 - Thurs | Heb 12:18-19, 21-24 | Ps 48:2-3, 3-4, 9, 10-11 |  | Mark 6:7-13
+ot4-fri-I | 327 | Week 4 - Fri | Heb 13:1-8 | Ps 27:1, 3, 5, 8-9 |  | Mark 6:14-29
+ot4-sat-I | 328 | Week 4 - Sat | Heb 13:15-17, 20-21 | Ps 23:1-3, 3-4, 5, 6 |  | Mark 6:30-34
+ot5-mon-I | 329 | Week 5 - Mon | Gen 1:1-19 | Ps 104:1-2, 5-6, 10, 12, 24, 35 |  | Mark 6:53-56
+ot5-tue-I | 330 | Week 5 - Tues | Gen 1:20-2:4 | Ps 8:4-5, 6-7, 8-9 |  | Mark 7:1-13
+ot5-wed-I | 331 | Week 5 - Wed | Gen 2:4-9, 15-17 | Ps 104:1-2, 27-28, 29-30 |  | Mark 7:14-23
+ot5-thu-I | 332 | Week 5 - Thurs | Gen 2:18-25 | Ps 128:1-2, 3, 4-5 |  | Mark 7:24-30
+ot5-fri-I | 333 | Week 5 - Fri | Gen 3:1-8 | Ps 32:1-2, 5, 6, 7 |  | Mark 7:31-37
+ot5-sat-I | 334 | Week 5 - Sat | Gen 3:9-24 | Ps 90:2, 3-4, 5-6, 12-13 |  | Mark 8:1-10
+ot6-mon-I | 335 | Week 6 - Mon | Gen 4:1-15, 25 | Ps 50:1, 8, 16-17, 20-21 |  | Mark 8:11-13
+ot6-tue-I | 336 | Week 6 - Tues | Gen 6:5-8; 7:1-5, 10 | Ps 29:1, 2, 3-4, 3, 9-10 |  | Mark 8:14-21
+ot6-wed-I | 337 | Week 6 - Wed | Gen 8:6-13, 20-22 | Ps 116:12-13, 14-15, 18-19 |  | Mark 8:22-26
+ot6-thu-I | 338 | Week 6 - Thurs | Gen 9:1-13 | Ps 102:16-18, 19-21, 29, 22-23 |  | Mark 8:27-33
+ot6-fri-I | 339 | Week 6 - Fri | Gen 11:1-9 | Ps 33:10-11, 12-13, 14-15 |  | Mark 8:34-9:1
+ot6-sat-I | 340 | Week 6 - Sat | Heb 11:1-7 | Ps 145:2-3, 4-5, 10-11 |  | Mark 9:2-13
+ot7-mon-I | 341 | Week 7 - Mon | Sir 1:1-10 | Ps 93:1, 1-2, 5 |  | Mark 9:14-29
+ot7-tue-I | 342 | Week 7 - Tues | Sir 2:1-11 | Ps 37:3-4, 18-19, 27-28, 39-40 |  | Mark 9:30-37
+ot7-wed-I | 343 | Week 7 - Wed | Sir 4:11-19 | Ps 119:165, 168, 171, 172, 174, 175 |  | Mark 9:38-40
+ot7-thu-I | 344 | Week 7 - Thurs | Sir 5:1-8 | Ps 1:1-2, 3, 4, 6 |  | Mark 9:41-50
+ot7-fri-I | 345 | Week 7 - Fri | Sir 6:5-17 | Ps 119:12, 16, 18, 27, 34, 35 |  | Mark 10:1-12
+ot7-sat-I | 346 | Week 7 - Sat | Sir 17:1-15 | Ps 103:13-14, 15-16, 17-18 |  | Mark 10:13-16
+ot8-mon-I | 347 | Week 8 - Mon | Sir 17:20-24 | Ps 32:1-2, 5, 6, 7 |  | Mark 10:17-27
+ot8-tue-I | 348 | Week 8 - Tues | Sir 35:1-12 | Ps 50:5-6, 7-8, 14, 23 |  | Mark 10:28-31
+ot8-wed-I | 349 | Week 8 - Wed | Sir 36:1, 4-5, 10-17 | Ps 79:8, 9, 11, 13 |  | Mark 10:32-45
+ot8-thu-I | 350 | Week 8 - Thurs | Sir 42:15-25 | Ps 33:2-3, 4-5, 6-7, 8-9 |  | Mark 10:46-52
+ot8-fri-I | 351 | Week 8 - Fri | Sir 44:1, 9-13 | Ps 149:1-2, 3-4, 5-6, 9 |  | Mark 11:11-26
+ot8-sat-I | 352 | Week 8 - Sat | Sir 51:12-20 | Ps 19:8, 9, 10, 11 |  | Mark 11:27-33
+ot9-mon-I | 353 | Week 9 - Mon | Tob 1:3; 2:1-8 | Ps 112:1-2, 3-4, 5-6 |  | Mark 12:1-12
+ot9-tue-I | 354 | Week 9 - Tues | Tob 2:9-14 | Ps 112:1-2, 7-8, 9 |  | Mark 12:13-17
+ot9-wed-I | 355 | Week 9 - Wed | Tob 3:1-11, 16-17 | Ps 25:2-3, 4-5, 6, 7, 8-9 |  | Mark 12:18-27
+ot9-thu-I | 356 | Week 9 - Thurs | Tob 6:10-11; 7:1, 9-17; 8:4-9 | Ps 128:1-2, 3, 4-5 |  | Mark 12:28-34
+ot9-fri-I | 357 | Week 9 - Fri | Tob 11:5-17 | Ps 146:1-2, 6-7, 8-9, 9-10 |  | Mark 12:35-37
+ot9-sat-I | 358 | Week 9 - Sat | Tob 12:1, 5-15, 20 | Tob 13:2, 6, 7, 10 |  | Mark 12:38-44
+ot10-mon-I | 359 | Week 10 - Mon | 2 Cor 1:1-7 | Ps 34:2-3, 4-5, 6-7, 8-9 |  | Matt 5:1-12
+ot10-tue-I | 360 | Week 10 - Tues | 2 Cor 1:18-22 | Ps 119:129, 130, 131, 132, 133, 135 |  | Matt 5:13-16
+ot10-wed-I | 361 | Week 10 - Wed | 2 Cor 3:4-11 | Ps 99:5, 6, 7, 8, 9 |  | Matt 5:17-19
+ot10-thu-I | 362 | Week 10 - Thurs | 2 Cor 3:15-4:1, 3-6 | Ps 85:9, 10, 11-12, 13-14 |  | Matt 5:20-26
+ot10-fri-I | 363 | Week 10 - Fri | 2 Cor 4:7-15 | Ps 116:10-11, 15-16, 17-18 |  | Matt 5:27-32
+ot10-sat-I | 364 | Week 10 - Sat | 2 Cor 5:14-21 | Ps 103:1-2, 3-4, 9-10, 11-12 |  | Matt 5:33-37
+ot11-mon-I | 365 | Week 11 - Mon | 2 Cor 6:1-10 | Ps 98:1, 2-3, 3-4 |  | Matt 5:38-42
+ot11-tue-I | 366 | Week 11 - Tues | 2 Cor 8:1-9 | Ps 146:2, 5-6, 6-7, 8-9 |  | Matt 5:43-48
+ot11-wed-I | 367 | Week 11 - Wed | 2 Cor 9:6-11 | Ps 112:1-2, 3-4, 9 |  | Matt 6:1-6, 16-18
+ot11-thu-I | 368 | Week 11 - Thurs | 2 Cor 11:1-11 | Ps 111:1-2, 3-4, 7-8 |  | Matt 6:7-15
+ot11-fri-I | 369 | Week 11 - Fri | 2 Cor 11:18, 21-30 | Ps 34:2-3, 4-5, 6-7 |  | Matt 6:19-23
+ot11-sat-I | 370 | Week 11 - Sat | 2 Cor 12:1-10 | Ps 34:8-9, 10-11, 12-13 |  | Matt 6:24-34
+ot12-mon-I | 371 | Week 12 - Mon | Gen 12:1-9 | Ps 33:12-13, 18-19, 20, 22 |  | Matt 7:1-5
+ot12-tue-I | 372 | Week 12 - Tues | Gen 13:2, 5-18 | Ps 15:2-3, 3-4, 5 |  | Matt 7:6, 12-14
+ot12-wed-I | 373 | Week 12 - Wed | Gen 15:1-12, 17-18 | Ps 105:1-2, 3-4, 6-7, 8-9 |  | Matt 7:15-20
+ot12-thu-I | 374 | Week 12 - Thurs | Gen 16:1-12, 15-16 | Ps 106:1-2, 3-4, 4-5 |  | Matt 7:21-29
+ot12-fri-I | 375 | Week 12 - Fri | Gen 17:1, 9-10, 15-22 | Ps 128:1-2, 3, 4-5 |  | Matt 8:1-4
+ot12-sat-I | 376 | Week 12 - Sat | Gen 18:1-15 | Luke 1:46-47, 48-49, 50, 53, 54-55 |  | Matt 8:5-17
+ot13-mon-I | 377 | Week 13 - Mon | Gen 18:16-33 | Ps 103:1-2, 3-4, 8-9, 10-11 |  | Matt 8:18-22
+ot13-tue-I | 378 | Week 13 - Tues | Gen 19:15-29 | Ps 26:2-3, 9-10, 11-12 |  | Matt 8:23-27
+ot13-wed-I | 379 | Week 13 - Wed | Gen 21:5, 8-20 | Ps 34:7-8, 10-11, 12-13 |  | Matt 8:28-34
+ot13-thu-I | 380 | Week 13 - Thurs | Gen 22:1-19 | Ps 115:1-2, 3-4, 5-6, 8-9 |  | Matt 9:1-8
+ot13-fri-I | 381 | Week 13 - Fri | Gen 23:1-4, 19; 24:1-8, 62-67 | Ps 106:1-2, 3-4, 4-5 |  | Matt 9:9-13
+ot13-sat-I | 382 | Week 13 - Sat | Gen 27:1-5, 15-29 | Ps 135:1-2, 3-4, 5-6 |  | Matt 9:14-17
+ot14-mon-I | 383 | Week 14 - Mon | Gen 28:10-22 | Ps 91:1-2, 3-4, 14-15 |  | Matt 9:18-26
+ot14-tue-I | 384 | Week 14 - Tues | Gen 32:23-33 | Ps 17:1, 2-3, 6-7, 8, 15 |  | Matt 9:32-38
+ot14-wed-I | 385 | Week 14 - Wed | Gen 41:55-57; 42:5-7, 17-24 | Ps 33:2-3, 10-11, 18-19 |  | Matt 10:1-7
+ot14-thu-I | 386 | Week 14 - Thurs | Gen 44:18-21, 23-29; 45:1-5 | Ps 105:16-17, 18-19, 20-21 |  | Matt 10:7-15
+ot14-fri-I | 387 | Week 14 - Fri | Gen 46:1-7, 28-30 | Ps 37:3-4, 18-19, 27-28, 39-40 |  | Matt 10:16-23
+ot14-sat-I | 388 | Week 14 - Sat | Gen 49:29-32; 50:15-26 | Ps 105:1-2, 3-4, 6-7 |  | Matt 10:24-33
+ot15-mon-I | 389 | Week 15 - Mon | Exod 1:8-14, 22 | Ps 124:1-3, 4-6, 7-8 |  | Matt 10:34-11:1
+ot15-tue-I | 390 | Week 15 - Tues | Exod 2:1-15 | Ps 69:3, 14, 30-31, 33-34 |  | Matt 11:20-24
+ot15-wed-I | 391 | Week 15 - Wed | Exod 3:1-6, 9-12 | Ps 103:1-2, 3-4, 6-7 |  | Matt 11:25-27
+ot15-thu-I | 392 | Week 15 - Thurs | Exod 3:13-20 | Ps 105:1, 5, 8-9, 24-25, 26-27 |  | Matt 11:28-30
+ot15-fri-I | 393 | Week 15 - Fri | Exod 11:10-12:14 | Ps 116:12-13, 15, 16, 17-18 |  | Matt 12:1-8
+ot15-sat-I | 394 | Week 15 - Sat | Exod 12:37-42 | Ps 136:1, 23-24, 10-12, 13-15 |  | Matt 12:14-21
+ot16-mon-I | 395 | Week 16 - Mon | Exod 14:5-18 | Exod 15:1-2, 3-4, 5-6 |  | Matt 12:38-42
+ot16-tue-I | 396 | Week 16 - Tues | Exod 14:21-15:1 | Exod 15:8-9, 10, 12, 17 |  | Matt 12:46-50
+ot16-wed-I | 397 | Week 16 - Wed | Exod 16:1-5, 9-15 | Ps 78:18-19, 23-24, 25-26, 27-28 |  | Matt 13:1-9
+ot16-thu-I | 398 | Week 16 - Thurs | Exod 19:1-2, 9-11, 16-20 | Dan 3:52, 53, 54, 55, 56 |  | Matt 13:10-17
+ot16-fri-I | 399 | Week 16 - Fri | Exod 20:1-17 | Ps 19:8, 9, 10, 11 |  | Matt 13:18-23
+ot16-sat-I | 400 | Week 16 - Sat | Exod 24:3-8 | Ps 50:1-2, 5-6, 14-15 |  | Matt 13:24-30
+ot17-mon-I | 401 | Week 17 - Mon | Exod 32:15-24, 30-34 | Ps 106:19-20, 21-22, 23 |  | Matt 13:31-35
+ot17-tue-I | 402 | Week 17 - Tues | Exod 33:7-11; 34:5-9, 28 | Ps 103:6-7, 8-9, 10-11, 12-13 |  | Matt 13:36-43
+ot17-wed-I | 403 | Week 17 - Wed | Exod 34:29-35 | Ps 99:5, 6, 7, 9 |  | Matt 13:44-46
+ot17-thu-I | 404 | Week 17 - Thurs | Exod 40:16-21, 34-38 | Ps 84:3, 4, 5-6, 8, 11 |  | Matt 13:47-53
+ot17-fri-I | 405 | Week 17 - Fri | Lev 23:1, 4-11, 15-16, 27, 34-37 | Ps 81:3-4, 5-6, 10-11 |  | Matt 13:54-58
+ot17-sat-I | 406 | Week 17 - Sat | Lev 25:1, 8-17 | Ps 67:2-3, 5, 7-8 |  | Matt 14:1-12
+ot18-mon-I | 407 | Week 18 - Mon | Num 11:4-15 | Ps 81:12-13, 14-15, 16-17 |  | Matt 14:13-21
+ot18-tue-I | 408 | Week 18 - Tues | Num 12:1-13 | Ps 51:3-4, 5-6, 6-7, 12-13 |  | Matt 14:22-36
+ot18-wed-I | 409 | Week 18 - Wed | Num 13:1-2, 25-14:1, 26-29, 34-35 | Ps 106:6-7, 13-14, 21-22, 23 |  | Matt 15:21-28
+ot18-thu-I | 410 | Week 18 - Thurs | Num 20:1-13 | Ps 95:1-2, 6-7, 8-9 |  | Matt 16:13-23
+ot18-fri-I | 411 | Week 18 - Fri | Deut 4:32-40 | Ps 77:12-13, 14-15, 16, 21 |  | Matt 16:24-28
+ot18-sat-I | 412 | Week 18 - Sat | Deut 6:4-13 | Ps 18:2-3, 3-4, 47, 51 |  | Matt 17:14-20
+ot19-mon-I | 413 | Week 19 - Mon | Deut 10:12-22 | Ps 147:12-13, 14-15, 19-20 |  | Matt 17:22-27
+ot19-tue-I | 414 | Week 19 - Tues | Deut 31:1-8 | Deut 32:3-4, 7, 8, 9, 12 |  | Matt 18:1-5, 10, 12-14
+ot19-wed-I | 415 | Week 19 - Wed | Deut 34:1-12 | Ps 66:1-3, 5, 8, 16-17 |  | Matt 18:15-20
+ot19-thu-I | 416 | Week 19 - Thurs | Josh 3:7-10, 11, 13-17 | Ps 114:1-2, 3-4, 5-6 |  | Matt 18:21-19:1
+ot19-fri-I | 417 | Week 19 - Fri | Josh 24:1-13 | Ps 136:1-3, 16-18, 21-22, 24 |  | Matt 19:3-12
+ot19-sat-I | 418 | Week 19 - Sat | Josh 24:14-29 | Ps 16:1-2, 5, 7-8, 11 |  | Matt 19:13-15
+ot20-mon-I | 419 | Week 20 - Mon | Judg 2:11-19 | Ps 106:34-35, 36-37, 39-40, 43, 44 |  | Matt 19:16-22
+ot20-tue-I | 420 | Week 20 - Tues | Judg 6:11-24 | Ps 85:9, 11-12, 13-14 |  | Matt 19:23-30
+ot20-wed-I | 421 | Week 20 - Wed | Judg 9:6-15 | Ps 21:2-3, 4-5, 6-7 |  | Matt 20:1-16
+ot20-thu-I | 422 | Week 20 - Thurs | Judg 11:29-39 | Ps 40:5, 7-8, 8-9, 10 |  | Matt 22:1-14
+ot20-fri-I | 423 | Week 20 - Fri | Ruth 1:1, 3-6, 14-16, 22 | Ps 146:5-6, 6-7, 8-9, 9-10 |  | Matt 22:34-40
+ot20-sat-I | 424 | Week 20 - Sat | Ruth 2:1-3, 8-11; 4:13-17 | Ps 128:1-2, 3, 4, 5 |  | Matt 23:1-12
+ot21-mon-I | 425 | Week 21 - Mon | 1 Thess 1:1-5, 8-10 | Ps 149:1-2, 3-4, 5-6, 9 |  | Matt 23:13-22
+ot21-tue-I | 426 | Week 21 - Tues | 1 Thess 2:1-8 | Ps 139:1-3, 4-6 |  | Matt 23:23-26
+ot21-wed-I | 427 | Week 21 - Wed | 1 Thess 2:9-13 | Ps 139:7-8, 9-10, 11-12 |  | Matt 23:27-32
+ot21-thu-I | 428 | Week 21 - Thurs | 1 Thess 3:7-13 | Ps 90:3-4, 12-13, 14, 17 |  | Matt 24:42-51
+ot21-fri-I | 429 | Week 21 - Fri | 1 Thess 4:1-8 | Ps 97:1, 2, 5-6, 10, 11-12 |  | Matt 25:1-13
+ot21-sat-I | 430 | Week 21 - Sat | 1 Thess 4:9-11 | Ps 98:1, 7-8, 9 |  | Matt 25:14-30
+ot22-mon-I | 431 | Week 22 - Mon | 1 Thess 4:13-18 | Ps 96:1, 3, 4-5, 11-12, 13 |  | Luke 4:16-30
+ot22-tue-I | 432 | Week 22 - Tues | 1 Thess 5:1-6, 9-11 | Ps 27:1, 4, 13-14 |  | Luke 4:31-37
+ot22-wed-I | 433 | Week 22 - Wed | Col 1:1-8 | Ps 52:10, 11 |  | Luke 4:38-44
+ot22-thu-I | 434 | Week 22 - Thurs | Col 1:9-14 | Ps 98:2-3, 3-4, 5-6 |  | Luke 5:1-11
+ot22-fri-I | 435 | Week 22 - Fri | Col 1:15-20 | Ps 100:1-2, 3, 4, 5 |  | Luke 5:33-39
+ot22-sat-I | 436 | Week 22 - Sat | Col 1:21-23 | Ps 54:3-4, 6, 8 |  | Luke 6:1-5
+ot23-mon-I | 437 | Week 23 - Mon | Col 1:24-2:3 | Ps 62:6-7, 9 |  | Luke 6:6-11
+ot23-tue-I | 438 | Week 23 - Tues | Col 2:6-15 | Ps 145:1-2, 8-9, 10-11 |  | Luke 6:12-19
+ot23-wed-I | 439 | Week 23 - Wed | Col 3:1-11 | Ps 145:2-3, 10-11, 12-13 |  | Luke 6:20-26
+ot23-thu-I | 440 | Week 23 - Thurs | Col 3:12-17 | Ps 150:1-2, 3-4, 5-6 |  | Luke 6:27-38
+ot23-fri-I | 441 | Week 23 - Fri | 1 Tim 1:1-2, 12-14 | Ps 16:1-2, 5, 7-8, 11 |  | Luke 6:39-42
+ot23-sat-I | 442 | Week 23 - Sat | 1 Tim 1:15-17 | Ps 113:1-2, 3-4, 5, 6-7 |  | Luke 6:43-49
+ot24-mon-I | 443 | Week 24 - Mon | 1 Tim 2:1-8 | Ps 28:2, 7, 8-9 |  | Luke 7:1-10
+ot24-tue-I | 444 | Week 24 - Tues | 1 Tim 3:1-13 | Ps 101:1-2, 2-3, 5, 6 |  | Luke 7:11-17
+ot24-wed-I | 445 | Week 24 - Wed | 1 Tim 3:14-16 | Ps 111:1-2, 3-4, 5-6 |  | Luke 7:31-35
+ot24-thu-I | 446 | Week 24 - Thurs | 1 Tim 4:12-16 | Ps 111:7-8, 9, 10 |  | Luke 7:36-50
+ot24-fri-I | 447 | Week 24 - Fri | 1 Tim 6:2-12 | Ps 49:6-7, 8-10, 17-18, 19-20 |  | Luke 8:1-3
+ot24-sat-I | 448 | Week 24 - Sat | 1 Tim 6:13-16 | Ps 100:1-2, 3, 4, 5 |  | Luke 8:4-15
+ot25-mon-I | 449 | Week 25 - Mon | Ezra 1:1-6 | Ps 126:1-2, 2-3, 4-5, 6 |  | Luke 8:16-18
+ot25-tue-I | 450 | Week 25 - Tues | Ezra 6:7-8, 12, 14-20 | Ps 122:1-2, 3-4, 4-5 |  | Luke 8:19-21
+ot25-wed-I | 451 | Week 25 - Wed | Ezra 9:5-9 | Tob 13:2, 3-4, 6, 7, 10 |  | Luke 9:1-6
+ot25-thu-I | 452 | Week 25 - Thurs | Hag 1:1-8 | Ps 149:1-2, 3-4, 5-6, 9 |  | Luke 9:7-9
+ot25-fri-I | 453 | Week 25 - Fri | Hag 2:1-9 | Ps 43:1, 2, 3, 4 |  | Luke 9:18-22
+ot25-sat-I | 454 | Week 25 - Sat | Zech 2:5-9, 14-15 | Jer 31:10, 11-12, 13 |  | Luke 9:43-45
+ot26-mon-I | 455 | Week 26 - Mon | Zech 8:1-8 | Ps 102:16-18, 19-21, 29, 22-23 |  | Luke 9:46-50
+ot26-tue-I | 456 | Week 26 - Tues | Zech 8:20-23 | Ps 87:1-3, 4-5, 6-7 |  | Luke 9:51-56
+ot26-wed-I | 457 | Week 26 - Wed | Neh 2:1-8 | Ps 137:1-2, 3, 4-5, 6 |  | Luke 9:57-62
+ot26-thu-I | 458 | Week 26 - Thurs | Neh 8:1-4, 5-6, 7-12 | Ps 19:8, 9, 10, 11 |  | Luke 10:1-12
+ot26-fri-I | 459 | Week 26 - Fri | Bar 1:15-22 | Ps 79:1-2, 3-5, 8, 9 |  | Luke 10:13-16
+ot26-sat-I | 460 | Week 26 - Sat | Bar 4:5-12, 27-29 | Ps 69:33-35, 36-37 |  | Luke 10:17-24
+ot27-mon-I | 461 | Week 27 - Mon | Jonah 1:1-2:2, 11 | Jonah 2:3, 4, 5, 8 |  | Luke 10:25-37
+ot27-tue-I | 462 | Week 27 - Tues | Jonah 3:1-10 | Ps 130:1-2, 3-4, 7-8 |  | Luke 10:38-42
+ot27-wed-I | 463 | Week 27 - Wed | Jonah 4:1-11 | Ps 86:3-4, 5-6, 9-10 |  | Luke 11:1-4
+ot27-thu-I | 464 | Week 27 - Thurs | Mal 3:13-20 | Ps 1:1-2, 3, 4, 6 |  | Luke 11:5-13
+ot27-fri-I | 465 | Week 27 - Fri | Joel 1:13-15; 2:1-2 | Ps 9:2-3, 6, 16, 8-9 |  | Luke 11:15-26
+ot27-sat-I | 466 | Week 27 - Sat | Joel 4:12-21 | Ps 97:1-2, 5-6, 11-12 |  | Luke 11:27-28
+ot28-mon-I | 467 | Week 28 - Mon | Rom 1:1-7 | Ps 98:1, 2-3, 3-4 |  | Luke 11:29-32
+ot28-tue-I | 468 | Week 28 - Tues | Rom 1:16-25 | Ps 19:2-3, 4-5 |  | Luke 11:37-41
+ot28-wed-I | 469 | Week 28 - Wed | Rom 2:1-11 | Ps 62:2-3, 6-7, 9 |  | Luke 11:42-46
+ot28-thu-I | 470 | Week 28 - Thurs | Rom 3:21-30 | Ps 130:1-2, 3-4, 5-6 |  | Luke 11:47-54
+ot28-fri-I | 471 | Week 28 - Fri | Rom 4:1-8 | Ps 32:1-2, 5, 11 |  | Luke 12:1-7
+ot28-sat-I | 472 | Week 28 - Sat | Rom 4:13, 16-18 | Ps 105:6-7, 8-9, 42-43 |  | Luke 12:8-12
+ot29-mon-I | 473 | Week 29 - Mon | Rom 4:20-25 | Luke 1:69-70, 71-72, 73-75 |  | Luke 12:13-21
+ot29-tue-I | 474 | Week 29 - Tues | Rom 5:12, 15, 17-19, 20-21 | Ps 40:7-8, 8-9, 10, 17 |  | Luke 12:35-38
+ot29-wed-I | 475 | Week 29 - Wed | Rom 6:12-18 | Ps 124:1-3, 4-6, 7-8 |  | Luke 12:39-48
+ot29-thu-I | 476 | Week 29 - Thurs | Rom 6:19-23 | Ps 1:1-2, 3, 4, 6 |  | Luke 12:49-53
+ot29-fri-I | 477 | Week 29 - Fri | Rom 7:18-25 | Ps 119:66, 68, 76, 77, 93, 94 |  | Luke 12:54-59
+ot29-sat-I | 478 | Week 29 - Sat | Rom 8:1-11 | Ps 24:1-2, 3-4, 5-6 |  | Luke 13:1-9
+ot30-mon-I | 479 | Week 30 - Mon | Rom 8:12-17 | Ps 68:2, 4, 6-7, 20-21 |  | Luke 13:10-17
+ot30-tue-I | 480 | Week 30 - Tues | Rom 8:18-25 | Ps 126:1-2, 2-3, 4-5, 6 |  | Luke 13:18-21
+ot30-wed-I | 481 | Week 30 - Wed | Rom 8:26-30 | Ps 13:4-5, 6 |  | Luke 13:22-30
+ot30-thu-I | 482 | Week 30 - Thurs | Rom 8:31-39 | Ps 109:21-22, 26-27, 30-31 |  | Luke 13:31-35
+ot30-fri-I | 483 | Week 30 - Fri | Rom 9:1-5 | Ps 147:12-13, 14-15, 19-20 |  | Luke 14:1-6
+ot30-sat-I | 484 | Week 30 - Sat | Rom 11:1-2, 11-12, 25-29 | Ps 94:12-13, 14-15, 17-18 |  | Luke 14:1, 7-11
+ot31-mon-I | 485 | Week 31 - Mon | Rom 11:29-36 | Ps 69:30-31, 33-34, 36-37 |  | Luke 14:12-14
+ot31-tue-I | 486 | Week 31 - Tues | Rom 12:5-16 | Ps 131:1, 2, 3 |  | Luke 14:15-24
+ot31-wed-I | 487 | Week 31 - Wed | Rom 13:8-10 | Ps 112:1-2, 4-5, 9 |  | Luke 14:25-33
+ot31-thu-I | 488 | Week 31 - Thurs | Rom 14:7-12 | Ps 27:1, 4, 13-14 |  | Luke 15:1-10
+ot31-fri-I | 489 | Week 31 - Fri | Rom 15:14-21 | Ps 98:1, 2-3, 3-4 |  | Luke 16:1-8
+ot31-sat-I | 490 | Week 31 - Sat | Rom 16:3-9, 16, 22-27 | Ps 145:2-3, 4-5, 10-11 |  | Luke 16:9-15
+ot32-mon-I | 491 | Week 32 - Mon | Wis 1:1-7 | Ps 139:1-3, 4-6, 7-8, 9-10 |  | Luke 17:1-6
+ot32-tue-I | 492 | Week 32 - Tues | Wis 2:23-3:9 | Ps 34:2-3, 16-17, 18-19 |  | Luke 17:7-10
+ot32-wed-I | 493 | Week 32 - Wed | Wis 6:1-11 | Ps 82:3-4, 6-7 |  | Luke 17:11-19
+ot32-thu-I | 494 | Week 32 - Thurs | Wis 7:22-8:1 | Ps 119:89, 90, 91, 130, 135, 175 |  | Luke 17:20-25
+ot32-fri-I | 495 | Week 32 - Fri | Wis 13:1-9 | Ps 19:2-3, 4-5 |  | Luke 17:26-37
+ot32-sat-I | 496 | Week 32 - Sat | Wis 18:14-16; 19:6-9 | Ps 105:2-3, 36-37, 42-43 |  | Luke 18:1-8
+ot33-mon-I | 497 | Week 33 - Mon | 1 Macc 1:10-15, 41-43, 54-57, 62-63 | Ps 119:53, 61, 134, 150, 155, 158 |  | Luke 18:35-43
+ot33-tue-I | 498 | Week 33 - Tues | 2 Macc 6:18-31 | Ps 3:2-3, 4-5, 6-7 |  | Luke 19:1-10
+ot33-wed-I | 499 | Week 33 - Wed | 2 Macc 7:1, 20-31 | Ps 17:1, 5-6, 8, 15 |  | Luke 19:11-28
+ot33-thu-I | 500 | Week 33 - Thurs | 1 Macc 2:15-29 | Ps 50:1-2, 5-6, 14-15 |  | Luke 19:41-44
+ot33-fri-I | 501 | Week 33 - Fri | 1 Macc 4:36-37, 52-59 | 1 Chr 29:10, 11, 11-12, 12 |  | Luke 19:45-48
+ot33-sat-I | 502 | Week 33 - Sat | 1 Macc 6:1-13 | Ps 9:2-3, 4, 6, 16, 19 |  | Luke 20:27-40
+ot34-mon-I | 503 | Week 34 - Mon | Dan 1:1-6, 8-20 | Dan 3:52, 53, 54, 55, 56 |  | Luke 21:1-4
+ot34-tue-I | 504 | Week 34 - Tues | Dan 2:31-45 | Dan 3:57, 58, 59, 60, 61 |  | Luke 21:5-11
+ot34-wed-I | 505 | Week 34 - Wed | Dan 5:1-6, 13-14, 16-17, 23-28 | Dan 3:62, 63, 64, 65, 66, 67 |  | Luke 21:12-19
+ot34-thu-I | 506 | Week 34 - Thurs | Dan 6:12-28 | Dan 3:68, 69, 70, 71, 72, 73, 74 |  | Luke 21:20-28
+ot34-fri-I | 507 | Week 34 - Fri | Dan 7:2-14 | Dan 3:75, 76, 77, 78, 79, 80, 81 |  | Luke 21:29-33
+ot34-sat-I | 508 | Week 34 - Sat | Dan 7:15-27 | Dan 3:82, 83, 84, 85, 86, 87 |  | Luke 21:34-36
+ot1-mon-II | 305 | Week 1 - Mon | 1 Sam 1:1-8 | Ps 116:12-13, 14-17, 18-19 |  | Mark 1:14-20
+ot1-tue-II | 306 | Week 1 - Tues | 1 Sam 1:9-20 | 1 Sam 2:1, 4-5, 6-7, 8 |  | Mark 1:21-28
+ot1-wed-II | 307 | Week 1 - Wed | 1 Sam 3:1-10, 19-20 | Ps 40:2, 5, 7-8, 8-9, 10 |  | Mark 1:29-39
+ot1-thu-II | 308 | Week 1 - Thurs | 1 Sam 4:1-11 | Ps 44:10-11, 14-15, 24-25 |  | Mark 1:40-45
+ot1-fri-II | 309 | Week 1 - Fri | 1 Sam 8:4-7, 10-22 | Ps 89:16-17, 18-19 |  | Mark 2:1-12
+ot1-sat-II | 310 | Week 1 - Sat | 1 Sam 9:1-4, 17-19; 10:1 | Ps 21:2-3, 4-5, 6-7 |  | Mark 2:13-17
+ot2-mon-II | 311 | Week 2 - Mon | 1 Sam 15:16-23 | Ps 50:8-9, 16-17, 21, 23 |  | Mark 2:18-22
+ot2-tue-II | 312 | Week 2 - Tues | 1 Sam 16:1-13 | Ps 89:20, 21-22, 27-28 |  | Mark 2:23-28
+ot2-wed-II | 313 | Week 2 - Wed | 1 Sam 17:32-33, 37, 40-51 | Ps 144:1, 2, 9-10 |  | Mark 3:1-6
+ot2-thu-II | 314 | Week 2 - Thurs | 1 Sam 18:6-9; 19:1-7 | Ps 56:2-3, 9-10, 10-11, 12-13 |  | Mark 3:7-12
+ot2-fri-II | 315 | Week 2 - Fri | 1 Sam 24:3-21 | Ps 57:2, 3-4, 6, 11 |  | Mark 3:13-19
+ot2-sat-II | 316 | Week 2 - Sat | 2 Sam 1:1-4, 11-12, 19, 23-27 | Ps 80:2-3, 5-7 |  | Mark 3:20-21
+ot3-mon-II | 317 | Week 3 - Mon | 2 Sam 5:1-7, 10 | Ps 89:20, 21-22, 25-26 |  | Mark 3:22-30
+ot3-tue-II | 318 | Week 3 - Tues | 2 Sam 6:12-15, 17-19 | Ps 24:7, 8, 9, 10 |  | Mark 3:31-35
+ot3-wed-II | 319 | Week 3 - Wed | 2 Sam 7:4-17 | Ps 89:4-5, 27-28, 29-30 |  | Mark 4:1-20
+ot3-thu-II | 320 | Week 3 - Thurs | 2 Sam 7:18-19, 24-29 | Ps 132:1-2, 3-5, 11, 12, 13-14 |  | Mark 4:21-25
+ot3-fri-II | 321 | Week 3 - Fri | 2 Sam 11:1-4, 5-10, 13-17 | Ps 51:3-4, 5-6, 6-7, 10-11 |  | Mark 4:26-34
+ot3-sat-II | 322 | Week 3 - Sat | 2 Sam 12:1-7, 10-17 | Ps 51:12-13, 14-15, 16-17 |  | Mark 4:35-41
+ot4-mon-II | 323 | Week 4 - Mon | 2 Sam 15:13-14, 30; 16:5-13 | Ps 3:2-3, 4-5, 6-7 |  | Mark 5:1-20
+ot4-tue-II | 324 | Week 4 - Tues | 2 Sam 18:9-10, 14, 24-25, 30-19:3 | Ps 86:1-2, 3-4, 5-6 |  | Mark 5:21-43
+ot4-wed-II | 325 | Week 4 - Wed | 2 Sam 24:2, 9-17 | Ps 32:1-2, 5, 6, 7 |  | Mark 6:1-6
+ot4-thu-II | 326 | Week 4 - Thurs | 1 Kgs 2:1-4, 10-12 | 1 Chr 29:10, 11, 11-12, 12 |  | Mark 6:7-13
+ot4-fri-II | 327 | Week 4 - Fri | Sir 47:2-11 | Ps 18:31, 47, 50, 51 |  | Mark 6:14-29
+ot4-sat-II | 328 | Week 4 - Sat | 1 Kgs 3:4-13 | Ps 119:9, 10, 11, 12, 13, 14 |  | Mark 6:30-34
+ot5-mon-II | 329 | Week 5 - Mon | 1 Kgs 8:1-7, 9-13 | Ps 132:6-7, 8-10 |  | Mark 6:53-56
+ot5-tue-II | 330 | Week 5 - Tues | 1 Kgs 8:22-23, 27-30 | Ps 84:3, 4, 5, 10, 11 |  | Mark 7:1-13
+ot5-wed-II | 331 | Week 5 - Wed | 1 Kgs 10:1-10 | Ps 37:5-6, 30-31, 39-40 |  | Mark 7:14-23
+ot5-thu-II | 332 | Week 5 - Thurs | 1 Kgs 11:4-13 | Ps 106:3-4, 35-36, 37, 40 |  | Mark 7:24-30
+ot5-fri-II | 333 | Week 5 - Fri | 1 Kgs 11:29-32; 12:19 | Ps 81:10-11, 12-13, 14-15 |  | Mark 7:31-37
+ot5-sat-II | 334 | Week 5 - Sat | 1 Kgs 12:26-32; 13:33-34 | Ps 106:6-7, 19-20, 21-22 |  | Mark 8:1-10
+ot6-mon-II | 335 | Week 6 - Mon | Jas 1:1-11 | Ps 119:67, 68, 71, 72, 75, 76 |  | Mark 8:11-13
+ot6-tue-II | 336 | Week 6 - Tues | Jas 1:12-18 | Ps 94:12-13, 14-15, 18-19 |  | Mark 8:14-21
+ot6-wed-II | 337 | Week 6 - Wed | Jas 1:19-27 | Ps 15:2-3, 3-4, 5 |  | Mark 8:22-26
+ot6-thu-II | 338 | Week 6 - Thurs | Jas 2:1-9 | Ps 34:2-3, 4-5, 6-7 |  | Mark 8:27-33
+ot6-fri-II | 339 | Week 6 - Fri | Jas 2:14-24, 26 | Ps 112:1-2, 3-4, 5-6 |  | Mark 8:34-9:1
+ot6-sat-II | 340 | Week 6 - Sat | Jas 3:1-10 | Ps 12:2-3, 4-5, 7-8 |  | Mark 9:2-13
+ot7-mon-II | 341 | Week 7 - Mon | Jas 3:13-18 | Ps 19:8, 9, 10, 15 |  | Mark 9:14-29
+ot7-tue-II | 342 | Week 7 - Tues | Jas 4:1-10 | Ps 55:7-8, 9-10, 10-11, 23 |  | Mark 9:30-37
+ot7-wed-II | 343 | Week 7 - Wed | Jas 4:13-17 | Ps 49:2-3, 6-7, 8-10, 11 |  | Mark 9:38-40
+ot7-thu-II | 344 | Week 7 - Thurs | Jas 5:1-6 | Ps 49:14-15, 15-16, 17-18, 19-20 |  | Mark 9:41-50
+ot7-fri-II | 345 | Week 7 - Fri | Jas 5:9-12 | Ps 103:1-2, 3-4, 8-9, 11-12 |  | Mark 10:1-12
+ot7-sat-II | 346 | Week 7 - Sat | Jas 5:13-20 | Ps 141:1-2, 3, 8 |  | Mark 10:13-16
+ot8-mon-II | 347 | Week 8 - Mon | 1 Pet 1:3-9 | Ps 111:1-2, 5-6, 9, 10 |  | Mark 10:17-27
+ot8-tue-II | 348 | Week 8 - Tues | 1 Pet 1:10-16 | Ps 98:1, 2-3, 3-4 |  | Mark 10:28-31
+ot8-wed-II | 349 | Week 8 - Wed | 1 Pet 1:18-25 | Ps 147:12-13, 14-15, 19-20 |  | Mark 10:32-45
+ot8-thu-II | 350 | Week 8 - Thurs | 1 Pet 2:2-5, 9-12 | Ps 100:2, 3, 4, 5 |  | Mark 10:46-52
+ot8-fri-II | 351 | Week 8 - Fri | 1 Pet 4:7-13 | Ps 96:10, 11-12, 13 |  | Mark 11:11-26
+ot8-sat-II | 352 | Week 8 - Sat | Jude 17, 20-25 | Ps 63:2, 3-4, 5-6 |  | Mark 11:27-33
+ot9-mon-II | 353 | Week 9 - Mon | 2 Pet 1:2-7 | Ps 91:1-2, 14-15, 15-16 |  | Mark 12:1-12
+ot9-tue-II | 354 | Week 9 - Tues | 2 Pet 3:12-15, 17-18 | Ps 90:2, 3-4, 10, 14, 16 |  | Mark 12:13-17
+ot9-wed-II | 355 | Week 9 - Wed | 2 Tim 1:1-3, 6-12 | Ps 123:1-2, 2 |  | Mark 12:18-27
+ot9-thu-II | 356 | Week 9 - Thurs | 2 Tim 2:8-15 | Ps 25:4-5, 8-9, 10, 14 |  | Mark 12:28-34
+ot9-fri-II | 357 | Week 9 - Fri | 2 Tim 3:10-17 | Ps 119:157, 160, 161, 165, 166, 168 |  | Mark 12:35-37
+ot9-sat-II | 358 | Week 9 - Sat | 2 Tim 4:1-8 | Ps 71:8-9, 14-15, 16-17, 22 |  | Mark 12:38-44
+ot10-mon-II | 359 | Week 10 - Mon | 1 Kgs 17:1-6 | Ps 121:1-2, 3-4, 5-6, 7-8 |  | Matt 5:1-12
+ot10-tue-II | 360 | Week 10 - Tues | 1 Kgs 17:7-16 | Ps 4:2-3, 4-5, 7-8 |  | Matt 5:13-16
+ot10-wed-II | 361 | Week 10 - Wed | 1 Kgs 18:20-39 | Ps 16:1-2, 4, 5, 8, 11 |  | Matt 5:17-19
+ot10-thu-II | 362 | Week 10 - Thurs | 1 Kgs 18:41-46 | Ps 65:10, 11, 12-13 |  | Matt 5:20-26
+ot10-fri-II | 363 | Week 10 - Fri | 1 Kgs 19:9, 11-16 | Ps 27:7-8, 8-9, 13-14 |  | Matt 5:27-32
+ot10-sat-II | 364 | Week 10 - Sat | 1 Kgs 19:19-21 | Ps 16:1-2, 5, 7-8, 9-10 |  | Matt 5:33-37
+ot11-mon-II | 365 | Week 11 - Mon | 1 Kgs 21:1-16 | Ps 5:2-3, 4-6, 6-7 |  | Matt 5:38-42
+ot11-tue-II | 366 | Week 11 - Tues | 1 Kgs 21:17-29 | Ps 51:3-4, 5-6, 11, 16 |  | Matt 5:43-48
+ot11-wed-II | 367 | Week 11 - Wed | 2 Kgs 2:1, 6-14 | Ps 31:20, 21, 24 |  | Matt 6:1-6, 16-18
+ot11-thu-II | 368 | Week 11 - Thurs | Sir 48:1-14 | Ps 97:1-2, 3-4, 5-6, 7 |  | Matt 6:7-15
+ot11-fri-II | 369 | Week 11 - Fri | 2 Kgs 11:1-4, 9-18, 20 | Ps 132:11, 12, 13-14, 17-18 |  | Matt 6:19-23
+ot11-sat-II | 370 | Week 11 - Sat | 2 Chr 24:17-25 | Ps 89:4-5, 29-30, 31-32, 33-34 |  | Matt 6:24-34
+ot12-mon-II | 371 | Week 12 - Mon | 2 Kgs 17:5-8, 13-15, 18 | Ps 60:3, 4-5, 12-13 |  | Matt 7:1-5
+ot12-tue-II | 372 | Week 12 - Tues | 2 Kgs 19:9-11, 14-21, 31-35, 36 | Ps 48:2-3, 3-4, 10-11 |  | Matt 7:6, 12-14
+ot12-wed-II | 373 | Week 12 - Wed | 2 Kgs 22:8-13; 23:1-3 | Ps 119:33, 34, 35, 36, 37, 40 |  | Matt 7:15-20
+ot12-thu-II | 374 | Week 12 - Thurs | 2 Kgs 24:8-17 | Ps 79:1-2, 3-5, 8, 9 |  | Matt 7:21-29
+ot12-fri-II | 375 | Week 12 - Fri | 2 Kgs 25:1-12 | Ps 137:1-2, 3, 4-5, 6 |  | Matt 8:1-4
+ot12-sat-II | 376 | Week 12 - Sat | Lam 2:2, 10-14, 18-19 | Ps 74:1-2, 3-5, 6-7, 20-21 |  | Matt 8:5-17
+ot13-mon-II | 377 | Week 13 - Mon | Amos 2:6-10, 13-16 | Ps 50:16-17, 18-19, 20-21, 22-23 |  | Matt 8:18-22
+ot13-tue-II | 378 | Week 13 - Tues | Amos 3:1-8; 4:11-12 | Ps 5:4-6, 6-7, 8 |  | Matt 8:23-27
+ot13-wed-II | 379 | Week 13 - Wed | Amos 5:14-15, 21-24 | Ps 50:7, 8-9, 10-11, 12-13, 16-17 |  | Matt 8:28-34
+ot13-thu-II | 380 | Week 13 - Thurs | Amos 7:10-17 | Ps 19:8, 9, 10, 11 |  | Matt 9:1-8
+ot13-fri-II | 381 | Week 13 - Fri | Amos 8:4-6, 9-12 | Ps 119:2, 10, 20, 30, 40, 131 |  | Matt 9:9-13
+ot13-sat-II | 382 | Week 13 - Sat | Amos 9:11-15 | Ps 85:9, 10, 11-12, 13-14 |  | Matt 9:14-17
+ot14-mon-II | 383 | Week 14 - Mon | Hos 2:16, 17-18, 21-22 | Ps 145:2-3, 4-5, 6-7, 8-9 |  | Matt 9:18-26
+ot14-tue-II | 384 | Week 14 - Tues | Hos 8:4-7, 11-13 | Ps 115:3-4, 5-6, 7, 8, 9-10 |  | Matt 9:32-38
+ot14-wed-II | 385 | Week 14 - Wed | Hos 10:1-3, 7-8, 12 | Ps 105:2-3, 4-5, 6-7 |  | Matt 10:1-7
+ot14-thu-II | 386 | Week 14 - Thurs | Hos 11:1-4, 8-9 | Ps 80:2, 3, 15-16 |  | Matt 10:7-15
+ot14-fri-II | 387 | Week 14 - Fri | Hos 14:2-10 | Ps 51:3-4, 8-9, 12-13, 14, 17 |  | Matt 10:16-23
+ot14-sat-II | 388 | Week 14 - Sat | Isa 6:1-8 | Ps 93:1, 1-2, 5 |  | Matt 10:24-33
+ot15-mon-II | 389 | Week 15 - Mon | Isa 1:10-17 | Ps 50:8-9, 16-17, 21, 23 |  | Matt 10:34-11:1
+ot15-tue-II | 390 | Week 15 - Tues | Isa 7:1-9 | Ps 48:2-3, 3-4, 5-6, 7-8 |  | Matt 11:20-24
+ot15-wed-II | 391 | Week 15 - Wed | Isa 10:5-7, 13-16 | Ps 94:5-6, 7-8, 9-10, 14-15 |  | Matt 11:25-27
+ot15-thu-II | 392 | Week 15 - Thurs | Isa 26:7-9, 12, 16-19 | Ps 102:13-14, 15, 16-18, 19-21 |  | Matt 11:28-30
+ot15-fri-II | 393 | Week 15 - Fri | Isa 38:1-6, 21-22, 7-8 | Isa 38:10, 11, 12, 16 |  | Matt 12:1-8
+ot15-sat-II | 394 | Week 15 - Sat | Mic 2:1-5 | Ps 10:1-2, 3-4, 7-8, 14 |  | Matt 12:14-21
+ot16-mon-II | 395 | Week 16 - Mon | Mic 6:1-4, 6-8 | Ps 50:5-6, 8-9, 16-17, 21, 23 |  | Matt 12:38-42
+ot16-tue-II | 396 | Week 16 - Tues | Mic 7:14-15, 18-20 | Ps 85:2-4, 5-6, 7-8 |  | Matt 12:46-50
+ot16-wed-II | 397 | Week 16 - Wed | Jer 1:1, 4-10 | Ps 71:1-2, 3-4, 5-6, 15, 17 |  | Matt 13:1-9
+ot16-thu-II | 398 | Week 16 - Thurs | Jer 2:1-3, 7-8, 12-13 | Ps 36:6-7, 8-9, 10-11 |  | Matt 13:10-17
+ot16-fri-II | 399 | Week 16 - Fri | Jer 3:14-17 | Jer 31:10, 11-12, 13 |  | Matt 13:18-23
+ot16-sat-II | 400 | Week 16 - Sat | Jer 7:1-11 | Ps 84:3, 4, 5-6, 8, 11 |  | Matt 13:24-30
+ot17-mon-II | 401 | Week 17 - Mon | Jer 13:1-11 | Deut 32:18-19, 20, 21 |  | Matt 13:31-35
+ot17-tue-II | 402 | Week 17 - Tues | Jer 14:17-22 | Ps 79:8, 9, 11, 13 |  | Matt 13:36-43
+ot17-wed-II | 403 | Week 17 - Wed | Jer 15:10, 16-21 | Ps 59:2-3, 4, 10-11, 17, 18 |  | Matt 13:44-46
+ot17-thu-II | 404 | Week 17 - Thurs | Jer 18:1-6 | Ps 146:1-2, 3-4, 5-6 |  | Matt 13:47-53
+ot17-fri-II | 405 | Week 17 - Fri | Jer 26:1-9 | Ps 69:5, 8-10, 14 |  | Matt 13:54-58
+ot17-sat-II | 406 | Week 17 - Sat | Jer 26:11-16, 24 | Ps 69:15-16, 30-31, 33-34 |  | Matt 14:1-12
+ot18-mon-II | 407 | Week 18 - Mon | Jer 28:1-17 | Ps 119:29, 43, 79, 80, 95, 102 |  | Matt 14:13-21
+ot18-tue-II | 408 | Week 18 - Tues | Jer 30:1-2, 12-15, 18-22 | Ps 102:16-18, 19-21, 29, 22-23 |  | Matt 14:22-36
+ot18-wed-II | 409 | Week 18 - Wed | Jer 31:1-7 | Jer 31:10, 11-12, 13 |  | Matt 15:21-28
+ot18-thu-II | 410 | Week 18 - Thurs | Jer 31:31-34 | Ps 51:12-13, 14-15, 18-19 |  | Matt 16:13-23
+ot18-fri-II | 411 | Week 18 - Fri | Nah 2:1, 3; 3:1-3, 6-7 | Deut 32:35-36, 39, 41 |  | Matt 16:24-28
+ot18-sat-II | 412 | Week 18 - Sat | Hab 1:12-2:4 | Ps 9:8-9, 10-11, 12-13 |  | Matt 17:14-20
+ot19-mon-II | 413 | Week 19 - Mon | Ezek 1:2-5, 24-28 | Ps 148:1-2, 11-12, 13, 14 |  | Matt 17:22-27
+ot19-tue-II | 414 | Week 19 - Tues | Ezek 2:8-3:4 | Ps 119:14, 24, 72, 103, 111, 131 |  | Matt 18:1-5, 10, 12-14
+ot19-wed-II | 415 | Week 19 - Wed | Ezek 9:1-7; 10:18-22 | Ps 113:1-2, 3-4, 5-6 |  | Matt 18:15-20
+ot19-thu-II | 416 | Week 19 - Thurs | Ezek 12:1-12 | Ps 78:56-57, 58-59, 61-62 |  | Matt 18:21-19:1
+ot19-fri-II | 417 | Week 19 - Fri | Ezek 16:1-15, 60, 63 | Isa 12:2-3, 4, 5-6 |  | Matt 19:3-12
+ot19-sat-II | 418 | Week 19 - Sat | Ezek 18:1-10, 13, 30-32 | Ps 51:12-13, 14-15, 18-19 |  | Matt 19:13-15
+ot20-mon-II | 419 | Week 20 - Mon | Ezek 24:15-23 | Deut 32:18-19, 20, 21 |  | Matt 19:16-22
+ot20-tue-II | 420 | Week 20 - Tues | Ezek 28:1-10 | Deut 32:26-27, 27-28, 30, 35-36 |  | Matt 19:23-30
+ot20-wed-II | 421 | Week 20 - Wed | Ezek 34:1-11 | Ps 23:1-3, 3-4, 5, 6 |  | Matt 20:1-16
+ot20-thu-II | 422 | Week 20 - Thurs | Ezek 36:23-28 | Ps 51:12-13, 14-15, 18-19 |  | Matt 22:1-14
+ot20-fri-II | 423 | Week 20 - Fri | Ezek 37:1-14 | Ps 107:2-3, 4-5, 6-7, 8-9 |  | Matt 22:34-40
+ot20-sat-II | 424 | Week 20 - Sat | Ezek 43:1-7 | Ps 85:9, 10, 11-12, 13-14 |  | Matt 23:1-12
+ot21-mon-II | 425 | Week 21 - Mon | 2 Thess 1:1-5, 11-12 | Ps 96:1-2, 2-3, 4-5 |  | Matt 23:13-22
+ot21-tue-II | 426 | Week 21 - Tues | 2 Thess 2:1-3, 14-17 | Ps 96:10, 11-12, 13 |  | Matt 23:23-26
+ot21-wed-II | 427 | Week 21 - Wed | 2 Thess 3:6-10, 16-18 | Ps 128:1-2, 4-5 |  | Matt 23:27-32
+ot21-thu-II | 428 | Week 21 - Thurs | 1 Cor 1:1-9 | Ps 145:2-3, 4-5, 6-7 |  | Matt 24:42-51
+ot21-fri-II | 429 | Week 21 - Fri | 1 Cor 1:17-25 | Ps 33:1-2, 4-5, 10-11 |  | Matt 25:1-13
+ot21-sat-II | 430 | Week 21 - Sat | 1 Cor 1:26-31 | Ps 33:12-13, 18-19, 20-21 |  | Matt 25:14-30
+ot22-mon-II | 431 | Week 22 - Mon | 1 Cor 2:1-5 | Ps 119:97, 98, 99, 100, 101, 102 |  | Luke 4:16-30
+ot22-tue-II | 432 | Week 22 - Tues | 1 Cor 2:10-16 | Ps 145:8-9, 10-11, 12-13, 13-14 |  | Luke 4:31-37
+ot22-wed-II | 433 | Week 22 - Wed | 1 Cor 3:1-9 | Ps 33:12-13, 14-15, 20-21 |  | Luke 4:38-44
+ot22-thu-II | 434 | Week 22 - Thurs | 1 Cor 3:18-23 | Ps 24:1-2, 3-4, 5-6 |  | Luke 5:1-11
+ot22-fri-II | 435 | Week 22 - Fri | 1 Cor 4:1-5 | Ps 37:3-4, 5-6, 27-28, 39-40 |  | Luke 5:33-39
+ot22-sat-II | 436 | Week 22 - Sat | 1 Cor 4:6-15 | Ps 145:17-18, 19-20, 21 |  | Luke 6:1-5
+ot23-mon-II | 437 | Week 23 - Mon | 1 Cor 5:1-8 | Ps 5:5-6, 7, 12 |  | Luke 6:6-11
+ot23-tue-II | 438 | Week 23 - Tues | 1 Cor 6:1-11 | Ps 149:1-2, 3-4, 5-6, 9 |  | Luke 6:12-19
+ot23-wed-II | 439 | Week 23 - Wed | 1 Cor 7:25-31 | Ps 45:11-12, 14-15, 16-17 |  | Luke 6:20-26
+ot23-thu-II | 440 | Week 23 - Thurs | 1 Cor 8:1-7, 11-13 | Ps 139:1-3, 13-14, 23-24 |  | Luke 6:27-38
+ot23-fri-II | 441 | Week 23 - Fri | 1 Cor 9:16-19, 22-27 | Ps 84:3, 4, 5-6, 12 |  | Luke 6:39-42
+ot23-sat-II | 442 | Week 23 - Sat | 1 Cor 10:14-22 | Ps 116:12-13, 17-18 |  | Luke 6:43-49
+ot24-mon-II | 443 | Week 24 - Mon | 1 Cor 11:17-26, 33 | Ps 40:7-8, 8-9, 10, 17 |  | Luke 7:1-10
+ot24-tue-II | 444 | Week 24 - Tues | 1 Cor 12:12-14, 27-31 | Ps 100:1-2, 3, 4, 5 |  | Luke 7:11-17
+ot24-wed-II | 445 | Week 24 - Wed | 1 Cor 12:31-13:13 | Ps 33:2-3, 4-5, 12, 22 |  | Luke 7:31-35
+ot24-thu-II | 446 | Week 24 - Thurs | 1 Cor 15:1-11 | Ps 118:1-2, 16, 17, 28 |  | Luke 7:36-50
+ot24-fri-II | 447 | Week 24 - Fri | 1 Cor 15:12-20 | Ps 17:1, 6-7, 8, 15 |  | Luke 8:1-3
+ot24-sat-II | 448 | Week 24 - Sat | 1 Cor 15:35-37, 42-49 | Ps 56:10-12, 13-14 |  | Luke 8:4-15
+ot25-mon-II | 449 | Week 25 - Mon | Prov 3:27-34 | Ps 15:2-3, 3-4, 5 |  | Luke 8:16-18
+ot25-tue-II | 450 | Week 25 - Tues | Prov 21:1-6, 10-13 | Ps 119:1, 27, 30, 34, 35, 44 |  | Luke 8:19-21
+ot25-wed-II | 451 | Week 25 - Wed | Prov 30:5-9 | Ps 119:29, 72, 89, 101, 104, 163 |  | Luke 9:1-6
+ot25-thu-II | 452 | Week 25 - Thurs | Eccl/Qoh 1:2-11 | Ps 90:3-4, 5-6, 12-13, 14, 17 |  | Luke 9:7-9
+ot25-fri-II | 453 | Week 25 - Fri | Eccl/Qoh 3:1-11 | Ps 144:1, 2, 3-4 |  | Luke 9:18-22
+ot25-sat-II | 454 | Week 25 - Sat | Eccl/Qoh 11:9-12:8 | Ps 90:3-4, 5-6, 12-13, 14, 17 |  | Luke 9:43-45
+ot26-mon-II | 455 | Week 26 - Mon | Job 1:6-22 | Ps 17:1, 2-3, 6-7 |  | Luke 9:46-50
+ot26-tue-II | 456 | Week 26 - Tues | Job 3:1-3, 11-17, 20-23 | Ps 88:2-3, 4-5, 6, 7-8 |  | Luke 9:51-56
+ot26-wed-II | 457 | Week 26 - Wed | Job 9:1-12, 14-16 | Ps 88:10-11, 12-13, 14-15 |  | Luke 9:57-62
+ot26-thu-II | 458 | Week 26 - Thurs | Job 19:21-27 | Ps 27:7-8, 8-9, 13-14 |  | Luke 10:1-12
+ot26-fri-II | 459 | Week 26 - Fri | Job 38:1, 12-21; 40:3-5 | Ps 139:1-3, 7-8, 9-10, 13-14 |  | Luke 10:13-16
+ot26-sat-II | 460 | Week 26 - Sat | Job 42:1-3, 5-6, 12-17 | Ps 119:66, 71, 75, 91, 125, 130 |  | Luke 10:17-24
+ot27-mon-II | 461 | Week 27 - Mon | Gal 1:6-12 | Ps 111:1-2, 7-8, 9, 10 |  | Luke 10:25-37
+ot27-tue-II | 462 | Week 27 - Tues | Gal 1:13-24 | Ps 139:1-3, 13-14, 14-15 |  | Luke 10:38-42
+ot27-wed-II | 463 | Week 27 - Wed | Gal 2:1-2, 7-14 | Ps 117:1, 2 |  | Luke 11:1-4
+ot27-thu-II | 464 | Week 27 - Thurs | Gal 3:1-5 | Luke 1:69-70, 71-72, 73-75 |  | Luke 11:5-13
+ot27-fri-II | 465 | Week 27 - Fri | Gal 3:7-14 | Ps 111:1-2, 3-4, 5-6 |  | Luke 11:15-26
+ot27-sat-II | 466 | Week 27 - Sat | Gal 3:22-29 | Ps 105:2-3, 4-5, 6-7 |  | Luke 11:27-28
+ot28-mon-II | 467 | Week 28 - Mon | Gal 4:22-24, 26-27, 31-5:1 | Ps 113:1-2, 3-4, 5, 6-7 |  | Luke 11:29-32
+ot28-tue-II | 468 | Week 28 - Tues | Gal 5:1-6 | Ps 119:41, 43, 44, 45, 47, 48 |  | Luke 11:37-41
+ot28-wed-II | 469 | Week 28 - Wed | Gal 5:18-25 | Ps 1:1-2, 3, 4, 6 |  | Luke 11:42-46
+ot28-thu-II | 470 | Week 28 - Thurs | Eph 1:1-10 | Ps 98:1, 2-3, 3-4, 5-6 |  | Luke 11:47-54
+ot28-fri-II | 471 | Week 28 - Fri | Eph 1:11-14 | Ps 33:1-2, 4-5, 12-13 |  | Luke 12:1-7
+ot28-sat-II | 472 | Week 28 - Sat | Eph 1:15-23 | Ps 8:2-3, 4-5, 6-7 |  | Luke 12:8-12
+ot29-mon-II | 473 | Week 29 - Mon | Eph 2:1-10 | Ps 100:1-2, 3, 4, 4-5 |  | Luke 12:13-21
+ot29-tue-II | 474 | Week 29 - Tues | Eph 2:12-22 | Ps 85:9, 10, 11-12, 13-14 |  | Luke 12:35-38
+ot29-wed-II | 475 | Week 29 - Wed | Eph 3:2-12 | Isa 12:2-3, 4, 5-6 |  | Luke 12:39-48
+ot29-thu-II | 476 | Week 29 - Thurs | Eph 3:14-21 | Ps 33:1-2, 4-5, 11-12, 18-19 |  | Luke 12:49-53
+ot29-fri-II | 477 | Week 29 - Fri | Eph 4:1-6 | Ps 24:1-2, 3-4, 5-6 |  | Luke 12:54-59
+ot29-sat-II | 478 | Week 29 - Sat | Eph 4:7-16 | Ps 122:1-2, 3-4, 4-5 |  | Luke 13:1-9
+ot30-mon-II | 479 | Week 30 - Mon | Eph 4:32-5:8 | Ps 1:1-2, 3, 4, 6 |  | Luke 13:10-17
+ot30-tue-II | 480 | Week 30 - Tues | Eph 5:21-33 | Ps 128:1-2, 3, 4-5 |  | Luke 13:18-21
+ot30-wed-II | 481 | Week 30 - Wed | Eph 6:1-9 | Ps 145:10-11, 12-13, 13-14 |  | Luke 13:22-30
+ot30-thu-II | 482 | Week 30 - Thurs | Eph 6:10-20 | Ps 144:1, 2, 9-10 |  | Luke 13:31-35
+ot30-fri-II | 483 | Week 30 - Fri | Phil 1:1-11 | Ps 111:1-2, 3-4, 5-6 |  | Luke 14:1-6
+ot30-sat-II | 484 | Week 30 - Sat | Phil 1:18-26 | Ps 42:2, 3, 5 |  | Luke 14:1, 7-11
+ot31-mon-II | 485 | Week 31 - Mon | Phil 2:1-4 | Ps 131:1, 2, 3 |  | Luke 14:12-14
+ot31-tue-II | 486 | Week 31 - Tues | Phil 2:5-11 | Ps 22:26-27, 28-30, 30, 31-32 |  | Luke 14:15-24
+ot31-wed-II | 487 | Week 31 - Wed | Phil 2:12-18 | Ps 27:1, 4, 13-14 |  | Luke 14:25-33
+ot31-thu-II | 488 | Week 31 - Thurs | Phil 3:3-8 | Ps 105:2-3, 4-5, 6-7 |  | Luke 15:1-10
+ot31-fri-II | 489 | Week 31 - Fri | Phil 3:17-4:1 | Ps 122:1-2, 3-4, 4-5 |  | Luke 16:1-8
+ot31-sat-II | 490 | Week 31 - Sat | Phil 4:10-19 | Ps 112:1-2, 5-6, 8, 9 |  | Luke 16:9-15
+ot32-mon-II | 491 | Week 32 - Mon | Titus 1:1-9 | Ps 24:1-2, 3-4, 5-6 |  | Luke 17:1-6
+ot32-tue-II | 492 | Week 32 - Tues | Titus 2:1-8, 11-14 | Ps 37:3-4, 18, 23, 27, 29 |  | Luke 17:7-10
+ot32-wed-II | 493 | Week 32 - Wed | Titus 3:1-7 | Ps 23:1-3, 3-4, 5, 6 |  | Luke 17:11-19
+ot32-thu-II | 494 | Week 32 - Thurs | Phlm 7-20 | Ps 146:7, 8-9, 9-10 |  | Luke 17:20-25
+ot32-fri-II | 495 | Week 32 - Fri | 2 John 4-9 | Ps 119:1, 2, 10, 11, 17, 18 |  | Luke 17:26-37
+ot32-sat-II | 496 | Week 32 - Sat | 3 John 5-8 | Ps 112:1-2, 3-4, 5-6 |  | Luke 18:1-8
+ot33-mon-II | 497 | Week 33 - Mon | Rev 1:1-4; 2:1-5 | Ps 1:1-2, 3, 4, 6 |  | Luke 18:35-43
+ot33-tue-II | 498 | Week 33 - Tues | Rev 3:1-6, 14-22 | Ps 15:2-3, 3-4, 5 |  | Luke 19:1-10
+ot33-wed-II | 499 | Week 33 - Wed | Rev 4:1-11 | Ps 150:1-2, 3-4, 5-6 |  | Luke 19:11-28
+ot33-thu-II | 500 | Week 33 - Thurs | Rev 5:1-10 | Ps 149:1-2, 3-4, 5-6, 9 |  | Luke 19:41-44
+ot33-fri-II | 501 | Week 33 - Fri | Rev 10:8-11 | Ps 119:14, 24, 72, 103, 111, 131 |  | Luke 19:45-48
+ot33-sat-II | 502 | Week 33 - Sat | Rev 11:4-12 | Ps 144:1, 2, 9-10 |  | Luke 20:27-40
+ot34-mon-II | 503 | Week 34 - Mon | Rev 14:1-3, 4-5 | Ps 24:1-2, 3-4, 5-6 |  | Luke 21:1-4
+ot34-tue-II | 504 | Week 34 - Tues | Rev 14:14-19 | Ps 96:10, 11-12, 13 |  | Luke 21:5-11
+ot34-wed-II | 505 | Week 34 - Wed | Rev 15:1-4 | Ps 98:1, 2-3, 7-8, 9 |  | Luke 21:12-19
+ot34-thu-II | 506 | Week 34 - Thurs | Rev 18:1-2, 21-23; 19:1-3, 9 | Ps 100:1-2, 3, 4, 5 |  | Luke 21:20-28
+ot34-fri-II | 507 | Week 34 - Fri | Rev 20:1-4, 11-21:2 | Ps 84:3, 4, 5-6, 8 |  | Luke 21:29-33
+ot34-sat-II | 508 | Week 34 - Sat | Rev 22:1-7 | Ps 95:1-2, 3-5, 6-7 |  | Luke 21:34-36

@@ -162,24 +162,76 @@ static const Book *find_book(const char *w)
 
 // "3", "3:16", "3:16-18", "3:16-": the chapter and the verses (to = 0: to
 // the end). False if it isn't one.
-static bool parse_ref(const char *s, int *ch, int *from, int *to)
+// A reference as the lectionary writes them (2026-12-10, for readings):
+//   3   3:16   3:16-18   118:50- (to the chapter's end)
+//   40:1-5,9-11              gaps in one chapter
+//   63:16-17,19;64:2-7       more chapters, each after a ;
+//   52:13-53:12              a range across chapters
+// as spans: from ch:from to ech:to (to 0: the chapter's end).
+#define SPANS 12
+typedef struct { int ch, from, ech, to; } Span;
+
+static int num_at(const char **s)
 {
     char *e;
-    *ch = (int)strtol(s, &e, 10);
-    if (e == s || *ch <= 0) return false;
-    *from = 1;
-    *to = 0;
-    if (*e == '\0') return true;
-    if (*e != ':') return false;
-    s = e + 1;
-    *from = (int)strtol(s, &e, 10);
-    if (e == s || *from <= 0) return false;
-    if (*e == '\0') { *to = *from; return true; }
-    if (*e != '-') return false;
-    s = e + 1;
-    if (*s == '\0') return true;                   // "16-": to the end
-    *to = (int)strtol(s, &e, 10);
-    return e != s && *e == '\0' && *to >= *from;
+    long v = strtol(*s, &e, 10);
+    if (e == *s || v <= 0 || v > 999) return -1;
+    *s = e;
+    return (int)v;
+}
+
+static int parse_ref(const char *s, Span *sp)
+{
+    int n = 0;
+    for (;;) {                                     // a part: <ch>[:<spans>]
+        int ch = num_at(&s);
+        if (ch < 0 || n == SPANS) return -1;
+        if (*s == '\0' || *s == ';') {             // a whole chapter
+            sp[n].ch = sp[n].ech = ch; sp[n].from = 1; sp[n].to = 0; n++;
+        } else {
+            if (*s++ != ':') return -1;
+            for (;;) {                             // <v>[-[[<ch>:]<v>]]
+                if (n == SPANS) return -1;
+                Span *x = &sp[n];
+                x->ch = x->ech = ch;
+                if ((x->from = num_at(&s)) < 0) return -1;
+                x->to = x->from;
+                if (*s == '-') {
+                    s++;
+                    x->to = 0;                     // "16-": to the end
+                    if (*s >= '0' && *s <= '9') {
+                        int a = num_at(&s);
+                        if (*s == ':') {           // 52:13-53:12
+                            s++;
+                            x->ech = a;
+                            if ((x->to = num_at(&s)) < 0 || x->ech <= ch) return -1;
+                        } else x->to = a;
+                        if (x->ech == ch && x->to < x->from) return -1;
+                    }
+                }
+                n++;
+                if (*s != ',') break;
+                s++;
+            }
+        }
+        if (*s == '\0') return n;
+        if (*s++ != ';') return -1;
+    }
+}
+
+// The spans from (ch, v) on, in span i, back as a reference: for "(more: ...)".
+static int ref_text(char *out, int len, const Span *sp, int n, int i, int ch, int v)
+{
+    int k = 0;
+    for (; i < n && k < len; i++, v = 0) {
+        const Span *x = &sp[i];
+        int c = v ? ch : x->ch, f = v ? v : x->from;
+        k += snprintf(out + k, len - k, "%s%d:%d", k ? ";" : "", c, f);
+        if (x->ech != c) k += snprintf(out + k, len - k, "-%d:%d", x->ech, x->to);
+        else if (x->to == 0) k += snprintf(out + k, len - k, "-");
+        else if (x->to != f) k += snprintf(out + k, len - k, "-%d", x->to);
+    }
+    return k;
 }
 
 // One verse's text, without its newline. 0: not there (errstr says why:
@@ -435,11 +487,13 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     const Book *b = find_book(name);
     if (!b) return -1;
     const char *ref = argv[argc - 1];
-    int ch, from, to;
-    if (!parse_ref(ref, &ch, &from, &to)) {
-        werrstr("'%s': a chapter, chapter:verse or chapter:verse-verse (3, 3:16, 3:16-18)", ref);
+    Span sp[SPANS];
+    int nsp = parse_ref(ref, sp);
+    if (nsp < 0) {
+        werrstr("'%s': a chapter, chapter:verse or chapter:verse-verse (3, 3:16, 3:16-18, 40:1-5,9-11)", ref);
         return -1;
     }
+    int ch = sp[0].ch, from = sp[0].from, to = sp[0].to;
 
     if (!text_there()) return -1;
     int r = read_verse(version, b, ch, from, text, sizeof(text));
@@ -466,38 +520,69 @@ static int bible_run(const char *in, int inlen, int argc, char **argv, char *out
     }
 
     int n = 0;
-    if (to == from) {                              // one verse: the reference in front
+    if (nsp == 1 && to == from && sp[0].ech == ch) {   // one verse: the reference in front
         char prefix[32];
         snprintf(prefix, sizeof(prefix), "%s %d:%d  ", title(b), ch, from);
         n = wrapped(out, outlen, prefix, text);
         return n < 0 ? 0 : n;
     }
-    n = snprintf(out, outlen, "%s %d\n", title(b), ch);
     int numw = strcmp(b->name, "psalms") ? 2 : 3;  // Psalm 118 has 176 verses
-    for (int v = from; to == 0 || v <= to; v++) {
-        if (v > from && read_verse(version, b, ch, v, text, sizeof(text)) < 0) {
-            if (missing()) break;                  // past the chapter's last verse
-            return -1;
+    int shown = -1;                                // the chapter whose title is shown
+    bool have = true;                              // text holds (ch, v) already
+    for (int i = 0; i < nsp; i++) {
+        const Span *x = &sp[i];
+        int c = x->ch, v = x->from;
+        if (i > 0) {                               // the next span: there must be its first verse
+            if (read_verse(version, b, c, v, text, sizeof(text)) < 0) {
+                if (missing()) werrstr("%s %d:%d: no such verse", title(b), c, v);
+                return -1;
+            }
+            if (c == shown && n < outlen - 8) n += snprintf(out + n, outlen - n, "%*s  ...\n", numw, "");
+            have = true;
         }
-        char prefix[8];
-        snprintf(prefix, sizeof(prefix), "%*d  ", numw, v);
-        // Straight into out, keeping room for a "(more: ...)" line after it;
-        // a verse that doesn't fit isn't counted.
-        int m = wrapped(out + n, outlen - n - 48, prefix, text);
-        if (m < 0) {
-            // where to go on, with the -v typed (else it would be the default)
-            n += snprintf(out + n, outlen - n, "(more: bible %s%s%s%s %d:%d-", chosen ? "-v " : "",
-                          chosen ? version : "", chosen ? " " : "", abbr(b), ch, v);
-            if (to) n += snprintf(out + n, outlen - n, "%d", to);
-            n += snprintf(out + n, outlen - n, ")\n");
-            return n;
+        for (;;) {
+            if (c == x->ech && x->to && v > x->to) break;
+            if (!have && read_verse(version, b, c, v, text, sizeof(text)) < 0) {
+                if (!missing()) return -1;
+                // One verse left out, the next there (the Canisius has no
+                // Mark 9:44, as modern texts): step over it.
+                if ((x->to == 0 || c < x->ech || v < x->to) &&
+                    read_verse(version, b, c, v + 1, text, sizeof(text)) >= 0) { v++; have = true; continue; }
+                if (c < x->ech) { c++; v = 1; continue; }   // 52:13-53:12: on in the next chapter
+                break;                             // past the chapter's last verse
+            }
+            have = false;
+            // Straight into out, keeping room for a "(more: ...)" line after
+            // it; a verse that doesn't fit isn't counted.
+            int title_len = c != shown ? (int)strlen(title(b)) + 6 : 0;
+            char prefix[8];
+            snprintf(prefix, sizeof(prefix), "%*d  ", numw, v);
+            int room = outlen - n - 48 - 14 * (nsp - 1) - title_len;   // the (more: ...) line
+            int m = room > 0 ? wrapped(out + n + title_len, room, prefix, text) : -1;
+            if (m < 0) {
+                // where to go on, with the -v typed (else it would be the default)
+                n += snprintf(out + n, outlen - n, "(more: bible %s%s%s%s ", chosen ? "-v " : "",
+                              chosen ? version : "", chosen ? " " : "", abbr(b));
+                n += ref_text(out + n, outlen - n, sp, nsp, i, c, v);
+                n += snprintf(out + n, outlen - n, ")\n");
+                return n;
+            }
+            if (c != shown) {                      // "Jesaja 40" over its verses
+                char t[40];
+                int k = snprintf(t, sizeof(t), "%s %d\n", title(b), c);
+                memmove(out + n + k, out + n + title_len, m);
+                memcpy(out + n, t, k);
+                n += k;
+                shown = c;
+            }
+            n += m;
+            v++;
         }
-        n += m;
     }
     return n;
 }
 
-static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end);\nDutch names too: bible joh 3:16, bible 1kor 13. Versions: can (the\nCanisius, the default), dra (Douay-Rheims), kjv: bible -v kjv ps 23.\nAnother default: echo dra > /fram/bible. Search (grep, on the PC):\nbible -s eeuwige leven, then +n for more: bible -s eeuwige leven +22"};
+static const program_t prog_bible = {"bible", bible_run, "bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]\nlook up the Bible (the text is on the PC, /n/pc): bible john 3:16,\nbible jn 3:16-18, bible ps 22 (a chapter), bible ps 118:50- (to its end);\ngaps and more chapters as in the lectionary: bible jes 40:1-5,9-11;\nDutch names too: bible joh 3:16, bible 1kor 13. Versions: can (the\nCanisius, the default), dra (Douay-Rheims), kjv: bible -v kjv ps 23.\nAnother default: echo dra > /fram/bible. Search (grep, on the PC):\nbible -s eeuwige leven, then +n for more: bible -s eeuwige leven +22"};
 
 void prog_bible_register(void)
 {

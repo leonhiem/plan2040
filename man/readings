@@ -1,0 +1,92 @@
+READINGS(1)                       plan2040                       READINGS(1)
+
+NAME
+     readings - the readings at Mass of the day
+
+SYNOPSIS
+     readings [<date>|+n|-n] [<reading>]
+
+DESCRIPTION
+     Readings shows the day's readings at Mass in the Catholic Church:
+     the day's name in the church's year, then a line per reading, its
+     label and the reference as bible takes it.
+
+          % readings
+          Sun 2026-12-13  3rd Sunday of Advent (year B)
+          1   jes 61:1-2,10-11
+          ps  lc 1:46-50,53-54
+          2   1tes 5:16-24
+          ev  joh 1:6-8,19-28
+
+     The labels: 1 the first reading, ps the psalm (or the song in its
+     place, here Mary's), 2 the second reading (Sundays and feasts), ev
+     the Gospel. The Easter Vigil has seven readings, 1 to 7, each with
+     its psalm, ps1 to ps7, then 8 (Romans) and ps8.
+
+          readings ev              the Gospel's text (by bible)
+          readings +1              tomorrow; -1 yesterday, +7 a week on
+          readings 2026-12-25 1    another day
+
+     A reading is shown in the Canisius (bible's default). Where the
+     Canisius doesn't have it as the lectionary does, it is read from the
+     King James and a note says why:
+          (kjv: the Canisius follows the Vulgate's text here)
+          Sirach 3
+           2  For the Lord hath given the father honour over the children,
+     That is Sirach and Tobit (the Canisius has the Latin Vulgate's text,
+     the lectionary the Greek) and Daniel 3:24-90 and Esther's Greek
+     parts (not in the Canisius; the King James has them as books of
+     their own, azar and addesth). About 45 of the 724 days' readings.
+
+THE CALENDAR
+     Today is /dev/rtc's date. The calendar is worked out on the PC, by
+     tools/readings, which writes a file per date in /n/pc/files/readings
+     (three years at a time: tools/readings 2029 2031 for more). It
+     keeps the General Roman Calendar as the Netherlands does:
+
+        - the Sundays in the cycle A, B, C (2027: B, from Advent 2026),
+          the weekdays in I and II (odd years I);
+        - Easter (the computus), Lent, the Easter Triduum, Pentecost,
+          and Ordinary Time counted back from Christ the King;
+        - the Epiphany on the Sunday from January 2 to 8, the Ascension
+          on the Thursday, Corpus Christi on the Sunday;
+        - the solemnities and feasts of the Lord with a date (St. Joseph,
+          the Annunciation, John the Baptist, Peter and Paul, the
+          Transfiguration, the Assumption, the Holy Cross, All Saints, All
+          Souls, the Lateran, the Immaculate Conception), moved as the
+          rules say.
+
+     Saints' days aren't kept yet: on a memorial the weekday's readings
+     are shown, which is allowed. A day has one Mass here: Christmas the
+     Mass of the Day, not the Vigil, Night or Dawn.
+
+THE READINGS
+     The references come from Felix Just S.J.'s tables of the lectionary
+     (the 1998/2002 USA edition; "Material provided by Rev. Felix Just,
+     S.J., at https://catholic-resources.org"), as tools/lectionary.txt,
+     in the lectionary's verse numbers. Those follow the Hebrew Bible; the
+     Canisius numbers the English way, as the King James. tools/readings
+     converts: a psalm's heading is a verse of its own in the lectionary
+     (Ps 85:9 is the Canisius' 85:8), and some chapters begin elsewhere
+     (Isaiah 9:1-6 at Christmas is the Canisius' 9:2-7, Malachi 3:19-24
+     is 4:1-6, Joel 3 and 4 are 2:28-32 and 3).
+
+     The lectionary's own words aren't shown: its translation isn't free.
+     Verse parts (4a, 9b) are whole verses here; of several choices
+     ("or ..."), the first.
+
+SEE ALSO
+     bible (the text, the ranges), date (the clock), import (/n/pc).
+     tools/readings -d 2026-12-06 shows a day on the PC; tools/readings -c
+     checks every reference against the text.
+
+SOURCE
+     prog/readings.cpp, tools/readings, tools/lectionary,
+     tools/lectionary.txt
+
+BUGS
+     The calendar was checked against the 595 dates in Felix Just's
+     tables for 2025-2028: the same, except the other Masses of a day.
+     A reading is one bible: a long one (the Passion) stops at 4 KB and
+     says where to go on, as bible does. The lectionary's verse parts are
+     whole verses, so a reading can begin a few words early.

@@ -18,7 +18,14 @@ DESCRIPTION
           bible ps 118:50-         from verse 50 to the end of the chapter
           bible -v kjv john 3:16   another version (the default: can)
           bible joh 3:16           Dutch names too
+          bible jes 40:1-5,9-11    gaps, each shown as a line "..."
+          bible jes 63:16;64:2-7   more chapters, each after a ;
+          bible jes 52:13-53:12    a range across chapters
           bible -s eeuwige leven   search: SEARCH below
+
+     The last three are as the lectionary writes its readings (readings).
+     A verse a version leaves out inside a range (the Canisius has no
+     Mark 9:44, as modern texts) is stepped over.
 
      A book is named by its full name (john, 1samuel, revelation), its
      usual short form (gen ex lev num deut josh judg ruth 1sam 2sam 1kgs
@@ -58,7 +65,8 @@ DESCRIPTION
      One output is at most 4 KB. A longer chapter stops at a whole verse
      and says where to go on:
           (more: bible jn 3:34-)
-     with the -v you typed, if any: (more: bible -v kjv sus 1:34-).
+     with the -v you typed, if any: (more: bible -v kjv sus 1:34-), and
+     the gaps still to come: (more: bible ps 118:50-60;118:100-176).
 
 VERSIONS
      can    De Heilige Schrift, Petrus Canisiusvertaling (1939): the
@@ -145,7 +153,8 @@ ERRORS
      Without /n/pc it says how to import it.
 
 SEE ALSO
-     help bible, fmt (rewrap any text), import (/n/pc), cpu (cpu pc),
+     help bible, readings (the day's readings at Mass), fmt (rewrap any
+     text), import (/n/pc), cpu (cpu pc),
      grep(1); Plan 9's dict(1), a lookup program of the same kind.
 
 SOURCE

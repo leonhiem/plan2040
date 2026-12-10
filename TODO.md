@@ -1902,9 +1902,21 @@ static arrays (a guess: 5-10 KB flash, 4-8 KB RAM); close to Forth 2012's
 core words; later the same words on the CDP1802 (6.). How calc and Forth
 differ, and the open questions: plan2040_ideas `IDEAS.md` 8.8.
 
-### 9. The daily Catholic readings (idea, Leon, 2026-12-06)
+### 9. The daily Catholic readings — built 2026-12-10 (branch `readings`)
 
-A tool that shows the day's readings (first reading, psalm, second
+**Built:** `tools/lectionary` (Felix Just S.J.'s tables ->
+`tools/lectionary.txt`, 724 days, with his credit), `tools/readings` (the
+calendar, the Netherlands' rules; the lectionary's verse numbers -> the
+Canisius'; the King James with a note for Sirach, Tobit, Daniel 3:24-90,
+Greek Esther; a file per date in `~/plan2040-pc/readings`),
+`prog/readings.cpp`, `bible` with gaps and more chapters, `man readings`.
+Tests: `bibletest`, `tests/pc/readings.py`. +4.0 KB flash, no RAM.
+Open: saints' days (LiturgicalCalendarAPI has the Dutch calendar); the
+other Masses of a day (Christmas Vigil, Night, Dawn); the Douay-Rheims'
+psalms renumbered to the Hebrew numbering in `tools/bible` (Leon,
+2026-12-10: later, a step of its own).
+
+The idea: a tool that shows the day's readings (first reading, psalm, second
 reading on Sundays, Gospel) in the Canisius: Sundays a 3-year cycle
 (A, B, C; B since Advent 2026), weekdays a 2-year cycle for the first
 reading. Needs the date (RTC), the calendar (Easter and the moveable

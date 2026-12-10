@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""
+lectionary: the table of the Mass readings, tools/lectionary.txt, made
+from Felix Just S.J.'s lectionary tables (plan2040_ideas IDEAS.md 8.6,
+2026-12-10). Run once, by hand; tools/readings reads the table.
+
+    tools/lectionary <folder with his pages> > tools/lectionary.txt
+
+The pages, saved from https://catholic-resources.org/Lectionary/ (the
+1998/2002 USA lectionary):
+    1998USL-Advent.htm  1998USL-Christmas.htm  1998USL-Lent.htm
+    1998USL-Easter.htm  1998USL-OrdinaryA.htm  1998USL-OrdinaryB.htm
+    1998USL-OrdinaryC.htm  1998USL-Solemnities.htm
+    2002USL-Weekdays-AdventChristmas.htm  2002USL-Weekdays-Lent.htm
+    2002USL-Weekdays-Easter.htm  2002USL-Weekdays-OT-I.htm
+    2002USL-Weekdays-OT-II.htm
+
+His terms: free for non-profit use, with credit to him by name and the
+URL; the table says so at its top.
+
+The table: one line per liturgical day,
+    key | lectionary number | name | first | psalm | second | gospel
+the references as he writes them, in the lectionary's own numbering (the
+New American Bible's: Hebrew for the Old Testament), cleaned: the first
+choice where there are several ("or ..."), no verse parts (4a -> 4),
+"+" and "," both a gap, "—" a range across chapters. tools/readings
+turns them into `bible` references for the Canisius.
+
+Keys (the calendar in tools/readings makes the same ones):
+    adv2-sun-B        Sundays: season, week, cycle (adv lent east ot)
+    adv1-mon          weekdays of Advent, Lent and Easter
+    ot5-tue-I         weekdays of Ordinary Time, year I or II
+    dec17 .. dec24, dec26 .. jan07    fixed days around Christmas
+    epiph-mon .. epiph-sat            the days after the Epiphany
+    ash-wed ash-thu ash-fri ash-sat   after Ash Wednesday
+    christmas-vigil -night -dawn -day, holy-family-A, mary-mother,
+    epiphany, baptism-A, palm-A, holy-thu, good-fri, easter-vigil,
+    easter, east1-mon .. east1-sat (the octave), ascension-A,
+    pentecost-vigil, pentecost-A, trinity-A, corpus-A, sacred-heart-A,
+    feb02 mar19 mar25 jun24 jun29 aug06-A aug15 sep14 nov01 nov02
+    nov09 dec08 (the solemnities and feasts of the Lord with a date)
+
+Plain Python 3, no extra packages.
+"""
+import html
+import os
+import re
+import sys
+
+PAGES = ["1998USL-Advent", "1998USL-Christmas", "1998USL-Lent", "1998USL-Easter",
+         "1998USL-OrdinaryA", "1998USL-OrdinaryB", "1998USL-OrdinaryC",
+         "1998USL-Solemnities", "2002USL-Weekdays-AdventChristmas",
+         "2002USL-Weekdays-Lent", "2002USL-Weekdays-Easter",
+         "2002USL-Weekdays-OT-I", "2002USL-Weekdays-OT-II"]
+
+DAYS = {"mon": "mon", "monday": "mon", "tues": "tue", "tuesday": "tue", "wed": "wed",
+        "wednesday": "wed", "thurs": "thu", "thursday": "thu", "fri": "fri",
+        "friday": "fri", "sat": "sat", "saturday": "sat"}
+SEASON = {"advent": "adv", "lent": "lent", "easter": "east"}
+MONTHS = {"jan": 1, "feb": 2, "march": 3, "june": 6, "aug": 8, "sept": 9, "nov": 11, "dec": 12}
+
+
+def cells(tr):
+    out = []
+    for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S):
+        c = re.sub(r"<br\s*/?>", " / ", c)
+        c = html.unescape(re.sub(r"<[^>]+>", "", c)).replace("\xa0", " ")
+        out.append(re.sub(r"\s+", " ", c).strip())
+    return out
+
+
+def rows(path):
+    text = open(path, encoding="utf-8", errors="replace").read()
+    for tab in re.findall(r"<table.*?</table>", text, re.S):
+        for tr in re.findall(r"<tr.*?</tr>", tab, re.S):
+            c = cells(tr)
+            if len(c) >= 6:
+                yield c
+
+
+def clean(cell, cycle=None):
+    """A cell -> references, the first choice, or '' for none."""
+    s = re.sub(r",? / (?=\d)", ", ", cell)           # a list of verses over two lines
+    if cycle and re.search(r"\b[ABC]: ", s):          # A: Matt ... / B: Mark ... / C: Luke ...
+        m = re.search(cycle + r": (.*?)(?: / [ABC]: |$)", s)
+        s = m.group(1) if m else ""
+    if "= " in s and "- Gk" in s:                     # Sir 3:3-7 - Vg / = Sir 3:2-6 - Gk
+        s = s[s.index("= ") + 2:].replace("- Gk", "")
+    s = re.sub(r"^(opt\.?|optional):\s*", "", s)
+    s = re.sub(r"\([^)]*\)|\[[^\]]*\]|[†*]", "", s)
+    s = re.split(r" / or | or |\bor\b|/ \[", s)[0]
+    s = re.sub(r"\s+[–-]\s+[A-Z][a-z].*$", "", s)      # "John 4:5-42 – Samaritan Woman"
+    s = s.replace("—", "-").strip(" /")
+    if not re.search(r"\d", s) or s.lower().startswith(("x", "use at least")):
+        return ""
+    s = re.sub(r"(\d)[a-g]+\b", r"\1", s)               # verse parts: 4a, 9ab, 2cdef -> 4, 9, 2
+    s = re.sub(r"\s*\+\s*", ", ", s)
+    s = re.sub(r"\s*,\s*", ", ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def name_of(label, key):
+    if re.match(r"(dec(1[7-9]|2[0-4])|jan0[2-7])$", key):     # the weekdays named by their date
+        return ("January " if key.startswith("jan") else "December ") + str(int(key[3:]))
+    s = re.sub(r"\[[^\]]*\]|\([^)]*\)|\*|readings not used.*|\s*,? or sometimes.*", "", label)
+    s = s.replace(" / ", " ").replace("–", "-").replace("’", "'").replace("&", "and")
+    s = re.sub(r"\s+-\s+(ABC|Years ABC|[ABC])\b", "", s)
+    s = re.sub(r"\s+", " ", s).strip(" :-")
+    s = re.sub(r"^(Jan|Dec)\. (\d+) - ", lambda m: ("January " if m.group(1) == "Jan" else "December ") + m.group(2) + ": ", s)
+    return re.sub(r" :", ":", s)
+
+
+def numbered(cell):
+    """ "1) Gen 1:1-2:2 or 1, 26-31a / 2) ..." -> the cleaned references, in order"""
+    parts = re.split(r"\b\d\) ", cell)[1:]
+    return [clean(p) for p in parts]
+
+
+def key_of(page, label, num):
+    """The key for a row, or None to leave it out."""
+    l = label.replace("–", "-").replace("’", "'")
+    low = l.lower()
+    m = re.search(r"(\d+)\w\w (?:or last )?sunday (?:of|in) (advent|lent|easter|ordinary time) - ([abc])", low)
+    if m:
+        s = SEASON.get(m.group(2), "ot")
+        return f"{s}{m.group(1)}-sun-{m.group(3).upper()}"
+    m = re.search(r"(\d+)\w\w week of (advent|lent|easter) - (\w+)", low)
+    if m and m.group(3) in DAYS:
+        return f"{SEASON[m.group(2)]}{m.group(1)}-{DAYS[m.group(3)]}"
+    m = re.match(r"week (\d+) - (\w+)", low)
+    if m:
+        return f"ot{m.group(1)}-{DAYS[m.group(2)]}-{'II' if page.endswith('II') else 'I'}"
+    m = re.match(r"octave of easter - (\w+)", low)
+    if m:
+        return f"east1-{DAYS[m.group(1)]}"
+    m = re.match(r"holy week - (mon|tues|wed)", low)
+    if m:
+        return f"holy-{DAYS[m.group(1)]}"
+    m = re.match(r"december (\d+)", low)
+    if m:
+        return f"dec{m.group(1)}"
+    m = re.match(r"\[?(jan|dec)\.? (\d+)\]?", low)
+    if m and page.startswith("2002"):
+        return None if num == "18" else f"{m.group(1)}{int(m.group(2)):02d}"   # Jan. 1: mary-mother
+    m = re.match(r"(monday|tuesday|wednesday|thursday|friday|saturday) after epiphany", low)
+    if m:
+        return f"epiph-{DAYS[m.group(1)]}"
+    m = re.match(r"(ash wednesday|thursday|friday|saturday) after ash wed", low + " after ash wed")
+    if m and "ash wed" in low:
+        return "ash-wed" if low.startswith("ash wednesday") else f"ash-{DAYS[m.group(1)]}"
+    if ": vigil" in low:
+        return None
+    m = re.match(r"(jan|feb|march|june|aug|sept|nov|dec)\.? (?:\[\d+\]/)?(\d+):", low)
+    if m and page == "1998USL-Solemnities":
+        return f"{['', 'jan', 'feb', 'mar', '', '', 'jun', '', 'aug', 'sep', '', 'nov', 'dec'][MONTHS[m.group(1)]]}{int(m.group(2)):02d}"
+    cyc = re.search(r"- ([ABC])\b", l)
+    cyc = cyc.group(1) if cyc else "A"                # "- ABC" or none: also A
+    if re.search(r"- ABC\b|ABC$|Years ABC", l):
+        cyc = None
+    simple = [("at the vigil mass - abc", "christmas-vigil"), ("mass during the night", "christmas-night"),
+              ("mass at dawn", "christmas-dawn"), ("mass during the day - abc", "christmas-day"),
+              ("the octave day of christmas", "mary-mother"), ("the epiphany of the lord", "epiphany"),
+              ("holy thursday", "holy-thu"), ("good friday", "good-fri"),
+              ("easter vigil", "easter-vigil"), ("mass of easter day", "easter"),
+              ("pentecost sunday: / at the vigil mass - abc", "pentecost-vigil")]
+    for text, key in simple:
+        if text in low:
+            return key
+    if "extended form" in low or "second sunday after christmas" in low or "chrism mass" in low \
+            or "optional mass" in low or "at the procession" in low or ": vigil" in low:
+        return None
+    for text, key in [("holy family", "holy-family"), ("baptism of the lord", "baptism"),
+                      ("ascension", "ascension"), ("pentecost sunday", "pentecost"),
+                      ("corpus christi", "corpus"), ("body and blood", "corpus"),
+                      ("trinity", "trinity"), ("sacred heart", "sacred-heart")]:
+        if text in low:
+            return f"{key}-{cyc or 'A'}"
+    if "palm/passion sunday" in low:
+        return "palm"
+    return "?"
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: tools/lectionary <folder with Felix Just's pages> > tools/lectionary.txt")
+    folder = sys.argv[1]
+    out = {}
+    order = []
+    bad = 0
+    for page in PAGES:
+        path = os.path.join(folder, page + ".htm")
+        if not os.path.exists(path):
+            sys.exit(f"lectionary: {path}: not there (save it from https://catholic-resources.org/Lectionary/{page}.htm)")
+        for c in rows(path):
+            if page.startswith("2002USL-Weekdays-OT"):        # #, day, first, psalm, alleluia, gospel, date
+                num, label, first, psalm, second, gospel = c[0], c[1], c[2], c[3], "", c[5]
+            elif page == "1998USL-Solemnities" and c[2] in ("S", "f"):   # #, name, S/f, 1, ps, 2, gospel, years
+                num, label, first, psalm, second, gospel = c[0], c[1], c[3], c[4], c[5], c[6]
+            elif len(c) == 8:                                  # date, #, name, 1, ps, 2, alleluia, gospel
+                num, label, first, psalm, second, gospel = c[1], c[2], c[3], c[4], c[5], c[7]
+            elif len(c) == 7:                                  # date, #, day, 1, ps, alleluia, gospel
+                num, label, first, psalm, second, gospel = c[1], c[2], c[3], c[4], "", c[6]
+            elif len(c) == 6:                                  # #, day, 1, ps, alleluia, gospel
+                num, label, first, psalm, second, gospel = c[0], c[1], c[2], c[3], "", c[5]
+            else:
+                continue
+            if not re.match(r"\d", num):                       # a header row
+                continue
+            num = re.match(r"\d+", num).group(0)
+            if label.startswith("Dec. 27") and "Holy Fam" in label:
+                label = "Dec. 27 - Feast of St. John, Apostle & Evangelist"
+            key = key_of(page, label, num)
+            if key is None:
+                continue
+            if key == "?":
+                print(f"lectionary: {page}: no key for #{num} '{label}'", file=sys.stderr)
+                bad += 1
+                continue
+            if key == "easter-vigil":                          # seven readings, each with its psalm
+                first = " / ".join(numbered(first))
+                psalm = " / ".join(numbered(psalm.split(" / or ")[0] if False else psalm))
+                m = re.search(r"(Rom [\d:, -]+).*?(Ps [\d:, -]+)", second)
+                second = f"{clean(m.group(1))} / {clean(m.group(2))}"
+                for cyc in "ABC":
+                    g = re.search(cyc + r"\) ([^/]*)", gospel).group(1)
+                    out[f"{key}-{cyc}"] = (num, "Easter Vigil in the Holy Night", [first, psalm, second, clean(g)])
+                    order.append(f"{key}-{cyc}")
+                continue
+            if " / and " in first:                             # Ash Wednesday: Joel ... / and 2 Cor ...
+                first, second = first.split(" / and ")
+            for cyc in ("A", "B", "C") if key in ("palm", "aug06") else (None,):
+                k = f"{key}-{cyc}" if cyc else key
+                if k in out:
+                    continue                                   # the first is the main one
+                refs = [clean(x, cyc) for x in (first, psalm, second, gospel)]
+                if not refs[0] and not refs[3] and key != "easter-vigil":
+                    print(f"lectionary: {page}: #{num} '{label}': no readings", file=sys.stderr)
+                    bad += 1
+                    continue
+                out[k] = (num, name_of(label, key), refs)
+                order.append(k)
+    print("# The readings at Mass, one line per liturgical day (tools/lectionary,")
+    print("# 2026-12-10): key | lectionary number | name | first | psalm | second | gospel,")
+    print("# in the lectionary's own verse numbers (tools/readings converts).")
+    print("#")
+    print("# Material provided by Rev. Felix Just, S.J., at https://catholic-resources.org")
+    print("# (the tables of the 1998/2002 USA lectionary, catholic-resources.org/Lectionary/;")
+    print("# free for non-profit use with this credit).")
+    for k in order:
+        num, name, refs = out[k]
+        print(" | ".join([k, num, name] + refs))
+    print(f"lectionary: {len(order)} days", file=sys.stderr)
+    if bad:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

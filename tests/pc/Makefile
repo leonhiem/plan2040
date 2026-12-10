@@ -13,6 +13,7 @@
 #   pcimport     a board importing the PC: /n/pc, cpu pc (step 6)
 #   biblesearch  bible -s: tools/bible's all file, grep and tail on the PC
 #   hops         Linux reading beta through alpha (hops)
+#   readings     tools/readings: the calendar, the verse numbers, the files
 # Each makes its own folder for the PC's files in build/ (never the real
 # ~/plan2040-pc). The board-only tests are in ../host.
 
@@ -21,7 +22,7 @@ CXX ?= g++
 BOARD = $(P)/9p/link.cpp $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/9p/frame.cpp \
         $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/prog.cpp $(P)/kernel/errstr.cpp \
         $(P)/dev/fram.cpp $(P)/fs/framfs.cpp ../host/fakefram.cpp $(P)/prog/cpu.cpp $(P)/prog/bible.cpp
-TESTS = framecheck pcserver mount pcimport hops biblesearch
+TESTS = framecheck pcserver mount pcimport hops biblesearch readings
 
 all: build/fakeboard build/framecheck
 

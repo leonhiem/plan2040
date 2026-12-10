@@ -3,6 +3,8 @@
 // sample of the Douay-Rheims (bible-sample.txt) as tools/bible lays it out:
 // files/dra/<book>/<chapter>/<verse>; since 2026-12-06 also samples of the
 // KJV and the Canisius, and a fake /fram holding /fram/bible (the default).
+// Since 2026-12-10 also readings (prog/readings.cpp): day files as
+// tools/readings makes them, in the same fake /n/pc, and a fake /dev/rtc.
 #include <stdint.h>
 uint64_t fake_now = 0;
 #include "kernel/prog.h"
@@ -13,11 +15,23 @@ uint64_t fake_now = 0;
 #include <cstdlib>
 #include <regex.h>
 #include "prog/cpu.h"
+#include "hardware/i2c.h"
+
+// readings needs only rtc_parse() from the RTC driver: no chip here
+i2c_inst_t *fake_i2c0, *fake_i2c1;
+int i2c_write_timeout_us(i2c_inst_t *, uint8_t, const uint8_t *, size_t, bool, unsigned) { return -1; }
+int i2c_read_timeout_us(i2c_inst_t *, uint8_t, uint8_t *, size_t, bool, unsigned) { return -1; }
 
 static const program_t *reg[4]; static int nreg;
 void prog_register(const program_t *p) { reg[nreg++] = p; }
-int prog_usage(const char *) { werrstr("usage: %.*s", (int)strcspn(reg[0]->help, "\n"), reg[0]->help); return -1; }
+const program_t *prog_find(const char *name)
+{
+    for (int i = 0; i < nreg; i++) if (!strcmp(reg[i]->name, name)) return reg[i];
+    return 0;
+}
+int prog_usage(const char *name) { const program_t *p = prog_find(name); werrstr("usage: %.*s", (int)strcspn(p->help, "\n"), p->help); return -1; }
 void prog_bible_register(void);
+void prog_readings_register(void);
 
 // The sample: "JOH 3:16 text" lines, as the paths tools/bible makes.
 static struct { char path[48]; char text[700]; } verse[320];
@@ -25,7 +39,7 @@ static int nverse;
 static const char *code2name(const char *c)
 {
     static const char *map[][2] = {{"JOH", "john"}, {"PSA", "psalms"}, {"1JO", "1john"}, {"TOB", "tobit"}, {"SUS", "susanna"},
-                                   {"DAN", "daniel"}, {"1CO", "1corinthians"}};
+                                   {"DAN", "daniel"}, {"1CO", "1corinthians"}, {"MAR", "mark"}};
     for (auto &m : map) if (!strcmp(c, m[0])) return m[1];
     return 0;
 }
@@ -154,7 +168,23 @@ static int nodf(int *, int *) { return -1; }
 static const mount_t pc = { "/n/pc", pc_read, 0, 0, pc_list, nope, nodf, 0, 0, pc_listdir, pc_pread };
 static const mount_t fram = { "/fram", fram_read, 0, 0, pc_list, nope, nodf, 0, 0, 0, 0 };
 
+// /dev/rtc for readings ("" = no clock)
+static char rtcnow[32] = "2026-12-06 10:00:00";
+static int dev_read(const char *name, char *b, int len)
+{
+    if (strcmp(name, "rtc") || !rtcnow[0]) { werrstr("'%s': file does not exist", name); return -1; }
+    return snprintf(b, len, "%s\n", rtcnow);
+}
+static const mount_t dev = { "/dev", dev_read, 0, 0, pc_list, nope, nodf, 0, 0, 0, 0 };
+static void day_file(const char *date, const char *text)
+{
+    snprintf(verse[nverse].path, sizeof verse[0].path, "files/readings/%s", date);
+    snprintf(verse[nverse].text, sizeof verse[0].text, "%s", text);
+    nverse++;
+}
+
 static int fails;
+static const char *prog = "bible";
 static void run(const char *line, const char *expect_start, const char *expect_in = 0)
 {
     char buf[200]; snprintf(buf, sizeof buf, "%s", line);
@@ -162,20 +192,24 @@ static void run(const char *line, const char *expect_start, const char *expect_i
     for (char *p = strtok(buf, " "); p; p = strtok(0, " ")) argv[argc++] = p;
     static char out[4096];
     errstr_clear();
-    int n = reg[0]->run("", 0, argc, argv, out, sizeof out);
+    int n = prog_find(prog)->run("", 0, argc, argv, out, sizeof out);
     char got[4200];
-    if (n < 0) snprintf(got, sizeof got, "bible: %s\n", errstr());
+    if (n < 0) snprintf(got, sizeof got, "%s: %s\n", prog, errstr());
     else snprintf(got, sizeof got, "%.*s", n, out);
     bool ok = !strncmp(got, expect_start, strlen(expect_start)) && (!expect_in || strstr(got, expect_in));
-    printf("%s %% bible %s\n%s", ok ? "ok  " : "FAIL", line, got);
+    printf("%s %% %s %s\n%s", ok ? "ok  " : "FAIL", prog, line, got);
     if (!ok) { printf("     expected to start: %s\n", expect_start); fails++; }
 }
 
 int main()
 {
     prog_bible_register();
+    prog_readings_register();
     printf("-- without /n/pc\n");
     run("john 3:16", "bible: the Bible is on the PC");
+    prog = "readings";
+    run("", "readings: the readings are on the PC, /n/pc/files/readings: import /dev/usb9p /n/pc");
+    prog = "bible";
     load("bible-sample.txt");
     load("bible-sample-kjv.txt", "kjv");
     load("bible-sample-can.txt", "can");
@@ -216,6 +250,17 @@ int main()
     run("-v kjv tob 1:1", "bible: Tobit: not in kjv\n");          // (not in this small sample)
     run("1esd 1:1", "bible: 1 Esdras: not in dra\n");
     run("john", "bible: usage: bible");
+    printf("-- references as the lectionary writes them (2026-12-10)\n");
+    run("jn 3:16-17,20", "John 3\n16  For God so loved", "\n17  For God sent not his Son into the world, to judge the world, but that the\n"
+        "    world may be saved by him.\n    ...\n20  ");                           // a gap: ...
+    run("jn 3:36;4:1", "John 3\n36  He that believeth in the Son", "\nJohn 4\n 1  When Jesus therefore understood");
+    run("jn 3:35-4:2", "John 3\n35  The Father loveth", "\nJohn 4\n 1  When Jesus");   // across chapters
+    run("jn 3:35-4:9", "John 3\n35  ", "\n 3  He left Judea");   // ends where the chapter does (the sample: 4:1-3)
+    run("jn 3:16,40", "bible: John 3:40: no such verse");
+    run("jn 3:16-;", "bible: '3:16-;': a chapter");
+    run("jn 3:17-16", "bible: '3:17-16': a chapter");
+    run("jn 4:1-3:5", "bible: '4:1-3:5': a chapter");          // across chapters: only forward
+    run("ps 118:1-60,100-176", "Psalm 118\n  1  ", "(more: bible ps 118:");
     printf("-- (more: ...) keeps the -v typed\n");
     run("-v dra ps 118", "Psalm 118\n  1  ", "(more: bible -v dra ps 118:");
     printf("-- the Canisius, the default without /fram/bible; Dutch names (2026-12-06)\n");
@@ -258,6 +303,40 @@ int main()
     tail_allowed = false;
     run("-s thy +20", "bible: pc: tail: not allowed on the PC (add it to ~/.config/p9pc/allow)\n");
     tail_allowed = true;
+
+    printf("-- the Canisius has no Mark 9:44 (as modern texts): stepped over (2026-12-10)\n");
+    myversion[0] = 0;
+    run("mar 9:43-45", "Marcus 9\n43  ", "\n45  ");
+
+    printf("-- readings (2026-12-10): the day's file, one reading by bible\n");
+    prog = "readings";
+    // as tools/readings writes them, with references the samples have
+    day_file("2026-12-06", "2nd Sunday of Advent (year B)\n1 joh 3:16-17\nps ps 23:1-2\n2 1kor 13:1-2\n"
+                           "ev -v dra jn 3:35-4:2\nx -v kjv ps 23:1 (kjv: a note, as for Sirach)\n");
+    day_file("2026-12-07", "Monday, 2nd week of Advent\n1 dan 13:2\nps ps 23:1\nev joh 3:16\n");
+    run("", "readings: which day? /dev/rtc gives no date");   // no /dev yet: no clock
+    fs_mount(&dev);
+    run("", "Sun 2026-12-06  2nd Sunday of Advent (year B)\n1   joh 3:16-17\nps  ps 23:1-2\n2   1kor 13:1-2\n"
+            "ev  -v dra jn 3:35-4:2\nx   -v kjv ps 23:1 (kjv: a note, as for Sirach)\n");
+    run("1", "Johannes 3\n16  Want zo lief");
+    run("ev", "John 3\n35  ", "\nJohn 4\n 1  ");
+    run("x", "(kjv: a note, as for Sirach)\nPsalm 23:1  A Psalm of David. The LORD is my shepherd");
+    run("+1", "Mon 2026-12-07  Monday, 2nd week of Advent\n1   dan 13:2\n");
+    run("+1 1", "Daniel 13:2  Hij had zich een vrouw genomen");
+    run("2026-12-07 ev", "Johannes 3:16  Want zo lief");
+    snprintf(rtcnow, sizeof rtcnow, "2026-12-08 00:00:01");
+    run("-1", "Mon 2026-12-07  ");                            // yesterday
+    run("-2 ps", "Psalm 23\n  1  Een psalm van David");
+    printf("-- mistakes, in words\n");
+    run("", "readings: 2026-12-08: not in /n/pc/files/readings (on the PC: tools/readings 2026)\n");
+    run("+400", "readings: 2028-01-12: not in /n/pc/files/readings (on the PC: tools/readings 2028)\n");
+    run("2026-12-06 3", "readings: 2026-12-06 has no reading '3' (there are: 1 ps 2 ev x)\n");
+    run("2026-02-30", "readings: '2026-02-30': a date as 2026-12-06\n");
+    run("1 2", "readings: usage: readings [<date>|+n|-n] [<reading>]\n");
+    rtcnow[0] = 0;
+    run("", "readings: which day? /dev/rtc gives no date: readings 2026-12-06, or set the clock (help /dev/rtc)\n");
+    run("2026-12-06 ps", "Psalm 23\n");                     // no clock, a date given: fine
+    prog = "bible";
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }

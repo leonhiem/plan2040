@@ -720,6 +720,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `man` | `man [<name> [<part>]]` | The manual page of a program or device, from the PC (`/n/pc/files/man`): the whole story, with examples. `man` alone lists the pages. See [help and man](#help-and-man-two-levels-of-help). |
 | `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
 | `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
+| `readings` | `readings [<date>\|+n\|-n] [<reading>]` | The day's readings at Mass: `readings` (today's list), `readings ev` (the Gospel's text, by `bible`), `readings +1` (tomorrow). The day files are on the PC (`/n/pc/files/readings`). See [The readings at Mass](#the-readings-at-mass-readings). |
 | `calc` | `calc [word...]`, `calc -i` | A stack (RPN) calculator, HP48 style: `calc 3 4 +` prints 7, the stack is kept in `/fram/calc` (`calc 2 *` gives 14), `calc` alone shows it, `calc -i` a session. See [calc](#calc-a-stack-calculator). |
 | `hexdump` | `hexdump [-s off] [-n len] [path]` | Hex + ASCII, `hexdump -C` layout, of a path or piped input. Repeated lines become `*`. See [hexdump](#hexdump). |
 | `remember` | `remember <device> <file>` | Keep a file equal to a device: write the device's value to the file when they differ. Run with `&`. See [Settings that survive a power cycle](#settings-that-survive-a-power-cycle). |
@@ -1165,6 +1166,66 @@ alpha% echo dra > /fram/bible     # another default (rm /fram/bible: the Canisiu
 - **What it costs**: each verse is a 9P round trip to the PC, ~7.6 ms; a
   33-verse chapter holds the board 0.25 s (`/dev/tasks`, `shell`). +4.9 KB
   flash, +1 KB RAM.
+- **References as the lectionary writes them** (since 2026-12-10, for
+  `readings`): gaps `bible jes 40:1-5,9-11` (a line `...` for each),
+  more chapters `bible jes 63:16-17,19;64:3-8`, a range across chapters
+  `bible jes 52:13-53:12`. A single verse a version leaves out inside a
+  range (the Canisius has no Mark 9:44) is stepped over.
+
+### The readings at Mass (`readings`)
+
+Since 2026-12-10 (cpu_rp2040; plan2040_ideas `IDEAS.md` 8.6): the day's
+readings at Mass in the Catholic Church, in the Canisius.
+
+```
+alpha% readings
+Sun 2026-12-13  3rd Sunday of Advent (year B)
+1   jes 61:1-2,10-11
+ps  lc 1:46-50,53-54
+2   1tes 5:16-24
+ev  joh 1:6-8,19-28
+alpha% readings ev               # the Gospel's text (bible); 1, ps, 2 the others
+alpha% readings +1               # tomorrow; -1 yesterday
+alpha% readings 2026-12-25 1     # another day
+```
+
+- **No calendar on the board**: `tools/readings` on the PC works out each
+  day and writes a file per date, `~/plan2040-pc/readings/2026-12-13`
+  (the day's name, then a label and `bible`'s arguments per reading);
+  `tools/readings` makes this year and the next two (`tools/readings 2029
+  2031` for others; `-d 2026-12-13` shows one day; `-c` checks every
+  reference against the text). The board reads the file for the
+  RTC's date and hands one line to `bible`.
+- **The calendar**: the General Roman Calendar as kept in the
+  Netherlands: Sundays A/B/C, weekdays I/II, Easter (the computus), the
+  Epiphany on the Sunday from January 2 to 8, the Ascension on the
+  Thursday, Corpus Christi on the Sunday, the solemnities and feasts of
+  the Lord with a date (moved as the rules say). Saints' days not yet.
+  Checked against the 595 dates in the source's tables for 2025-2028:
+  the same, apart from the other Masses of a day (Vigil, Night, Dawn).
+- **The references**: `tools/lectionary.txt`, 724 liturgical days, made
+  by `tools/lectionary` from Felix Just S.J.'s tables of the 1998/2002
+  USA lectionary. *Material provided by Rev. Felix Just, S.J., at
+  https://catholic-resources.org* (free for non-profit use with this
+  credit). The lectionary's words themselves aren't free: the text shown
+  is the Canisius.
+- **Verse numbers**: the lectionary numbers as the Hebrew Bible, the
+  Canisius as the English ones (as the King James); `tools/readings`
+  converts. A psalm's heading is a verse of its own in the lectionary
+  (`Ps 85:9` is the Canisius' `85:8`: 60 psalms 1 verse, 4 psalms 2,
+  found by matching the Douay-Rheims' verses word by word against the
+  King James'), and some chapters begin elsewhere (Christmas night's
+  `Isa 9:1-6` is the Canisius' `9:2-7`; Malachi 3/4, Joel 3/4, Jonah 2,
+  ...).
+- **The King James where the Canisius can't**: Sirach and Tobit (the
+  Canisius has the Vulgate's text, the lectionary the Greek), Daniel
+  3:24-90 and Esther's Greek parts (not in the Canisius): about 45
+  readings, with a note: `(kjv: the Canisius follows the Vulgate's text
+  here)`.
+- **What it costs**: +4.0 KB flash with `bible`'s new references (readings
+  1.9 KB), no RAM (the file is read into the output buffer). Tests: 28
+  new checks in `bibletest` (18 for `readings`, 10 for the references), 78
+  in `tests/pc/readings.py`.
 
 ### help and man: two levels of help
 

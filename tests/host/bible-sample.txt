@@ -246,3 +246,6 @@ JOH 3:36 He that believeth in the Son, hath life everlasting; but he that believ
 1JO 1:8 If we say that we have no sin, we deceive ourselves, and the truth is not in us.
 1JO 1:9 If we confess our sins, he is faithful and just, to forgive us our sins, and to cleanse us from all iniquity.
 1JO 1:10 If we say that we have not sinned, we make him a liar, and his word is not in us.
+JOH 4:1 When Jesus therefore understood that the Pharisees had heard that Jesus maketh more disciples, and baptizeth more than John,
+JOH 4:2 (Though Jesus himself did not baptize, but his disciples,)
+JOH 4:3 He left Judea, and went again into Galilee.

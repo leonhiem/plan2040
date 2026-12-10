@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+"""
+readings: the Mass readings of each day, one file per date, for the
+board's `readings` (plan2040_ideas IDEAS.md 8.6, 2026-12-10).
+
+    tools/readings [<first year> [<last year>]] [-o <folder>]
+                                     -> ~/plan2040-pc/readings/2026-12-06
+    tools/readings -d 2026-12-06     one day, on the terminal
+    tools/readings -c                check every reference against the text
+
+Years: civil years, this one and the next two if none are given.
+
+A day's file:
+    2nd Sunday of Advent (year B)
+    1 jes 40:1-5,9-11
+    ps ps 85:8-13
+    2 2petr 3:8-14
+    ev mar 1:1-8
+the day's name, then one reading a line: a label (1, ps, 2, ev; the
+Easter Vigil has 1-7 and ps1-ps7, then 8 and ps8) and `bible`'s
+arguments. A reading the Canisius doesn't have as the lectionary does
+is read from the King James, with a note in brackets after it:
+    1 -v kjv sir 3:2-6 (kjv: the Canisius follows the Vulgate's text here)
+
+The calendar: the General Roman Calendar as kept in the Netherlands
+(the Epiphany on the Sunday between January 2 and 8; the Ascension on
+the Thursday, 39 days after Easter; Corpus Christi on the Sunday);
+the Sundays' cycle A, B, C and the weekdays' I, II; the solemnities and
+the feasts of the Lord with a fixed date. Saints' days not yet.
+
+The readings: tools/lectionary.txt, from Felix Just S.J.'s tables
+(credit there; made by tools/lectionary), in the lectionary's verse
+numbers, which follow the Hebrew Bible. The Canisius (like the King
+James) numbers the English way; this converts:
+  - the psalms' headings: the lectionary counts a heading as verse 1
+    (or 1-2), the Canisius makes it part of verse 1: Ps 85:9 is
+    Canisius 85:8. Which psalms, found by matching the Douay-Rheims'
+    verses (headings counted) word by word against the King James'
+    (2026-12-10), the same as the usual list: 60 psalms 1 verse, 51,
+    52, 54 and 60 2 verses (Psalm 11 only in the Vulgate).
+  - chapters that begin elsewhere: Isaiah 9:1-6 is Canisius 9:2-7,
+    Malachi 3:19-24 is 4:1-6, Joel 3 and 4 are 2:28-32 and 3, ...
+    (RENUMBER below).
+  - Sirach and Tobit: the Canisius has the Vulgate's text, the
+    lectionary the Greek: read from the King James (Greek). Daniel
+    3:24-90 (the song of the three young men) and Esther's Greek parts
+    aren't in the Canisius: the King James has them as books of their
+    own (azariah, esthergreek).
+
+Building again replaces <folder>/readings as a whole, but only a folder
+this program made (.made-by-tools-readings in it). Plain Python 3.
+"""
+import datetime
+import os
+import re
+import shutil
+import sys
+from importlib.machinery import SourceFileLoader
+
+sys.dont_write_bytecode = True                     # no __pycache__ in tools/
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TABLE = os.path.join(HERE, "lectionary.txt")
+PC = os.path.expanduser("~/plan2040-pc")
+D = datetime.date
+DAY = datetime.timedelta(days=1)
+WEEKDAY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+DAYNAME = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+# ---- the calendar ---------------------------------------------------------
+
+def easter(y):
+    """Easter Sunday (the Gregorian computus, the 'anonymous' algorithm)."""
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    return D(y, month, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def advent1(y):
+    """The first Sunday of Advent: the Sunday from November 27 to December 3."""
+    d = D(y, 12, 3)
+    return d - (d.weekday() + 1) % 7 * DAY
+
+
+def epiphany(y):
+    """The Netherlands: the Sunday from January 2 to 8."""
+    d = D(y, 1, 2)
+    return d + (6 - d.weekday()) * DAY
+
+
+def baptism(y):
+    e = epiphany(y)
+    return e + DAY if e.day >= 7 else e + 7 * DAY      # Epiphany on the 7th or 8th: the Monday
+
+
+def ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def season_day(d):
+    """(key, name) of the day by the seasons alone, before the fixed feasts."""
+    y = d.year
+    wd = WEEKDAY[d.weekday()]
+    lit = y + 1 if d >= advent1(y) else y              # the liturgical year it ends in
+    cyc = "ABC"[(lit - 1) % 3]                         # 2026: A, 2027: B
+    yr = "I" if lit % 2 else "II"
+    e = easter(y)
+    ash = e - 46 * DAY
+    pent = e + 49 * DAY
+    a1 = advent1(y)
+
+    def sunday_key(season, n, title):
+        return f"{season}{n}-sun-{cyc}", f"{ordinal(n)} Sunday {title} (year {cyc})"
+
+    def weekday_key(season, n, title):
+        return f"{season}{n}-{wd}", f"{DAYNAME[d.weekday()]}, {ordinal(n)} week {title}"
+
+    # Christmas: from December 25 to the Baptism of the Lord
+    if d >= D(y, 12, 25) or d <= baptism(y):
+        cy = y if d.month == 12 else y - 1             # the Christmas this belongs to
+        hf = next((x for x in (D(cy, 12, 26) + i * DAY for i in range(6)) if x.weekday() == 6),
+                  D(cy, 12, 30))
+        if d == D(cy, 12, 25):
+            return "christmas-day", "Christmas: the Nativity of the Lord"
+        if d == hf:
+            return f"holy-family-{cyc}", f"The Holy Family (year {cyc})"
+        if d.month == 12:
+            return f"dec{d.day}", None
+        if d.day == 1:
+            return "mary-mother", None
+        if d == epiphany(y):
+            return "epiphany", None
+        if d == baptism(y):
+            return f"baptism-{cyc}", f"The Baptism of the Lord (year {cyc})"
+        if d < epiphany(y):
+            return f"jan{d.day:02d}", None
+        return f"epiph-{wd}", None
+    # Lent and the Easter Triduum
+    if ash <= d < e:
+        if d < ash + 4 * DAY:
+            return f"ash-{wd}", None
+        if d == e - 7 * DAY:
+            return f"palm-{cyc}", f"Palm Sunday of the Lord's Passion (year {cyc})"
+        if d > e - 7 * DAY:
+            return {0: ("holy-mon", None), 1: ("holy-tue", None), 2: ("holy-wed", None),
+                    3: ("holy-thu", "Holy Thursday: the Lord's Supper"),
+                    4: ("good-fri", "Good Friday: the Lord's Passion"),
+                    5: (f"easter-vigil-{cyc}", "Holy Saturday: the Easter Vigil in the night")}[d.weekday()]
+        n = (d - (ash + 4 * DAY)).days // 7 + 1
+        return sunday_key("lent", n, "of Lent") if wd == "sun" else weekday_key("lent", n, "of Lent")
+    # Easter time
+    if e <= d <= pent:
+        if d == e:
+            return "easter", "Easter Sunday: the Resurrection of the Lord"
+        if d == e + 39 * DAY:
+            return f"ascension-{cyc}", f"The Ascension of the Lord (year {cyc})"
+        if d == pent:
+            return f"pentecost-{cyc}", f"Pentecost Sunday (year {cyc})"
+        n = (d - e).days // 7 + 1
+        if n == 1:
+            return f"east1-{wd}", f"{DAYNAME[d.weekday()]} in the octave of Easter"
+        return sunday_key("east", n, "of Easter") if wd == "sun" else weekday_key("east", n, "of Easter")
+    # Advent
+    if d >= a1:
+        if d >= D(y, 12, 17) and wd != "sun":
+            return f"dec{d.day}", f"December {d.day} (Advent)"
+        n = (d - a1).days // 7 + 1
+        return sunday_key("adv", n, "of Advent") if wd == "sun" else weekday_key("adv", n, "of Advent")
+    # Ordinary Time, after Pentecost: counted back from Christ the King (week 34)
+    if d > pent:
+        if d == pent + 7 * DAY:
+            return f"trinity-{cyc}", f"The Most Holy Trinity (year {cyc})"
+        if d == pent + 14 * DAY:
+            return f"corpus-{cyc}", f"The Body and Blood of Christ (year {cyc})"
+        if d == pent + 19 * DAY:
+            return f"sacred-heart-{cyc}", f"The Sacred Heart of Jesus (year {cyc})"
+        sun = d - (d.weekday() + 1) % 7 * DAY         # the Sunday its week begins with
+        n = 34 - (a1 - 7 * DAY - sun).days // 7
+    else:
+        # Ordinary Time, before Lent: week 1 begins after the Baptism (on
+        # a Sunday, or the Monday after an Epiphany on January 7 or 8)
+        b = baptism(y)
+        b -= (b.weekday() + 1) % 7 * DAY
+        n = (d - b).days // 7 + 1
+    if wd == "sun":
+        if n == 34:
+            return f"ot34-sun-{cyc}", f"Christ the King (year {cyc})"
+        return f"ot{n}-sun-{cyc}", f"{ordinal(n)} Sunday in Ordinary Time (year {cyc})"
+    return f"ot{n}-{wd}-{yr}", f"{DAYNAME[d.weekday()]}, {ordinal(n)} week in Ordinary Time (year {yr})"
+
+
+FIXED = {(2, 2): "feb02", (3, 19): "mar19", (3, 25): "mar25", (6, 24): "jun24",
+         (6, 29): "jun29", (8, 6): "aug06", (8, 15): "aug15", (9, 14): "sep14",
+         (11, 1): "nov01", (11, 2): "nov02", (11, 9): "nov09", (12, 8): "dec08"}
+
+
+def fixed_day(d):
+    """The solemnity or feast of the Lord with a date that falls on d, if any
+    (transferred as the rules say)."""
+    y = d.year
+    e = easter(y)
+    palm = e - 7 * DAY
+    lent_sundays = {e - 7 * i * DAY for i in range(2, 7)}
+    found = None
+    for (m, dd), key in FIXED.items():
+        when = D(y, m, dd)
+        if key == "mar19":
+            if palm <= when <= e:
+                when = palm - DAY                      # in Holy Week: the Saturday before
+            elif when in lent_sundays:
+                when += DAY
+        elif key == "mar25":
+            if palm <= when <= e + 7 * DAY:
+                when = e + 8 * DAY                     # Holy Week, Easter week: after Divine Mercy Sunday
+            elif when in lent_sundays:
+                when += DAY
+        elif key == "dec08" and when.weekday() == 6:
+            when += DAY                                # a Sunday of Advent: the Monday
+        elif key == "jun24" and when == e + 49 * DAY + 19 * DAY:
+            when -= DAY                                # the Sacred Heart that Friday: the 23rd
+        if when == d:
+            found = key
+    return found
+
+
+STRONG = re.compile(r"^(adv\d-sun|lent\d-sun|east\d-sun|palm|holy|good|easter|east1-|christmas|"
+                    r"holy-family|mary|epiphany|baptism|ascension|pentecost|trinity|corpus|sacred|ash-wed)")
+
+
+def day(d):
+    """(key, name or None) of date d."""
+    key, name = season_day(d)
+    f = fixed_day(d)
+    if f and not STRONG.match(key):
+        cyc = "ABC"[((d.year + 1 if d >= advent1(d.year) else d.year) - 1) % 3]
+        return (f"{f}-{cyc}" if f == "aug06" else f), None
+    return key, name
+
+# ---- the references -------------------------------------------------------
+
+# Felix Just's abbreviations -> the book names of the Bible tree
+ABBR = {"Gen": "genesis", "Exod": "exodus", "Lev": "leviticus", "Num": "numbers",
+        "Deut": "deuteronomy", "Josh": "joshua", "Judg": "judges", "Ruth": "ruth",
+        "1 Sam": "1samuel", "2 Sam": "2samuel", "1 Kgs": "1kings", "2 Kgs": "2kings",
+        "1 Chr": "1chronicles", "2 Chr": "2chronicles", "Ezra": "ezra", "Neh": "nehemiah",
+        "Tob": "tobit", "Jdt": "judith", "Esth": "esther", "1 Macc": "1maccabees",
+        "2 Macc": "2maccabees", "Job": "job", "Ps": "psalms", "Prov": "proverbs",
+        "Eccl": "ecclesiastes", "Qoh": "ecclesiastes", "Eccl/Qoh": "ecclesiastes", "Cant": "song", "Song": "song",
+        "Wis": "wisdom", "Sir": "sirach", "Isa": "isaiah", "Jer": "jeremiah",
+        "Lam": "lamentations", "Bar": "baruch", "Ezek": "ezekiel", "Dan": "daniel",
+        "Hos": "hosea", "Joel": "joel", "Amos": "amos", "Obad": "obadiah", "Jon": "jonah",
+        "Jonah": "jonah", "Mic": "micah", "Nah": "nahum", "Hab": "habakkuk",
+        "Zeph": "zephaniah", "Hag": "haggai", "Zech": "zechariah", "Mal": "malachi",
+        "Matt": "matthew", "Mark": "mark", "Luke": "luke", "John": "john", "Acts": "acts",
+        "Rom": "romans", "1 Cor": "1corinthians", "2 Cor": "2corinthians",
+        "Gal": "galatians", "Eph": "ephesians", "Phil": "philippians", "Col": "colossians",
+        "1 Thess": "1thessalonians", "2 Thess": "2thessalonians", "1 Tim": "1timothy",
+        "2 Tim": "2timothy", "Titus": "titus", "Phlm": "philemon", "Heb": "hebrews",
+        "Jas": "james", "1 Pet": "1peter", "2 Pet": "2peter", "1 John": "1john",
+        "2 John": "2john", "3 John": "3john", "Jude": "jude", "Rev": "revelation"}
+
+# Psalms whose heading the lectionary counts as verses of its own (above)
+HEADING1 = {3, 4, 5, 6, 7, 8, 9, 12, 13, 18, 19, 20, 21, 22, 30, 31, 34, 36, 38, 39, 40, 41,
+            42, 44, 45, 46, 47, 48, 49, 53, 55, 56, 57, 58, 59, 61, 62, 63, 64, 65, 67, 68,
+            69, 70, 75, 76, 77, 80, 81, 83, 84, 85, 88, 89, 92, 102, 108, 140, 142}
+HEADING2 = {51, 52, 54, 60}
+
+# Chapters that begin elsewhere: (book, chapter, first verse, last verse) in
+# the lectionary's numbers -> (chapter, verse shift) in the Canisius' (the
+# usual Hebrew/English list; the Canisius numbers as the King James).
+RENUMBER = [
+    ("genesis", 32, 1, 1, 31, 54), ("genesis", 32, 2, 33, 32, -1),
+    ("exodus", 7, 26, 29, 8, -25), ("exodus", 8, 1, 28, 8, 4),
+    ("exodus", 21, 37, 37, 22, -36), ("exodus", 22, 1, 30, 22, 1),
+    ("leviticus", 5, 20, 26, 6, -19), ("leviticus", 6, 1, 23, 6, 7),
+    ("numbers", 17, 1, 15, 16, 35), ("numbers", 17, 16, 28, 17, -15),
+    ("numbers", 30, 1, 1, 29, 39), ("numbers", 30, 2, 17, 30, -1),
+    ("deuteronomy", 13, 1, 1, 12, 31), ("deuteronomy", 13, 2, 19, 13, -1),
+    ("deuteronomy", 23, 1, 1, 22, 29), ("deuteronomy", 23, 2, 26, 23, -1),
+    ("deuteronomy", 28, 69, 69, 29, -68), ("deuteronomy", 29, 1, 28, 29, 1),
+    ("1samuel", 21, 1, 1, 20, 41), ("1samuel", 21, 2, 16, 21, -1),
+    ("1samuel", 24, 1, 1, 23, 28), ("1samuel", 24, 2, 23, 24, -1),
+    ("2samuel", 19, 1, 1, 18, 32), ("2samuel", 19, 2, 44, 19, -1),
+    ("1kings", 5, 1, 14, 4, 20), ("1kings", 5, 15, 32, 5, -14),
+    ("2kings", 12, 1, 1, 11, 20), ("2kings", 12, 2, 22, 12, -1),
+    ("1chronicles", 5, 27, 41, 6, -26), ("1chronicles", 6, 1, 66, 6, 15),
+    ("2chronicles", 1, 18, 18, 2, -17), ("2chronicles", 2, 1, 17, 2, 1),
+    ("2chronicles", 13, 23, 23, 14, -22), ("2chronicles", 14, 1, 14, 14, 1),
+    ("nehemiah", 3, 33, 38, 4, -32), ("nehemiah", 4, 1, 17, 4, 6),
+    ("nehemiah", 10, 1, 1, 9, 37), ("nehemiah", 10, 2, 40, 10, -1),
+    ("job", 40, 25, 32, 41, -24), ("job", 41, 1, 26, 41, 8),
+    ("ecclesiastes", 4, 17, 17, 5, -16), ("ecclesiastes", 5, 1, 19, 5, 1),
+    ("song", 7, 1, 1, 6, 12), ("song", 7, 2, 14, 7, -1),
+    ("isaiah", 8, 23, 23, 9, -22), ("isaiah", 9, 1, 20, 9, 1),
+    ("isaiah", 64, 1, 11, 64, 1),
+    ("jeremiah", 8, 23, 23, 9, -22), ("jeremiah", 9, 1, 25, 9, 1),
+    ("ezekiel", 21, 1, 5, 20, 44), ("ezekiel", 21, 6, 37, 21, -5),
+    # Daniel 3: the lectionary has the Greek song as 3:24-90 (the King James'
+    # azariah, in convert), so its 3:91-100 are the Canisius' 3:24-33 and 4:1-3
+    ("daniel", 3, 91, 97, 3, -67), ("daniel", 3, 98, 100, 4, -97), ("daniel", 4, 1, 34, 4, 3),
+    ("daniel", 6, 1, 1, 5, 30), ("daniel", 6, 2, 29, 6, -1),
+    ("hosea", 2, 1, 2, 1, 9), ("hosea", 2, 3, 25, 2, -2),
+    ("hosea", 12, 1, 1, 11, 11), ("hosea", 12, 2, 15, 12, -1),
+    ("hosea", 14, 1, 1, 13, 15), ("hosea", 14, 2, 10, 14, -1),
+    ("joel", 3, 1, 5, 2, 27), ("joel", 4, 1, 21, 3, 0),
+    ("jonah", 2, 1, 1, 1, 16), ("jonah", 2, 2, 11, 2, -1),
+    ("micah", 4, 14, 14, 5, -13), ("micah", 5, 1, 14, 5, 1),
+    ("nahum", 2, 1, 1, 1, 14), ("nahum", 2, 2, 14, 2, -1),
+    ("zechariah", 2, 1, 4, 1, 17), ("zechariah", 2, 5, 17, 2, -4),
+    ("malachi", 3, 19, 24, 4, -18),
+    ("2corinthians", 13, 13, 13, 13, 1),
+]
+
+KJV_NOTE = {"sirach": "kjv: the Canisius follows the Vulgate's text here",
+            "tobit": "kjv: the Canisius follows the Vulgate's text here",
+            "azariah": "kjv: not in the Canisius",
+            "esthergreek": "kjv: not in the Canisius"}
+
+
+ONE_CHAPTER = {"obadiah", "philemon", "2john", "3john", "jude"}
+
+
+def convert(book, ch, v):
+    """A verse in the lectionary's numbers -> (book, chapter, verse) in the Canisius'
+    (or the King James' for the books in KJV_NOTE)."""
+    if book == "psalms":
+        off = 2 if ch in HEADING2 else 1 if ch in HEADING1 else 0
+        v = max(1, v - off)
+        if ch == 84 and v == 10:
+            v = 9                                      # the Canisius file lacks 84:9 and numbers 10 as 9
+        return book, ch, v
+    if book == "daniel" and ch == 3 and 24 <= v <= 90:
+        return "azariah", 1, v - 23
+    for b, c, f, t, nc, shift in RENUMBER:
+        if b == book and c == ch and f <= v <= t:
+            return book, nc, v + shift
+    return book, ch, v
+
+
+def esther_c(v):
+    """Esther's addition C (the prayers of Mordecai and Esther) -> the King James'
+    esthergreek: C:1-11 is 13:8-18, C:12-30 is 14:1-19."""
+    return ("esthergreek", 13, v + 7) if v <= 11 else ("esthergreek", 14, v - 11)
+
+
+def parse(ref):
+    """ "Isa 63:16-17, 19; 64:2-7" -> (book, [(ch, from, ech, to), ...]), the
+    lectionary's numbers."""
+    m = re.match(r"((?:[1-3] )?[A-Z][a-z]+(?:/[A-Z][a-z]+)?) (.*)$", ref.strip())
+    if not m or m.group(1) not in ABBR:
+        raise ValueError(f"'{ref}': which book?")
+    book, rest = ABBR[m.group(1)], m.group(2).replace(" ", "")
+    if book in ONE_CHAPTER and ":" not in rest:
+        rest = "1:" + rest                             # "Phlm 9-10": chapter 1
+    spans = []
+    for part in rest.split(";"):
+        if not part:
+            continue
+        ch, _, vs = part.partition(":")
+        esth = ch == "C"
+        ch = 0 if esth else int(ch)
+        for r in vs.split(","):
+            if not r:
+                continue
+            a, _, b = r.partition("-")
+            if ":" in b:
+                ec, bv = b.split(":")
+                spans.append((ch, int(a), int(ec), int(bv)))
+            else:
+                spans.append((ch, int(a), ch, int(b) if b else int(a)))
+    return book, spans
+
+
+def to_bible(ref, short_can, short_kjv):
+    """A reference of the table -> `bible`'s arguments, and a note or ''."""
+    book, spans = parse(ref)
+    out = []                                           # (book, ch, from, ech, to)
+    for ch, a, ec, b in spans:
+        if book == "esther" and ch == 0:
+            b1, c1, v1 = esther_c(a)
+            b2, c2, v2 = esther_c(b)
+        else:
+            b1, c1, v1 = convert(book, ch, a)
+            b2, c2, v2 = convert(book, ec, b)
+        if b1 != b2:
+            raise ValueError(f"'{ref}': runs out of {b1} into {b2}")
+        out.append([b1, c1, v1, c2, v2])
+    # one book, verses in order, overlaps joined (the psalms: 1-2, 2-3 -> 1-3)
+    out.sort(key=lambda s: (s[1], s[2]))
+    merged = []
+    for s in out:
+        last = merged[-1] if merged else None
+        if last and (s[1], s[2]) <= (last[3], last[4] + 1):
+            last[3], last[4] = max((last[3], last[4]), (s[3], s[4]))
+        else:
+            merged.append(s)
+    bk = merged[0][0]
+    text, ch = "", None
+    for _, c1, v1, c2, v2 in merged:
+        if c1 != ch:
+            text += (";" if text else "") + f"{c1}:"
+            ch = c1
+        elif text:
+            text += ","
+        text += f"{v1}" if (c2, v2) == (c1, v1) else f"{v1}-{v2}" if c2 == c1 else f"{v1}-{c2}:{v2}"
+        ch = c2
+    if bk in KJV_NOTE:
+        return f"-v kjv {short_kjv[bk]} {text}", KJV_NOTE[bk]
+    return f"{short_can[bk]} {text}", ""
+
+
+def table():
+    days = {}
+    for line in open(TABLE, encoding="utf-8"):
+        if line.startswith("#") or not line.strip():
+            continue
+        f = [x.strip() for x in line.rstrip("\n").split(" | ")]
+        days[f[0]] = f
+    return days
+
+
+def lines_of(key, name, days, short_can, short_kjv):
+    """The day's file: its name, then a reading a line."""
+    f = days.get(key)
+    if f is None:
+        raise KeyError(key)
+    title = name or f[2]
+    first, psalm, second, gospel = (x.split(" / ") if x else [] for x in f[3:7])
+    labels = []
+    if len(first) > 1:                                 # the Easter Vigil
+        for i, r in enumerate(first):
+            labels.append((str(i + 1), r))
+            if i < len(psalm):
+                labels.append((f"ps{i + 1}", psalm[i]))
+        n = len(first)
+        for j, r in enumerate(second):
+            labels.append((str(n + 1) if j == 0 else f"ps{n + 1}", r))
+    else:
+        labels += [("1", r) for r in first] + [("ps", r) for r in psalm] + [("2", r) for r in second]
+    labels += [("ev", r) for r in gospel]
+    out = [title]
+    for label, r in labels:
+        args, note = to_bible(r, short_can, short_kjv)
+        out.append(f"{label} {args}" + (f" ({note})" if note else ""))
+    return out
+
+
+def shorts():
+    bible = SourceFileLoader("tools_bible", os.path.join(HERE, "bible")).load_module()
+    return bible.short_forms("can"), bible.short_forms("kjv")
+
+
+def main():
+    args = sys.argv[1:]
+    folder = PC
+    if "-o" in args:
+        i = args.index("-o")
+        folder = args[i + 1]
+        del args[i:i + 2]
+    days = table()
+    short_can, short_kjv = shorts()
+    if args[:1] == ["-d"]:
+        d = D.fromisoformat(args[1])
+        key, name = day(d)
+        print(f"{d} {key}")
+        print("\n".join(lines_of(key, name, days, short_can, short_kjv)))
+        return
+    if args[:1] == ["-c"]:
+        return check(days, short_can, short_kjv, folder)
+    y0 = int(args[0]) if args else D.today().year
+    y1 = int(args[1]) if len(args) > 1 else (y0 if args else y0 + 2)
+    out = os.path.join(folder, "readings")
+    mark = os.path.join(out, ".made-by-tools-readings")
+    if os.path.exists(out):
+        if not os.path.exists(mark):
+            sys.exit(f"readings: {out} is there and not made by tools/readings: left alone")
+        shutil.rmtree(out)
+    os.makedirs(out)
+    open(mark, "w").close()
+    with open(os.path.join(out, "README"), "w") as r:
+        r.write("The readings at Mass for each day, made by tools/readings (plan2040).\n"
+                "The references: material provided by Rev. Felix Just, S.J., at\n"
+                "https://catholic-resources.org (the 1998/2002 USA lectionary).\n")
+    n = 0
+    d = D(y0, 1, 1)
+    while d <= D(y1, 12, 31):
+        key, name = day(d)
+        with open(os.path.join(out, d.isoformat()), "w") as f:
+            f.write("\n".join(lines_of(key, name, days, short_can, short_kjv)) + "\n")
+        n += 1
+        d += DAY
+    print(f"readings: {n} days, {y0}-{y1}, in {out}")
+
+
+def check(days, short_can, short_kjv, folder):
+    """Every reference of the table, converted: is each verse range there in
+    the text (first and last verse)? And every day of 2026-2040 found?"""
+    bad = 0
+    for key, f in days.items():
+        for cell in f[3:7]:
+            for r in (cell.split(" / ") if cell else []):
+                try:
+                    args, _ = to_bible(r, short_can, short_kjv)
+                except ValueError as e:
+                    print(f"{key}: {e}")
+                    bad += 1
+                    continue
+                version = "kjv" if args.startswith("-v kjv") else "can"
+                bk = args.split()[-2]
+                book = next(b for b, s in (short_kjv if version == "kjv" else short_can).items() if s == bk)
+                ch = None
+                for part in args.split()[-1].split(";"):
+                    c, _, vs = part.partition(":")
+                    for span in vs.split(","):
+                        for p in span.split("-"):
+                            pc, _, pv = p.rpartition(":")
+                            path = os.path.join(folder, version, book, pc or c, pv)
+                            if not os.path.exists(path):
+                                print(f"{key}: {r} -> {args}: no {version} {book} {pc or c}:{pv}")
+                                bad += 1
+    d = D(2026, 1, 1)
+    while d <= D(2040, 12, 31):
+        key, _ = day(d)
+        if key not in days:
+            print(f"{d}: {key}: not in the table")
+            bad += 1
+        d += DAY
+    print(f"readings -c: {len(days)} days in the table, {bad} problems")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()
