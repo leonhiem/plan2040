@@ -410,7 +410,7 @@ number (in manual mode in the setpoint's place).
 | Device | | |
 |---|---|---|
 | `/dev/tft/aut`, `man`, `chk`, `low`, `high`, `fail` | read/write | The screen's conditions, `on`/`off` (`tftwire` sets them from the same sources as the LEDs). |
-| `/dev/tft/face` | read/write | The baby's face: `cold`, `ok` or `hot`. `tftwire` sets it from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis; `hot` only with the skin above 35.5 °C, else `ok`), not from the alarms, so it shows how warm the baby is, also during a warm-up; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
+| `/dev/tft/face` | read/write | The baby's face: `cold`, `warming`, `ok` or `hot`. `tftwire` sets `warming` during the warm-up's boost and coast (the ST7796: the neutral baby with WARMING UP; the ST7735: its cold face; 2026-12-10), after that from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis; `hot` only with the skin above 35.5 °C, else `ok`), not from the alarms, so it shows how warm the baby is; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
 | `/dev/tft/heater` | read/write | The heater bar, 0-100. |
 | `/dev/tft/setpoint` | read/write | The setpoint, e.g. `36.5` (`none` or `0`: `--.-`); `tftwire` copies `/dev/setpoint`. The ST7796 shows it in auto mode, steady (no blinking while it's set); the ST7735 has no room for it. |
 | `/dev/tft/panel` | read | `st7796` or `st7735`: the panel this firmware is built for. |
@@ -2352,6 +2352,24 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-10, WARMING UP on the 4" TFT** (`build-babywarmer/plan2040.uf2`;
+`tft/st7796/` = st7796 `0309bed`, branch `babies`: for `BABY_WARMING`
+with the sensor on, WARMING UP in orange under the neutral baby, in CHECK
+SENSOR's place; `baby.c/h`, `baby_bitmaps.h`): plan2040 never sent
+`BABY_WARMING`, so `/dev/tft/face` now takes `warming`, and `tftwire`
+writes it during the warm-up's boost and coast (`/dev/state`; Leon: boost
++ coast, so the screen doesn't flip to COLD for the 45 s coast), then the
+skin vs the setpoint as before. The ST7735 shows its cold face for
+`warming`, as it did in the boost. On the PC: 38 tests ok; `bwsim`: the
+face `warming` in the boost (1:10-6:00) and the re-boost and coast after
+the raise to 37 (67:00-68:00), only the faces and the bytes sent differ.
+On the board:
+
+| Test | Result |
+|---|---|
+| Auto from cold: the neutral baby with WARMING UP during the boost and the 45 s coast, then the face by the skin (cold/ok) | ok (2026-12-10, Leon), but WARMING UP in the coast, with the heater at 0 %, looks a bit confusing |
+| Sensor off during the boost: CHECK SENSOR blinking instead of WARMING UP | pending |
 
 **2026-12-10, LOW silent; the big display blinks 0.5 °C under too**
 (`build-babywarmer/plan2040.uf2`): the users: no sounding LOW alarm, only

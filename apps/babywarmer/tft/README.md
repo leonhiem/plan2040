@@ -5,7 +5,7 @@ Two panels, the same pins, one chosen when building
 
 | Folder | Panel | Copied from |
 |---|---|---|
-| `st7796/` (the default) | 4.0" ST7796S, 480×320 landscape (ZJY400S110TTG01; its touch screen is not used) | Leon's `st7796` repo (`../st7796/input/`), branch `babies` @ `6a65f6b`, 2026-12-10 (the baby pictures; `display_backlight()`) |
+| `st7796/` (the default) | 4.0" ST7796S, 480×320 landscape (ZJY400S110TTG01; its touch screen is not used) | Leon's `st7796` repo (`../st7796/input/`), branch `babies` @ `0309bed`, 2026-12-10 (the baby pictures; `display_backlight()`; WARMING UP) |
 | `st7735/` | 1.8" ST7735, 160×128 | Leon's `st7735` repo (`../st7735/input/`, github.com/leonhiem/st7735) @ `7ca8f22`, 2026-12-05 |
 
 The babywarmer PCB takes either, whichever is soldered in. Build the

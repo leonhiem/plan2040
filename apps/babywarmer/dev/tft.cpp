@@ -12,8 +12,11 @@
  *   chk            the guard not ok: SENSOR and warning icons blink
  *   low, high, fail  the alarm conditions: warning and ALARM icons blink;
  *                  fail also blinks the heater bar red/grey
- *   face           the baby's face: cold, ok, hot or none (tftwire: the skin
- *                  vs the setpoint, not the alarms; none in manual, safe, none)
+ *   face           the baby's face: cold, warming, ok, hot or none (tftwire:
+ *                  warming in the boost and coast, then the skin vs the
+ *                  setpoint, not the alarms; none in manual, safe, none). The
+ *                  ST7796 writes WARMING UP under the warming baby; the
+ *                  ST7735 shows its cold face for it
  *   heater         the heater bar, 0-100
  *   setpoint       the setpoint, e.g. 36.5 (none or 0: --.-); the ST7796
  *                  shows it in auto mode, the ST7735 has no room for it
@@ -125,11 +128,12 @@ static int bool_write(bool *field, const char *buf, int len)
     return -1;
 }
 
-static const char *FACE_NAMES[] = { "cold", "cold", "ok", "hot", "none" };   // baby_state_t order
+static const char *FACE_NAMES[] = { "cold", "warming", "ok", "hot", "none" };   // baby_state_t order
 static int face_read(char *buf, int len) { return snprintf(buf, len, "%s\n", FACE_NAMES[face]); }
 static int face_write(const char *buf, int len)
 {
     if (len >= 4 && strncmp(buf, "cold", 4) == 0) { face = BABY_COLD; return len; }
+    if (len >= 7 && strncmp(buf, "warming", 7) == 0) { face = BABY_WARMING; return len; }
     if (len >= 2 && strncmp(buf, "ok", 2) == 0)   { face = BABY_OK;   return len; }
     if (len >= 3 && strncmp(buf, "hot", 3) == 0)  { face = BABY_HOT;  return len; }
     if (len >= 4 && strncmp(buf, "none", 4) == 0) { face = BABY_NONE; return len; }

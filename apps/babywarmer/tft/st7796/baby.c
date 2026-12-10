@@ -10,9 +10,11 @@
  *                        01 - that many opaque colours follow
  *                        10 - that many {colour, alpha 0..255} pairs
  * The layers cover only their own box (BABY_<LAYER>_X/Y/W/H): the
- * taped probe, the alarm probe, and "CHECK SENSOR" (shown with the
- * alarm probe; a layer of its own so the blink redraws two small boxes
- * rather than one box round both).
+ * taped probe, the alarm probe, and two texts in the same place under
+ * the baby, never both: "CHECK SENSOR" (with the alarm probe) and
+ * "WARMING UP" (BABY_WARMING with the taped probe, i.e. the sensor on).
+ * The texts are layers of their own so the blink redraws two small
+ * boxes rather than one box round the probe and the text.
  *
  * Drawing is row by row: decode the picture's row into a line buffer,
  * lay the probe's row over it, send the row.
@@ -38,7 +40,7 @@ typedef struct {
 
 static const picture_t PICTURES[] = {
     [BABY_COLD]    = { baby_cold_data,    baby_cold_rows },
-    [BABY_WARMING] = { baby_neutral_data, baby_neutral_rows },
+    [BABY_WARMING] = { baby_neutral_data, baby_neutral_rows },   /* + WARMING UP */
     [BABY_OK]      = { baby_comfort_data, baby_comfort_rows },
     [BABY_HOT]     = { baby_hot_data,     baby_hot_rows },
     [BABY_NONE]    = { baby_neutral_data, baby_neutral_rows },
@@ -52,6 +54,10 @@ static const layer_t PROBE_ALARM = {
     BABY_PROBE_ALARM_X, BABY_PROBE_ALARM_Y, BABY_PROBE_ALARM_W, BABY_PROBE_ALARM_H,
     baby_probe_alarm_data, baby_probe_alarm_rows,
 };
+static const layer_t WARMING_UP = {
+    BABY_WARMING_UP_X, BABY_WARMING_UP_Y, BABY_WARMING_UP_W, BABY_WARMING_UP_H,
+    baby_warming_up_data, baby_warming_up_rows,
+};
 static const layer_t CHECK_SENSOR = {
     BABY_CHECK_SENSOR_X, BABY_CHECK_SENSOR_Y, BABY_CHECK_SENSOR_W, BABY_CHECK_SENSOR_H,
     baby_check_sensor_data, baby_check_sensor_rows,
@@ -59,6 +65,12 @@ static const layer_t CHECK_SENSOR = {
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/* the box covering both texts (they share a place) */
+#define TEXT_BOX_X   MIN(BABY_CHECK_SENSOR_X, BABY_WARMING_UP_X)
+#define TEXT_BOX_Y   MIN(BABY_CHECK_SENSOR_Y, BABY_WARMING_UP_Y)
+#define TEXT_BOX_X1  MAX(BABY_CHECK_SENSOR_X + BABY_CHECK_SENSOR_W, BABY_WARMING_UP_X + BABY_WARMING_UP_W)
+#define TEXT_BOX_Y1  MAX(BABY_CHECK_SENSOR_Y + BABY_CHECK_SENSOR_H, BABY_WARMING_UP_Y + BABY_WARMING_UP_H)
 
 /* the box covering both probe layers */
 #define PROBE_BOX_X  MIN(BABY_PROBE_OK_X, BABY_PROBE_ALARM_X)
@@ -120,10 +132,14 @@ static void draw_rows(int16_t x0, int16_t y0, baby_state_t state, baby_probe_t p
     const picture_t *p = &PICTURES[state];
     const layer_t *l = probe == BABY_PROBE_OK    ? &PROBE_OK
                      : probe == BABY_PROBE_ALARM ? &PROBE_ALARM : 0;
+    /* the text: CHECK SENSOR with the alarm probe; WARMING UP for the
+     * warming baby with the sensor on; never both */
+    const layer_t *t = probe == BABY_PROBE_ALARM ? &CHECK_SENSOR
+                     : (probe == BABY_PROBE_OK && state == BABY_WARMING) ? &WARMING_UP : 0;
     for (int y = by; y < by + bh; y++) {
         decode_row(p, y);
         if (l) overlay_row(l, y);
-        if (probe == BABY_PROBE_ALARM) overlay_row(&CHECK_SENSOR, y);
+        if (t) overlay_row(t, y);
         st7796_draw_bitmap(x0 + bx, y0 + y, bw, 1, line + bx);
     }
 }
@@ -135,8 +151,8 @@ void baby_draw(int16_t x0, int16_t y0, baby_state_t state, baby_probe_t probe) {
 void baby_draw_probe(int16_t x0, int16_t y0, baby_state_t state, baby_probe_t probe) {
     draw_rows(x0, y0, state, probe, PROBE_BOX_X, PROBE_BOX_Y,
               PROBE_BOX_X1 - PROBE_BOX_X, PROBE_BOX_Y1 - PROBE_BOX_Y);
-    draw_rows(x0, y0, state, probe, BABY_CHECK_SENSOR_X, BABY_CHECK_SENSOR_Y,
-              BABY_CHECK_SENSOR_W, BABY_CHECK_SENSOR_H);
+    draw_rows(x0, y0, state, probe, TEXT_BOX_X, TEXT_BOX_Y,
+              TEXT_BOX_X1 - TEXT_BOX_X, TEXT_BOX_Y1 - TEXT_BOX_Y);
 }
 
 void baby_probe_box(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
@@ -147,8 +163,8 @@ void baby_probe_box(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
 }
 
 void baby_text_box(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
-    *x = BABY_CHECK_SENSOR_X;
-    *y = BABY_CHECK_SENSOR_Y;
-    *w = BABY_CHECK_SENSOR_W;
-    *h = BABY_CHECK_SENSOR_H;
+    *x = TEXT_BOX_X;
+    *y = TEXT_BOX_Y;
+    *w = TEXT_BOX_X1 - TEXT_BOX_X;
+    *h = TEXT_BOX_Y1 - TEXT_BOX_Y;
 }

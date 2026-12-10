@@ -204,7 +204,7 @@ static void status(int sec)
     char big[8], small[8], blink[8], chk[8];
     decode(seg_all, big, small);
     rd("/dev/seg7big/blink", blink, sizeof blink); rd("/dev/leds/chk", chk, sizeof chk);
-    char face[8]; rd("/dev/tft/face", face, sizeof face);
+    char face[12]; rd("/dev/tft/face", face, sizeof face);
     char bigs[16];
     if (!strcmp(blink, "on")) snprintf(bigs, sizeof bigs, "%s~", big_lit);   // ~ = blinking
     else snprintf(bigs, sizeof bigs, "%s", big[0] ? big : "-");               // - = blank
