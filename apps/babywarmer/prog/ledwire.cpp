@@ -50,7 +50,8 @@ static int ledwire_run(const char *in, int inlen, int argc, char **argv, char *o
     if (auto_mode && guard_ok && fs_get_float("/dev/skintemp", &skin) && fs_get_float("/dev/setpoint", &sp))
         over = skin - sp > (over ? OVER_OFF_C : OVER_ON_C);
     else over = false;
-    fs_put_on("/dev/seg7big/blink", (!guard_ok && !guard_none) || over);
+    // ... and 0.5 C under (the guard's /dev/guard/under: after the warm-up)
+    fs_put_on("/dev/seg7big/blink", (!guard_ok && !guard_none) || over || fs_is("/dev/guard/under", "on"));
     if (guard_none) fs_put_on("/dev/seg7big", false);      // "off": no digits = blank
 
     fs_put_on("/dev/leds/low",  fs_is("/dev/alarm/templow",  "on") || fs_is("/dev/alarm/templow",  "warn"));

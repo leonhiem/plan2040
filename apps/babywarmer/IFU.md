@@ -82,7 +82,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 
 | Display | Shows |
 |---|---|
-| Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8), or in auto the skin is 0.5 °C or more above the setpoint (it stops at 0.3 °C or less). **Blank:** no reading. |
+| Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8), or in auto the skin is 0.5 °C or more above or below the setpoint (it stops at 0.3 °C or less; below only once the warmer has reached the setpoint, not while warming up or in the 10 minutes after the setpoint is changed). **Blank:** no reading. |
 | Small digits | auto: the setpoint (also while CHK is lit; the bar shows the power); manual: the heater power in %. |
 | Bar | the heater power. |
 | Screen | the same, larger, with the APGAR clock; a face for the skin temperature against the setpoint (cold, normal, hot; hot only above 35.5 °C), none in manual mode or while the reading isn't trusted. |
@@ -91,7 +91,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 |---|---|
 | AUT / MAN | auto / manual mode |
 | WARM | warming up (auto, at full warm-up power) |
-| LOW | skin more than 1 °C below the setpoint |
+| LOW | skin more than 1 °C below the setpoint (auto only; no sound) |
 | HIGH | skin more than 1 °C above the setpoint and above 35.5 °C (auto only) |
 | CHK | a sensor problem: with the buzzer, the skin reading is not trusted; without, the room sensor is faulty |
 | FAIL | heater fault |
@@ -161,8 +161,7 @@ after that minute, they sound again.
 
 | You see | Meaning | What to do |
 |---|---|---|
-| LOW + beeps | auto: skin 1 °C below the setpoint | Check the baby and the sensor; look for draughts. |
-| LOW + buzzer | auto: skin 2 °C below the setpoint | Same, now. |
+| LOW, big digits blinking, no sound | auto: skin 1 °C or more below the setpoint (the blinking starts at 0.5 °C) | Check the baby and the sensor; look for draughts. LOW makes no sound, on purpose. |
 | HIGH + beeps | auto: skin 1 °C above the setpoint, and above 35.5 °C | Check the baby: fever? Another heat source (sunlight, phototherapy)? |
 | HIGH + buzzer | auto: skin 2 °C above the setpoint, and above 35.5 °C | Same, now. |
 | CHK + one beep, big digits blinking | auto: the skin reading isn't trusted: it fell suddenly, stayed far below the setpoint, or didn't rise during the warm-up. **The warmer now heats by itself**, a little under what usually holds the setpoint in this room. | **The sensor has probably come off the baby.** Put it back (section 4). The warmer returns to normal by itself, 2 minutes after the reading is within 3 °C of the setpoint. |

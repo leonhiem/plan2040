@@ -28,12 +28,14 @@ follow /dev/heaterauto /dev/autopower /dev/percent /dev/heater &
 # What the nurse sees: the big display, the skin temperature; the small
 # one, the setpoint in auto (the bargraph shows the power) or the manual %;
 # the buzzer: continuous for an alarm ("on"), a beep every 5 s for a
-# warning after -w (the skin 1 C off), one beep for one after -1 (safe);
+# warning after -w (the skin 1 C over), one beep for one after -1 (safe);
+# not /dev/alarm/templow: LOW only lights its LED, the big display blinks
+# from 0.5 C under (users, 2026-12-10);
 # MUTE: quiet for a minute; the LEDs and the big display's blinking; the
 # TFT (START: the APGAR clock; at power-up 2 s of the machine hours, below).
 cat /dev/skintemp > /dev/seg7big &
 select /dev/state idle=/dev/percent boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
-alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh /dev/alarm/templow -1 /dev/alarm/sensor &
+alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh -1 /dev/alarm/sensor &
 ledwire &
 tftwire &
 

@@ -48,7 +48,11 @@
  *                      skin above HOT_MIN_C (35.5 C, hot.h): below that it
  *                      isn't dangerous, however low the setpoint. LOW is quiet in a
  *                      warm-up (until the skin is within 0.8 C), in the
- *                      coast, and for LOW_QUIET_S after a setpoint change
+ *                      coast, and for LOW_QUIET_S after a setpoint change.
+ *                      LOW doesn't sound (the boot script's alarm job
+ *                      leaves templow out, users 2026-12-10): its LED and
+ *                      the TFT only; /dev/guard/under blinks the big
+ *                      display from 0.5 C under, with the same quiet rules
  *   sensor             "warn" in safe, "on" in none, with the reason
  *   room               the room sensor down in auto: "warn" (the PID runs
  *                      on the last room seen)
@@ -121,6 +125,8 @@
 #define DEV_ALARM_C           2.0f   // ... this far: the buzzer too
 #define LOW_QUIET_S           600    // no LOW for 10 min after a setpoint change
 #define DEV_HYST_C            0.2f   // a level clears this much inside its threshold
+#define UNDER_ON_C            0.45f  // /dev/guard/under: from 0.5 C under (readings in tenths) ...
+#define UNDER_OFF_C           0.35f  // ... until 0.3 C (as ledwire's over, the other way)
 #define CURRENT_FAIL_THRESHOLD 50    // raw ADC counts
 #define SETTLE_MS             500    // SSR state settled this long before judging
 #define CONFIRM_S             3      // seconds in a row before a current verdict
@@ -148,6 +154,7 @@ static int   raised_seen = -1;             // /dev/setpoint/raised
 static bool  reached;                      // the skin came within 0.8 C since the warm-up began
 static float last_sp;
 static int   high_lv, low_lv;              // 0 off, 1 warn, 2 on (with hysteresis)
+static bool  under;                        // /dev/guard/under: 0.5 C under, LOW's quiet rules
 static int   sp_same_s;                    // seconds since the setpoint changed
 
 static int   check_s;                      // manual above CHECK_POWER this long
@@ -287,6 +294,7 @@ static void deviation(bool watch, bool skin_ok, float skin, float sp)
     high_lv = trusted && skin_hot_enough(skin, high_lv > 0) ? dev_level(d, high_lv) : 0;
     bool quiet = !trusted || !reached || coast_left > 0 || sp_same_s < LOW_QUIET_S;
     low_lv = quiet ? 0 : dev_level(-d, low_lv);
+    under  = !quiet && -d > (under ? UNDER_OFF_C : UNDER_ON_C);
 
     static char a_high[100] = "off", a_low[100] = "off";
     char s[100];
@@ -561,10 +569,18 @@ static int blind_write(const char *buf, int len)
 }
 static const device_t dev_guard_blind = { "/dev/guard/blind", 0, 0, blind_read, blind_write };
 
+// /dev/guard/under: "on" while the skin is 0.5 C or more under the setpoint
+// (until 0.3 C), with LOW's quiet rules: auto with a trusted reading, the
+// warm-up reached, not in the coast, the setpoint steady 10 min. ledwire
+// blinks the big display on it; LOW itself no longer sounds (2026-12-10).
+static int under_read(char *buf, int len) { return snprintf(buf, len, under ? "on\n" : "off\n"); }
+static const device_t dev_guard_under = { "/dev/guard/under", 0, 0, under_read, 0 };
+
 void dev_guard_register(void)
 {
     snprintf(why, sizeof(why), "starting");
     fs_register(&dev_guard);
     fs_register(&dev_guard_blind);
+    fs_register(&dev_guard_under);
     task_register("guard", guard_task, GUARD_MS);
 }

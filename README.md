@@ -360,7 +360,7 @@ with the boot script's readers.
 | `/dev/relay` | read/write | The mechanical safety relay (GPIO17): `on` = energized, the heater may run; `off` = released. |
 | `/dev/alarm` | write | Buzzer (GPIO0) + alarm LED (GPIO1): `on` both, `muted` LED only, `off` neither. |
 | `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. No digits (e.g. `echo off`): blank. |
-| `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. `ledwire` sets it in safe, and in auto while the skin reads 0.5 °C or more above the setpoint (until 0.3 °C or less). |
+| `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. `ledwire` sets it in safe, and in auto while the skin reads 0.5 °C or more above the setpoint (until 0.3 °C or less), or 0.5 °C or more under it once the warm-up has reached it (`/dev/guard/under`, 2026-12-10). |
 | `/dev/leds`, `/dev/leds/<name>` | write; read/write | The 7 front-panel LEDs (`aut warm low high fail chk man`): `echo "man on" > /dev/leds`, or `echo on > /dev/leds/man`. |
 
 Every output is off at power-up (`board_pins_init()`: SSR off, relay
@@ -381,8 +381,9 @@ The control, as devices that hold values and programs that run as jobs
 | `/dev/pid/integral`, `ff` | read | What `warmer` uses now: the integral and the feed-forward, 3.5 % per °C of (setpoint − room) (`feedforward.h`; 48 % at 37.3 °C in a 23.4 °C room; the room sensor down: the last room for 10 minutes, then 24 °C). |
 | `/dev/state` | read/write | The phase: `idle boost coast pid safe` (written by `warmer`). |
 | `/dev/autopower` | read/write | The power auto mode asks for (from `select`; in safe, what the guard heats with). |
-| `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh`, `templow` also beep every 5 s, `alarm -w`; `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below); `temphigh` only with the skin above 35.5 °C. `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
+| `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh` also beeps every 5 s, `alarm -w`; `templow` never sounds: the boot script leaves it out of `alarm` (users, 2026-12-10); `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too, except `templow`). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below); `temphigh` only with the skin above 35.5 °C. `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
 | `/dev/guard` | read | The guard's verdict on the skin reading, with the reason: `ok`, `safe: <why>`, `none: <why>` (see "The guard" below). |
+| `/dev/guard/under` | read | `on` while the skin is 0.5 °C or more under the setpoint (until 0.3 °C), with LOW's quiet rules: auto with a trusted reading, the warm-up reached (within 0.8 °C), not in the coast, the setpoint steady for 10 min. `ledwire` blinks the big display on it. |
 | `/dev/guard/blind` | read/write | Seconds since the last "blind" heat (the warm-up's boost, or safe/none in auto, lasting a minute or more), `none` if none yet. Within 5 minutes of it a new start of auto (a power cycle, or MANUAL twice) goes to safe instead of a new boost. The resume saves it in `/fram/resume` and writes it back after a power cut. |
 | `/dev/heater/limit` | read | The guard's say over the heater: `cap 100.0` (the jobs' power, at most that) or `set 39.0` (the guard's own power, whatever the jobs ask). |
 
@@ -463,13 +464,20 @@ baby?), heating 41 % from the room (24.8 C)`.
 | Off the setpoint | What | Where |
 |---|---|---|
 | +0.5 °C (back at +0.3) | the big display blinks | `ledwire` |
-| ±1 °C (back 0.2 inside) | HIGH/LOW warn: LED, TFT, a beep every 5 s; the TFT face cold/hot (also during a warm-up). HIGH and hot only with the skin above 35.5 °C (back below 35.3; `hot.h`): below it isn't dangerous, however low the setpoint (2026-12-09); the face is ok instead | guard; `tftwire` (face) |
-| ±2 °C (back 0.2 inside) | HIGH/LOW on: the buzzer (HIGH: also above 35.5 °C skin) | guard |
-| −0.8 °C | a warm-up counts as reached: LOW may sound from then on | guard |
+| −0.5 °C (back at −0.3) | the big display blinks, with LOW's quiet rules (not in a warm-up, the coast, 10 min after a setpoint change; 2026-12-10) | guard (`/dev/guard/under`), `ledwire` |
+| ±1 °C (back 0.2 inside) | HIGH/LOW warn: LED, TFT, a beep every 5 s (HIGH only: LOW never sounds, users 2026-12-10); the TFT face cold/hot (also during a warm-up). HIGH and hot only with the skin above 35.5 °C (back below 35.3; `hot.h`): below it isn't dangerous, however low the setpoint (2026-12-09); the face is ok instead | guard; `tftwire` (face) |
+| ±2 °C (back 0.2 inside) | HIGH/LOW on: HIGH the buzzer (also above 35.5 °C skin); LOW its LED only | guard |
+| −0.8 °C | a warm-up counts as reached: LOW (its LED) and the under blinking may come from then on | guard |
 | −1 °C | the PID's integral only moves within 1 °C (`/dev/pid/band`) | `warmer` |
 | −2 °C, falling > 0.08 °C/s for 3 s | safe (sensor off the baby) | guard |
 | −3 °C | the boost ends (then 45 s coast); a setpoint raise further below boosts again; below it for 20 s: safe; within it for 2 min: back from safe | `warmer`, guard |
 | +3 °C | the relay drops | guard |
+
+**On purpose not as IEC 60601-2-21's deviation alarm** (an alarm at 1 °C off
+the setpoint, gap c of 2026-11-24), from the users' feedback: HIGH sounds
+only with the skin above 35.5 °C (2026-12-09), and LOW doesn't sound at all,
+its LED and the blinking big display only (2026-12-10). Entering safe mode
+still beeps once (`alarm -1 /dev/alarm/sensor`).
 
 **The words files use to talk to each other.** These words are what one
 part reads from another; changing one means changing its readers too:
@@ -2344,6 +2352,34 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-10, LOW silent; the big display blinks 0.5 °C under too**
+(`build-babywarmer/plan2040.uf2`): the users: no sounding LOW alarm, only
+the blinking 7-segment display when the skin is 0.5 °C off the setpoint.
+The boot script's `alarm` job no longer lists `/dev/alarm/templow`: no
+beeps at 1 °C under, no buzzer at 2 °C; the LOW LED and the TFT warning
+stay. New `/dev/guard/under` (the guard: 0.5 °C under, until 0.3 °C, with
+LOW's quiet rules: the warm-up reached, not in the coast, the setpoint
+steady 10 min); `ledwire` blinks the big display on it, as on 0.5 °C over.
+A deliberate departure from IEC 60601-2-21's deviation alarm, noted in
+the README and IFU.md. Entering safe mode still beeps once (`-1
+/dev/alarm/sensor`, unchanged). On the PC: 38 tests ok; `bwsim`: the
+draught (44:00-52:44) LOW warn and on without a sound, the big display
+blinking; no blinking in the warm-ups or for 10 min after the setpoint
+raises (21:00, 66:00); a temporary copy logging every buzzer start: one
+beep at each safe entry (6:03, 10:31, 30:21, 40:11), none during LOW.
+Review (2026-12-10): a baby that really cools 3 C under for 20 s is
+taken as a sensor off the baby (safe: one beep, 90 % of the
+feed-forward, less than the PID gave), and with LOW silent that beep is
+the only sound. Leon: kept as is; safe mode catches the sensor off the
+baby well. On the board:
+
+| Test | Result |
+|---|---|
+| Auto, settled, the skin sensor cooled 0.5-1 °C under (e.g. a fan, or lift it a little): the big digits blink, no sound | pending |
+| 1-2 °C under: the LOW LED and the TFT warning, still no sound | pending |
+| A warm-up from cold: no blinking until it has reached the setpoint | pending |
+| Safe mode (take the sensor off the baby): CHK and one beep | pending |
 
 **2026-12-10, the 4" TFT dark until the hours are up** (`build-babywarmer/plan2040.uf2`,
 together with the entry below; `tft/st7796/` = st7796 `6a65f6b`, branch
