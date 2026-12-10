@@ -36,7 +36,7 @@ ERRORS
      verses holds the board 0.25 s. A search is two jobs on the PC when
      there's more (one to count). The words must stand in a row; two
      words anywhere in a verse: bible -s liefde.*hoop.
-ok   % man calc   (3977 bytes)
+ok   % man calc   (4015 bytes)
 CALC(1)                          plan2040                            CALC(1)
 
 NAME
@@ -45,34 +45,34 @@ NAME
 
 (more: man calc 2)
      (6 reads of at most 1 KB)
-ok   % man calc 2   (4015 bytes)
+ok   % man calc 2   (3908 bytes)
      How the stack is shown, kept until changed:
           dec    plain numbers (the start)
           eng    the power of 10 a multiple of 3, as an SI letter: 47m,
      ...
-     As on the HP48, in a program or on a line (since 2026-12-07):
+     its numbers from the stack and puts its result back.
 
 (more: man calc 3)
-ok   % man calc 3   (3085 bytes)
-          if <test> then <words> [else <words>] end
-          <from> <to> for <name> <words> next
-          <from> <to> for <name> <words> <n> step
+ok   % man calc 3   (3975 bytes)
+          calc def c2f 1.8 * 32 +        Celsius to Fahrenheit
+          calc 37.5 c2f                  99.5
+          calc def par over over * rot rot + /
      ...
-     calc 5 fact runs it:
+     calc clear -5 if dup 0 lt then neg end: a number without its sign.
 
 (more: man calc 4)
-ok   % man calc 4   (3779 bytes)
+ok   % man calc 4   (3776 bytes)
           word      what it does                              stack after
-          5         a number                                  5
-          1         the product so far starts at 1            5 1
+          clear     empty the stack                           (empty)
+          -5        a number                                  -5
      ...
-     "(the stack isn't kept: ...)".
+     the top (dup, as the HP48's ENTER key). Q, exit or Ctrl-D: back.
 
 (more: man calc 5)
-ok   % man calc 5   (941 bytes)
-FILES
-     /fram/calc.prog  the programs, one per line: name, then its words
-     /fram/calc     the angle mode, the word size and display (ws 16
+ok   % man calc 5   (2010 bytes)
+EXAMPLES
+     calc 37.5 36.8 -            0.7: a temperature difference
+     calc 230 0.5 *              115: watts from volts and amps
      ...
      double); word sizes 8, 16, 32, 64 only. The 12th digit shown
      can be 1 off for a number right at a halfway point (about 1 in

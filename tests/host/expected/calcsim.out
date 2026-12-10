@@ -21,7 +21,7 @@ date: not found (try 'ls')
 2:  14
 1:  0.7
 % cat /fram/calc
-angle deg
+angle deg rect
 ws 16 dec
 stack 14=402c000000000000 0.7=3fe6666666666680
 % calc 2 sqrt > /fram/x

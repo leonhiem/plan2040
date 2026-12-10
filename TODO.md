@@ -1983,7 +1983,20 @@ a line `ws 16 dec`. Tests: calctest (59 more checks). +6.5 KB flash
 (estimated 2-3 KB: the help and man text, the parsing and three ways of
 showing), +0.1 KB RAM.
 
-**Open (IDEAS.md 8.3, steps 3-4):** complex numbers (3b), lists, vectors, units; plotting on `term`'s screen. Smaller: the 12th digit is 1 off for a number right at a
+**Step 3b, complex numbers — built 2026-12-10 (branch `calc3b`):** decided
+(Leon: "I grew up with j"): typed `3+4j`, `4j`, `-2.2kj`, polar `5@53.13`;
+shown `rect` or `polar` with `@` (both read back); `-4 sqrt` is `2j`, `ln`
+of a negative complex (as the HP48); no 64-bit integer type until the
+53-bit limit is missed. Built: a second double per level (and per name)
+for the j part; a result with j part 0 is a plain number again, so the
+plain words and tests stay as they were; `+ - * / ^ neg inv sq sqrt ln
+log exp abs arg re im conj r2c c2r p2c rect polar`; the words with no
+complex meaning check their numbers (`sin: not for a complex number
+(3+4j): abs, re or im first`). `/fram/calc`: `re=bits,im=bits`.
+Tests: calctest (61 more checks). +8.7 KB flash (estimated 6-8), +0.4 KB
+RAM (the j parts, twice: the stack and its undo copy).
+
+**Open (IDEAS.md 8.3, steps 3-4):** lists, vectors, units; plotting on `term`'s screen; a 64-bit integer type if the 53-bit limit is missed. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
 
 ### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)

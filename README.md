@@ -1269,7 +1269,7 @@ calc> q                         # or exit, or Ctrl-D
   Every word is checked when the program is made; a program can't take a
   built-in's or a stored number's name, nor use itself (an indirect loop
   stops after 8 levels). A mistake inside names the program:
-  `root2: sqrt: a negative number (-4)`. 32 programs, 1 KB together.
+  `hyp: +: needs two numbers, the stack has 1`. 32 programs, 1 KB together.
   +3.8 KB flash, +0.5 KB RAM.
 
   ```
@@ -1324,6 +1324,24 @@ calc> q                         # or exit, or Ctrl-D
   0xf2   242   -14
   beta% calc dec 4.7k 10u * eng
   47m
+  ```
+
+- **Complex numbers** (step 3b, since 2026-12-10), with j as engineers
+  write it: typed `3+4j`, `4j`, `-2.2kj`, `1+j`, or polar `5@53.13` (the
+  angle in deg or rad); shown `rect` (`3+4j`) or `polar`
+  (`5@53.1301023542`), with SI letters in `eng`. `+ - * / ^ neg inv sq
+  sqrt ln log exp` work on them; `abs arg re im conj`, `r2c c2r p2c`. As
+  on the HP48, `-4 sqrt` is `2j` and `-1 ln` is `3.14159265359j`. A
+  second double per level holds the j part (0: a plain number, and a
+  result whose j part is 0 is plain again), so the plain words are
+  untouched; the words with no complex meaning say so (`lt: a complex
+  number has no order (3+4j): abs or re first`).
+
+  ```
+  beta% calc 1 2 pi * 1k * 100n * 1j * / 1k +     R 1k + C 100n at 1 kHz
+  1000-1591.54943092j
+  beta% calc polar eng
+  1.8796354942k@-57.8580923647
   ```
 
   **How the examples work**, word by word (the stack after each word, its

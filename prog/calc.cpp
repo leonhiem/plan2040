@@ -52,6 +52,10 @@
  * as it was and the error says which word and why. Without /fram the
  * sums still work, for this one line, and say the stack isn't kept.
  *
+ * Complex numbers (step 3b, 2026-12-10): a second double per level, the
+ * j part; 0 for a plain number, and a result whose j part is 0 is plain
+ * again. Typed 3+4j or 5@53.13 (polar), shown rect or polar.
+ *
  * double (IEEE 754, ~16 digits; the RP2040 in software, fast enough by
  * far), shown with 12 significant digits as the HP48 shows them. Not
  * with printf: the Pico SDK's own printf (pico_printf) gives at most 9
@@ -82,11 +86,14 @@
 
 typedef struct {
     double s[DEPTH];
+    double im[DEPTH];            // the imaginary parts (step 3b): 0 for a plain number
     int n;                       // levels in use; s[n-1] is level 1
     bool rad;                    // angles in radians (default: degrees, as the HP48)
     char name[NVARS][NAME_LEN];
     double val[NVARS];
+    double vim[NVARS];           // their imaginary parts
     int nvars;
+    bool polar;                  // complex numbers shown as 5@53.13 (else 3+4j)
     char disp;                   // the display: d(ec) e(ng) h(ex) b(in) (step 3a)
     int ws;                      // the word size for hex and bin: 8, 16, 32 or 64
 } State;
@@ -280,6 +287,47 @@ static int fmt(char *out, int len, double v)
     return num(out, len, v);
 }
 
+// ---- step 3b: complex numbers (2026-12-10) ----
+// A number with an imaginary part other than 0 is complex; one whose
+// imaginary part comes out 0 is a plain number again ((1+2j)(1-2j) is 5).
+
+static void real_part(char *out, int len, double v, int *n)
+{
+    *n += st.disp == 'e' ? eng(out + *n, len - *n, v) : num(out + *n, len - *n, v);
+}
+
+// 3+4j, -2j, 1000-1591.54943092j; polar: 5@53.1301023542 (the angle in
+// deg or rad). eng gives the parts SI letters; hex and bin: as dec.
+static int fmtz(char *out, int len, double re, double im)
+{
+    if (im == 0) return fmt(out, len, re);
+    int n = 0;
+    if (st.polar) {
+        real_part(out, len, hypot(re, im), &n);
+        double a = atan2(im, re);
+        n += snprintf(out + n, len - n, "@");
+        n += num(out + n, len - n, st.rad ? a : a * 180 / PI);
+        return n;
+    }
+    if (re != 0) {
+        real_part(out, len, re, &n);
+        if (im > 0 && n < len - 1) out[n++] = '+';
+    }
+    real_part(out, len, im, &n);
+    return n + snprintf(out + n, len - n, "j");
+}
+
+// A number for an error text, complex too.
+static const char *strz(double re, double im)
+{
+    static char b[64];
+    char d = st.disp;
+    st.disp = 'd';                                 // as typed: plain
+    fmtz(b, sizeof(b), re, im);
+    st.disp = d;
+    return b;
+}
+
 // "1.41421356237=3ff6a09e667f3bcd" in the file: readable, then exact.
 static int put(char *out, int len, double v)
 {
@@ -332,7 +380,7 @@ static void load(void)
         int off = 0;
         if (sscanf(line, "%11s %n", key, &off) < 1) continue;
         char *rest = line + off;
-        if (!strcmp(key, "angle")) st.rad = !strncmp(rest, "rad", 3);
+        if (!strcmp(key, "angle")) { st.rad = !strncmp(rest, "rad", 3); st.polar = strstr(rest, "polar") != 0; }
         else if (!strcmp(key, "ws")) {                         // "ws 16 hex"
             int b = atoi(rest);
             if (b == 8 || b == 16 || b == 32 || b == 64) st.ws = b;
@@ -341,11 +389,20 @@ static void load(void)
         }
         else if (!strcmp(key, "stack")) {
             char *e;
-            while (st.n < DEPTH && get(rest, &st.s[st.n], &e)) { st.n++; rest = e; }
+            while (st.n < DEPTH && get(rest, &st.s[st.n], &e)) {   // 3=..,4=..: 3+4j
+                st.im[st.n] = 0;
+                if (*e == ',' && !get(e + 1, &st.im[st.n], &e)) st.im[st.n] = 0;
+                st.n++;
+                rest = e;
+            }
         } else if (st.nvars < NVARS) {
             char *e;
             memcpy(st.name[st.nvars], key, sizeof(key));
-            if (get(rest, &st.val[st.nvars], &e)) st.nvars++;
+            if (get(rest, &st.val[st.nvars], &e)) {
+                st.vim[st.nvars] = 0;
+                if (*e == ',' && !get(e + 1, &st.vim[st.nvars], &e)) st.vim[st.nvars] = 0;
+                st.nvars++;
+            }
         }
     }
     if (!st.ws) st.ws = 16;                        // Leon, 2026-12-10: most registers
@@ -427,15 +484,18 @@ static int find_prog(const char *name)
 // Writes the file; false (errstr says why) if it can't.
 static bool save(void)
 {
-    int n = snprintf(buf, sizeof(buf), "angle %s\nws %d %s\nstack", st.rad ? "rad" : "deg", st.ws, disp_name());
+    int n = snprintf(buf, sizeof(buf), "angle %s %s\nws %d %s\nstack", st.rad ? "rad" : "deg",
+                     st.polar ? "polar" : "rect", st.ws, disp_name());
     for (int i = 0; i < st.n; i++) {
         buf[n++] = ' ';
         n += put(buf + n, sizeof(buf) - n, st.s[i]);
+        if (st.im[i] != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, st.im[i]); }
     }
     buf[n++] = '\n';
     for (int i = 0; i < st.nvars; i++) {
         n += snprintf(buf + n, sizeof(buf) - n, "%s ", st.name[i]);
         n += put(buf + n, sizeof(buf) - n, st.val[i]);
+        if (st.vim[i] != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, st.vim[i]); }
         buf[n++] = '\n';
     }
     int fd = fs_open(FILE_PATH, FS_CREATE);
@@ -454,7 +514,7 @@ static int show(char *out, int len, int levels)
     int n = 0, from = st.n > levels ? st.n - levels : 0;
     for (int i = from; i < st.n && n < len - 140; i++) {
         n += snprintf(out + n, len - n, "%d:  ", st.n - i);
-        n += fmt(out + n, len - n, st.s[i]);
+        n += fmtz(out + n, len - n, st.s[i], st.im[i]);
         out[n++] = '\n';
     }
     return n;
@@ -471,15 +531,59 @@ static bool need(int k)
     return false;
 }
 
-static bool push(double v)
+static bool pushz(double re, double im)
 {
     if (st.n == DEPTH) { werrstr("%s: the stack is full (%d levels)", word, DEPTH); return false; }
-    if (!std::isfinite(v)) { werrstr("%s: no result (too large, or not a number)", word); return false; }
-    st.s[st.n++] = v;
+    if (!std::isfinite(re) || !std::isfinite(im)) { werrstr("%s: no result (too large, or not a number)", word); return false; }
+    st.s[st.n] = re;
+    st.im[st.n++] = im;
     return true;
 }
 
+static bool push(double v) { return pushz(v, 0); }
+
 static double pop(void) { return st.s[--st.n]; }
+static void popz(double *re, double *im) { st.n--; *re = st.s[st.n]; *im = st.im[st.n]; }
+
+// The top k levels plain numbers, for the words that have no complex
+// meaning; false (errstr) if one is complex.
+static bool real(int k)
+{
+    for (int i = st.n - k; i < st.n; i++)
+        if (i >= 0 && st.im[i] != 0) {
+            const char *z = strz(st.s[i], st.im[i]);
+            bool order = !strcmp(word, "lt") || !strcmp(word, "le") || !strcmp(word, "gt") || !strcmp(word, "ge")
+                      || !strcmp(word, "min") || !strcmp(word, "max") || word[0] == '<' || word[0] == '>';
+            if (order) werrstr("%s: a complex number has no order (%s): abs or re first", word, z);
+            else werrstr("%s: not for a complex number (%s): abs, re or im first", word, z);
+            return false;
+        }
+    return true;
+}
+
+// A part that's only rounding next to the other (exp(j pi): -1+1.2e-16j)
+// is 0: 1e-15 of the size.
+static bool pushc(double re, double im)
+{
+    double m = hypot(re, im);
+    if (fabs(re) < m * 1e-15) re = 0;
+    if (fabs(im) < m * 1e-15) im = 0;
+    return pushz(re, im);
+}
+
+// cos and sin of an angle in the current mode, exact at multiples of 90 degrees.
+static void cis(double a, double *c, double *s)
+{
+    if (!st.rad && fmod(a, 90) == 0 && fabs(a) < 1e15) {
+        static const double t[4] = {0, 1, 0, -1};
+        int q = (int)fmod(a / 90, 4);
+        if (q < 0) q += 4;
+        *s = t[q]; *c = t[(q + 1) % 4];
+        return;
+    }
+    double r = st.rad ? a : a * PI / 180;
+    *c = cos(r); *s = sin(r);
+}
 
 // A number as a word of ws bits, for band ... shr; false (errstr) if it isn't one.
 static bool bits(double v, uint64_t *p)
@@ -506,19 +610,34 @@ static bool quarter(double a, int *q)
 static bool two(char op)
 {
     if (!need(2)) return false;
-    double x = pop(), y = pop();
+    if (op == '%' && !real(2)) return false;
+    double a, b, c, d;                             // y = a + bj, x = c + dj
+    popz(&c, &d);
+    popz(&a, &b);
     switch (op) {
-    case '+': return push(y + x);
-    case '-': return push(y - x);
-    case '*': return push(y * x);
-    case '/':
-        if (x == 0) { werrstr("/: division by zero"); return false; }
-        return push(y / x);
+    case '+': return pushz(a + c, b + d);
+    case '-': return pushz(a - c, b - d);
+    case '*': return pushz(a * c - b * d, a * d + b * c);
+    case '/': {
+        if (c == 0 && d == 0) { werrstr("/: division by zero"); return false; }
+        if (d == 0) return pushz(a / c, b / c);
+        double m = c * c + d * d;
+        return pushz((a * c + b * d) / m, (b * c - a * d) / m);
+    }
     case '^':
-        if (y < 0 && x != floor(x)) { werrstr("^: a negative number to a broken power"); return false; }
-        if (y == 0 && x < 0) { werrstr("^: zero to a negative power"); return false; }
-        return push(pow(y, x));
-    case '%': return push(y * x / 100);
+        if (a == 0 && b == 0) {
+            if (c > 0) return push(0);
+            werrstr("^: zero to a power %s", c == 0 && d == 0 ? "0" : "not above 0");
+            return false;
+        }
+        if (b == 0 && d == 0 && (a > 0 || c == floor(c))) return push(pow(a, c));
+        {                                          // y^x = exp(x ln y): -8 0.5 ^ is 2.83j
+            double lr = log(hypot(a, b)), li = atan2(b, a);
+            double er = c * lr - d * li, ei = c * li + d * lr;
+            double m = exp(er);
+            return pushc(m * cos(ei), m * sin(ei));
+        }
+    case '%': return push(a * c / 100);
     }
     return false;
 }
@@ -543,7 +662,7 @@ static bool valid_name(const char *s)
 // is the point); a word of bits, 0xff38 0b1010_0101 (_ to read it
 // easier), ws bits at most. 1: a number (*kind: 'h' or 'b' if one of
 // those); 0: not a number; -1: one that can't be, errstr says why.
-static int number(const char *w, double *v, char *kind = 0)
+static int number1(const char *w, double *v, char *kind = 0)
 {
     const char *p = w;
     bool neg = *p == '-';
@@ -592,6 +711,48 @@ static int number(const char *w, double *v, char *kind = 0)
     return 1;
 }
 
+// Complex too (step 3b): 3+4j, 1k-1.59kj, 4j, -2.2kj, 1+j; polar 5@53.13
+// (the angle in deg or rad). *im: the imaginary part (0 for a plain
+// number). The parts are plain numbers as above, SI letters included.
+static int number(const char *w, double *v, double *im, char *kind = 0)
+{
+    *im = 0;
+    int len = strlen(w);
+    const char *at = strchr(w, '@');
+    if (!at && (len < 2 || (w[len - 1] != 'j' && w[len - 1] != 'J'))) return number1(w, v, kind);
+    char a[48], b[48];
+    if (len >= (int)sizeof(a)) return 0;
+    double re, x;
+    if (at) {                                      // 5@53.13
+        snprintf(a, sizeof(a), "%.*s", (int)(at - w), w);
+        snprintf(b, sizeof(b), "%s", at + 1);
+        char k1 = 0, k2 = 0;
+        if (number1(a, &re, &k1) != 1 || number1(b, &x, &k2) != 1 || k1 || k2) return 0;
+        double c, s;
+        cis(x, &c, &s);
+        *v = re * c;
+        *im = re * s;
+        if (fabs(*v) < fabs(re) * 1e-15) *v = 0;
+        if (fabs(*im) < fabs(re) * 1e-15) *im = 0;
+        return 1;
+    }
+    // 3+4j: the sign that starts the imaginary part (not the first
+    // character, nor an exponent's: 1e-3+2j)
+    int split = -1;
+    for (int i = len - 2; i > 0; i--)
+        if ((w[i] == '+' || w[i] == '-') && w[i - 1] != 'e' && w[i - 1] != 'E') { split = i; break; }
+    snprintf(a, sizeof(a), "%.*s", split < 0 ? 0 : split, w);
+    snprintf(b, sizeof(b), "%.*s", len - 1 - (split < 0 ? 0 : split), w + (split < 0 ? 0 : split));
+    re = 0;
+    char k = 0;
+    if (split > 0 && (number1(a, &re, &k) != 1 || k)) return 0;
+    if (!b[0] || !strcmp(b, "+") || !strcmp(b, "-")) x = b[0] == '-' ? -1 : 1;   // 1+j
+    else if (number1(b, &x, &k) != 1 || k) return 0;
+    *v = re;
+    *im = x;
+    return 1;
+}
+
 // A word as calc takes it: lower case (DUP, IF), but a number as typed
 // (m and M, milli and mega).
 static void lower(char *p)
@@ -613,6 +774,8 @@ static const char *const builtins[] = {
     "and", "or", "not", "mod", "abs", "ip", "fp", "min", "max",
     // step 3a
     "step", "dec", "eng", "hex", "bin", "ws", "band", "bor", "bxor", "bnot", "shl", "shr",
+    // step 3b
+    "rect", "polar", "re", "im", "conj", "arg", "r2c", "c2r", "p2c",
 };
 
 static bool builtin(const char *w)
@@ -650,6 +813,9 @@ static const char help[] =
     "bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned\n"
     "            and signed: calc -200 hex gives 0xff38   65336   -200\n"
     "            band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)\n"
+    "complex     3+4j 4j 1k-1.6kj, polar 5@53.13; + - * / ^ sq sqrt inv ln exp\n"
+    "            abs arg re im conj; r2c (3 4: 3+4j) c2r p2c (5 53.13: 5@53.13)\n"
+    "            shown as rect (3+4j) or polar (5@53.1301023542); -4 sqrt is 2j\n"
     "\n"
     "memory: 8 numbers, each under a name you choose (a letter, then letters\n"
     "or digits, at most 11). sto <name> takes the top number and keeps it,\n"
@@ -751,8 +917,8 @@ static bool check(char **w, int nw, const char *prog_name)
         }
         if (is(x, "sto") || is(x, "rcl") || is(x, "purge") || is(x, "ws")) { k++; continue; }
         if (!prog_name) continue;                  // a line: its words are tried as they come
-        double v;
-        int r = number(x, &v);
+        double v, vi;
+        int r = number(x, &v, &vi);
         if (r < 0) return false;
         if (r || builtin(x)) continue;
         bool loopname = false;
@@ -798,7 +964,9 @@ static bool run(const char *p, const char *lim, int depth)
             ctl[nctl++].name = 0;
         } else if (is(x, "then") || is(x, "repeat")) {
             if (!(ok = need(1))) break;
-            if (pop() == 0) {                      // false: on after else, or after end
+            double tr, ti;
+            popz(&tr, &ti);
+            if (tr == 0 && ti == 0) {              // false: on after else, or after end
                 const char *q = skip(next, lim, x[0] == 't' ? "else" : "end", x[0] == 't' ? "end" : 0);
                 if (is(q, "end")) nctl--;
                 next = after(q);
@@ -810,10 +978,12 @@ static bool run(const char *p, const char *lim, int depth)
             if (top->type == 'w') next = top->start;
             else if (top->type == 'd') {
                 if (!(ok = need(1))) break;
-                if (pop() == 0) next = top->start; else nctl--;
+                double tr, ti;
+                popz(&tr, &ti);
+                if (tr == 0 && ti == 0) next = top->start; else nctl--;
             } else nctl--;
         } else if (is(x, "for")) {
-            if (!(ok = need(2))) break;
+            if (!(ok = need(2)) || !(ok = real(2))) break;
             double to = pop(), from = pop();
             next = after(arg);                     // past the name
             const char *close = skip(next, lim, "next", "step");
@@ -826,7 +996,7 @@ static bool run(const char *p, const char *lim, int depth)
         } else if (is(x, "next")) {
             if (++top->i <= top->to) next = top->start; else nctl--;
         } else if (is(x, "step")) {               // <n> step: the counter n further
-            if (!(ok = need(1))) break;
+            if (!(ok = need(1)) || !(ok = real(1))) break;
             double inc = pop();
             if (inc == 0) { werrstr("step: 0 (the loop would never end)"); ok = false; break; }
             top->i = top->from + ++top->k * inc;   // counted, not added up: 0.1 ten times is 1
@@ -890,34 +1060,78 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     lower(w);
     word = w;
     *used = false;
-    double x;
+    double x, xi;
     char kind = 0;
-    int r = number(w, &x, &kind);
+    int r = number(in, &x, &xi, &kind);            // as typed: 2.2M, 3+4J
     if (r < 0) return false;
     if (r) {
         if (kind && depth == 0) st.disp = kind;   // 0xff38 typed: shown in hex (a program's: not)
-        return push(x);
+        return pushz(x, xi);
+    }
+    // words with no complex meaning: their numbers must be plain
+    static const char realonly[] = "1sin 1cos 1tan 1asin 1acos 1atan 2lt 2le 2gt 2ge 2< 2<= 2> 2>= "
+                                   "2and 2or 1not 2mod 1ip 1fp 2min 2max 2band 2bor 2bxor 1bnot 2shl 2shr ";
+    for (const char *p = realonly; *p; p = strchr(p, ' ') + 1) {
+        int l = (int)(strchr(p, ' ') - p) - 1;
+        if ((int)strlen(w) == l && !strncmp(p + 1, w, l)) {
+            if (!need(p[0] - '0') || !real(p[0] - '0')) return false;
+            break;
+        }
     }
     if (!w[1] && strchr("+-*/^%", w[0])) return two(w[0]);
-    if (!strcmp(w, "neg")) { if (!need(1)) return false; return push(-pop()); }
+    if (!strcmp(w, "neg")) { if (!need(1)) return false; popz(&x, &xi); return pushz(-x, -xi); }
     if (!strcmp(w, "inv")) {
         if (!need(1)) return false;
-        if (st.s[st.n - 1] == 0) { werrstr("inv: 1/0, division by zero"); return false; }
-        return push(1 / pop());
+        if (st.s[st.n - 1] == 0 && st.im[st.n - 1] == 0) { werrstr("inv: 1/0, division by zero"); return false; }
+        popz(&x, &xi);
+        double m = x * x + xi * xi;
+        return xi == 0 ? push(1 / x) : pushz(x / m, -xi / m);
     }
-    if (!strcmp(w, "sq")) { if (!need(1)) return false; x = pop(); return push(x * x); }
-    if (!strcmp(w, "sqrt")) {
+    if (!strcmp(w, "sq")) { if (!need(1)) return false; popz(&x, &xi); return pushz(x * x - xi * xi, 2 * x * xi); }
+    if (!strcmp(w, "sqrt")) {                      // -4 sqrt: 2j, as the HP48
         if (!need(1)) return false;
-        if (st.s[st.n - 1] < 0) { werrstr("sqrt: a negative number (%s)", str(st.s[st.n - 1])); return false; }
-        return push(sqrt(pop()));
+        popz(&x, &xi);
+        if (xi == 0) return x >= 0 ? push(sqrt(x)) : pushz(0, sqrt(-x));
+        double m = hypot(x, xi);
+        return pushz(sqrt((m + x) / 2), (xi < 0 ? -1 : 1) * sqrt((m - x) / 2));
     }
-    if (!strcmp(w, "ln") || !strcmp(w, "log")) {
+    if (!strcmp(w, "ln") || !strcmp(w, "log")) {   // of a negative or complex number: complex
         if (!need(1)) return false;
-        if (st.s[st.n - 1] <= 0) { werrstr("%s: needs a number above 0 (%s)", w, str(st.s[st.n - 1])); return false; }
-        x = pop();
-        return push(w[1] == 'n' ? log(x) : log10(x));
+        if (st.s[st.n - 1] == 0 && st.im[st.n - 1] == 0) { werrstr("%s: 0 has no logarithm", w); return false; }
+        popz(&x, &xi);
+        double k = w[1] == 'n' ? 1 : 1 / log(10.0);
+        if (xi == 0 && x > 0) return push(w[1] == 'n' ? log(x) : log10(x));
+        return pushc(log(hypot(x, xi)) * k, atan2(xi, x) * k);   // the angle in radians, always
     }
-    if (!strcmp(w, "exp")) { if (!need(1)) return false; return push(exp(pop())); }
+    if (!strcmp(w, "exp")) {
+        if (!need(1)) return false;
+        popz(&x, &xi);
+        if (xi == 0) return push(exp(x));
+        double m = exp(x);
+        return pushc(m * cos(xi), m * sin(xi));
+    }
+    if (!strcmp(w, "rect") || !strcmp(w, "polar")) { st.polar = w[0] == 'p'; return true; }
+    if (!strcmp(w, "re") || !strcmp(w, "im") || !strcmp(w, "conj") || !strcmp(w, "arg")) {
+        if (!need(1)) return false;
+        popz(&x, &xi);
+        if (w[0] == 'c') return pushz(x, -xi);
+        if (w[0] == 'a') { double a = atan2(xi, x); return push(st.rad ? a : a * 180 / PI); }
+        return push(w[0] == 'r' ? x : xi);
+    }
+    if (!strcmp(w, "r2c") || !strcmp(w, "p2c")) {  // 3 4 r2c: 3+4j; 5 53.13 p2c: 5@53.13
+        if (!need(2) || !real(2)) return false;
+        double y;
+        x = pop(); y = pop();
+        if (w[0] == 'r') return pushz(y, x);
+        double c, s;
+        cis(x, &c, &s);
+        return pushc(y * c, y * s);
+    }
+    if (!strcmp(w, "c2r")) {                       // 3+4j c2r: 3 4
+        if (!need(1)) return false;
+        popz(&x, &xi);
+        return push(x) && push(xi);
+    }
     if (!strcmp(w, "pi")) return push(PI);
     if (!strcmp(w, "sin") || !strcmp(w, "cos") || !strcmp(w, "tan")) {
         if (!need(1)) return false;
@@ -942,18 +1156,21 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     }
     if (!strcmp(w, "deg")) { st.rad = false; return true; }
     if (!strcmp(w, "rad")) { st.rad = true; return true; }
-    if (!strcmp(w, "dup")) { if (!need(1)) return false; return push(st.s[st.n - 1]); }
+    if (!strcmp(w, "dup")) { if (!need(1)) return false; return pushz(st.s[st.n - 1], st.im[st.n - 1]); }
     if (!strcmp(w, "drop")) { if (!need(1)) return false; pop(); return true; }
     if (!strcmp(w, "swap")) {
         if (!need(2)) return false;
         x = st.s[st.n - 1]; st.s[st.n - 1] = st.s[st.n - 2]; st.s[st.n - 2] = x;
+        x = st.im[st.n - 1]; st.im[st.n - 1] = st.im[st.n - 2]; st.im[st.n - 2] = x;
         return true;
     }
-    if (!strcmp(w, "over")) { if (!need(2)) return false; return push(st.s[st.n - 2]); }
+    if (!strcmp(w, "over")) { if (!need(2)) return false; return pushz(st.s[st.n - 2], st.im[st.n - 2]); }
     if (!strcmp(w, "rot")) {                       // level 3 to level 1, as the HP48
         if (!need(3)) return false;
         x = st.s[st.n - 3];
         st.s[st.n - 3] = st.s[st.n - 2]; st.s[st.n - 2] = st.s[st.n - 1]; st.s[st.n - 1] = x;
+        x = st.im[st.n - 3];
+        st.im[st.n - 3] = st.im[st.n - 2]; st.im[st.n - 2] = st.im[st.n - 1]; st.im[st.n - 1] = x;
         return true;
     }
     if (!strcmp(w, "clear")) { st.n = 0; return true; }
@@ -995,9 +1212,11 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     for (int t = 0; t < 12; t++)
         if (!strcmp(w, tests[t])) {
             if (!need(2)) return false;
-            x = pop();
-            double y = pop();
-            bool r[6] = {y < x, y <= x, y > x, y >= x, y == x, y != x};
+            double y, yi;
+            popz(&x, &xi);
+            popz(&y, &yi);
+            bool same = y == x && yi == xi;
+            bool r[6] = {y < x, y <= x, y > x, y >= x, same, !same};
             return push(r[t % 6]);
         }
     if (!strcmp(w, "and") || !strcmp(w, "or")) {
@@ -1006,7 +1225,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         return push(w[0] == 'a' ? (a && b) : (a || b));
     }
     if (!strcmp(w, "not")) { if (!need(1)) return false; return push(pop() == 0); }
-    if (!strcmp(w, "abs")) { if (!need(1)) return false; return push(fabs(pop())); }
+    if (!strcmp(w, "abs")) { if (!need(1)) return false; popz(&x, &xi); return push(xi == 0 ? fabs(x) : hypot(x, xi)); }
     if (!strcmp(w, "ip")) { if (!need(1)) return false; return push(trunc(pop())); }
     if (!strcmp(w, "fp")) { if (!need(1)) return false; x = pop(); return push(x - trunc(x)); }
     if (!strcmp(w, "mod") || !strcmp(w, "min") || !strcmp(w, "max")) {
@@ -1034,13 +1253,13 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
                 return true;
             }
             if (!lookup(name, &i)) { werrstr("purge %s: no such name or program (calc help lists them)", name); return false; }
-            for (; i + 1 < st.nvars; i++) { memcpy(st.name[i], st.name[i + 1], NAME_LEN); st.val[i] = st.val[i + 1]; }
+            for (; i + 1 < st.nvars; i++) { memcpy(st.name[i], st.name[i + 1], NAME_LEN); st.val[i] = st.val[i + 1]; st.vim[i] = st.vim[i + 1]; }
             st.nvars--;
             return true;
         }
         if (w[0] == 'r') {
             if (!lookup(name, &i)) { werrstr("rcl %s: no such name%s", name, st.nvars ? " (calc help lists them)" : ""); return false; }
-            return push(st.val[i]);
+            return pushz(st.val[i], st.vim[i]);
         }
         if (!valid_name(name)) { werrstr("sto %s: a name is a letter, then letters or digits, at most %d", arg, NAME_LEN - 1); return false; }
         if (find_prog(name) >= 0) { werrstr("sto %s: that's a program's name (purge %s first)", name, name); return false; }
@@ -1051,7 +1270,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
             i = st.nvars++;
             memcpy(st.name[i], name, strlen(name) + 1);  // valid_name: it fits
         }
-        st.val[i] = pop();
+        popz(&st.val[i], &st.vim[i]);
         return true;
     }
     int p = find_prog(w);
@@ -1169,7 +1388,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
         for (int i = 0; i < st.nvars; i++) {               // "g = 9.81, r2 = 1.41421356237", wrapped
             char one[NAME_LEN + 40];
             int k = snprintf(one, sizeof(one), "%s = ", st.name[i]);
-            k += num(one + k, sizeof(one) - k, st.val[i]);
+            k += fmtz(one + k, sizeof(one) - k, st.val[i], st.vim[i]);
             if (i > 0) { out[n++] = ','; col++; }
             if (col + 1 + k > 79) { n += snprintf(out + n, outlen - n, "\n      "); col = 6; }
             else if (i > 0) { out[n++] = ' '; col++; }
@@ -1202,7 +1421,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     if (session) n = show(out, outlen, 4);
     else if (st.n == 0) n = snprintf(out, outlen, "(stack empty)\n");
     else {
-        n = fmt(out, outlen, st.s[st.n - 1]);
+        n = fmtz(out, outlen, st.s[st.n - 1], st.im[st.n - 1]);
         out[n++] = '\n';
     }
     if (!kept) n += snprintf(out + n, outlen - n, "(the stack isn't kept: no /fram)\n");

@@ -14,7 +14,7 @@ ok   % calc 37.5 36.8 -
 ok   % calc 
 2:  14
 1:  0.7
-   /fram/calc: angle deg
+   /fram/calc: angle deg rect
 ws 16 dec
 stack 14=402c000000000000 0.7=3fe6666666666680
 ok   % calc clear 1 3 /
@@ -118,6 +118,9 @@ shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
 bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
             and signed: calc -200 hex gives 0xff38   65336   -200
             band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
+complex     3+4j 4j 1k-1.6kj, polar 5@53.13; + - * / ^ sq sqrt inv ln exp
+            abs arg re im conj; r2c (3 4: 3+4j) c2r p2c (5 53.13: 5@53.13)
+            shown as rect (3+4j) or polar (5@53.1301023542); -4 sqrt is 2j
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -147,7 +150,7 @@ now: angles in degrees; shown in dec, 16 bits; names: g = 9.81, a = 1, b = 2,
 programs: none yet
 ok   % calc purge a purge b purge d purge e purge f purge h purge i
 12
-   /fram/calc: angle deg
+   /fram/calc: angle deg rect
 ws 16 dec
 stack 19.62=40339eb851eb851f 12=4028000000000000
 g 9.81=40239eb851eb851f
@@ -197,6 +200,9 @@ shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
 bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
             and signed: calc -200 hex gives 0xff38   65336   -200
             band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
+complex     3+4j 4j 1k-1.6kj, polar 5@53.13; + - * / ^ sq sqrt inv ln exp
+            abs arg re im conj; r2c (3 4: 3+4j) c2r p2c (5 53.13: 5@53.13)
+            shown as rect (3+4j) or polar (5@53.1301023542); -4 sqrt is 2j
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -232,10 +238,10 @@ ok   % calc 1 2 + foo
 calc: 'foo': not a number or a word calc knows (calc help)
 ok   % calc 
 1:  7
-ok   % calc -4 sqrt
-calc: sqrt: a negative number (-4)
+ok   % calc -4 sqrt drop
+7
 ok   % calc 0 ln
-calc: ln: needs a number above 0 (0)
+calc: ln: 0 has no logarithm
 ok   % calc 2 asin
 calc: asin: needs a number from -1 to 1 (2)
 ok   % calc 90 tan
@@ -271,7 +277,7 @@ ok   % calc rcl r2 rcl r2 * 2 -
 4.4408920985e-16
 ok   % calc clear 2 sqrt dup * 2 -
 4.4408920985e-16
-   /fram/calc: angle deg
+   /fram/calc: angle deg rect
 ws 16 dec
 stack 4.4408920985e-16=3cc0000000000000
 g 9.81=40239eb851eb851f
@@ -354,8 +360,12 @@ ok   % calc def root2 sqrt 2 *
 root2    sqrt 2 *
 ok   % calc clear
 (stack empty)
-ok   % calc -4 root2
-calc: root2: sqrt: a negative number (-4)
+ok   % calc def half 0 /
+half     0 /
+ok   % calc 4 half
+calc: half: /: division by zero
+ok   % calc purge half
+(stack empty)
 ok   % calc 
 (stack empty)
 ok   % calc purge par 1 0 /
@@ -405,6 +415,9 @@ shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
 bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
             and signed: calc -200 hex gives 0xff38   65336   -200
             band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
+complex     3+4j 4j 1k-1.6kj, polar 5@53.13; + - * / ^ sq sqrt inv ln exp
+            abs arg re im conj; r2c (3 4: 3+4j) c2r p2c (5 53.13: 5@53.13)
+            shown as rect (3+4j) or polar (5@53.1301023542); -4 sqrt is 2j
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -666,7 +679,7 @@ ok   % calc clear 255 0b1 +
 0b1_0000_0000   256
 ok   % calc dec
 256
-   /fram/calc: angle deg
+   /fram/calc: angle deg rect
 ws 16 dec
 stack 256=4070000000000000
 g 9.81=40239eb851eb851f
@@ -697,6 +710,9 @@ shown as    dec (plain), eng (47m 4.7k), hex, bin; each stays until changed
 bits        hex and bin show a word of ws bits (ws 8, 16, 32, 64), unsigned
             and signed: calc -200 hex gives 0xff38   65336   -200
             band bor bxor bnot; shl shr (0x12 4 shl: shifted 4 bits)
+complex     3+4j 4j 1k-1.6kj, polar 5@53.13; + - * / ^ sq sqrt inv ln exp
+            abs arg re im conj; r2c (3 4: 3+4j) c2r p2c (5 53.13: 5@53.13)
+            shown as rect (3+4j) or polar (5@53.1301023542); -4 sqrt is 2j
 
 memory: 8 numbers, each under a name you choose (a letter, then letters
 or digits, at most 11). sto <name> takes the top number and keeps it,
@@ -748,5 +764,139 @@ ok   % calc def mask 0xff band
 mask     0xff band
 ok   % calc dec clear 4660 mask
 52
+-- step 3b (2026-12-10): complex numbers, j as engineers write it
+ok   % calc clear 3+4j
+3+4j
+ok   % calc abs
+5
+ok   % calc clear 3+4j arg
+53.1301023542
+ok   % calc clear 4j
+4j
+ok   % calc clear -2.2kj
+-2200j
+ok   % calc clear 1+j
+1+1j
+ok   % calc clear 1-j 1+j *
+2
+ok   % calc clear 1e-3+2e3j
+0.001+2000j
+ok   % calc clear 3+4J
+3+4j
+ok   % calc clear 2+3j 1-1j +
+3+2j
+ok   % calc clear 2+3j 1-1j -
+1+4j
+ok   % calc clear 2+3j 1-1j *
+5+1j
+ok   % calc clear 2+3j 1-1j /
+-0.5+2.5j
+ok   % calc clear 3+4j inv
+0.12-0.16j
+ok   % calc clear 3+4j sq
+-7+24j
+ok   % calc clear 3+4j neg
+-3-4j
+ok   % calc clear 3+4j conj
+3-4j
+ok   % calc clear 3+4j re
+3
+ok   % calc clear 3+4j im
+4
+ok   % calc clear 3+4j c2r
+4
+ok   % calc 
+2:  3
+1:  4
+ok   % calc r2c
+3+4j
+ok   % calc clear -4 sqrt
+2j
+ok   % calc clear -7+24j sqrt
+3+4j
+ok   % calc clear 3-4j sqrt
+2-1j
+ok   % calc clear -1 ln
+3.14159265359j
+ok   % calc clear -100 log
+2+1.36437635384j
+ok   % calc clear pi 1j * exp
+-1
+ok   % calc clear -8 0.5 ^
+2.82842712475j
+ok   % calc clear 1+1j 2 ^
+2j
+ok   % calc clear 0 -1 ^
+calc: ^: zero to a power not above 0
+ok   % calc clear 0 0j ln
+calc: ln: 0 has no logarithm
+ok   % calc clear 0j inv
+calc: inv: 1/0, division by zero
+-- the bench: R 1k and C 100n in series, at 1 kHz
+ok   % calc clear 1 2 pi * 1k * 100n * 1j * / 1k +
+1000-1591.54943092j
+ok   % calc polar
+1879.6354942@-57.8580923647
+ok   % calc 
+1:  1879.6354942@-57.8580923647
+ok   % calc eng
+1.8796354942k@-57.8580923647
+ok   % calc rect
+1k-1.59154943092kj
+ok   % calc dec clear 5@53.1301023542
+3+4j
+ok   % calc clear 5@90
+5j
+ok   % calc clear 2@180
+-2
+ok   % calc clear 5 90 p2c
+5j
+ok   % calc rad clear 2 pi p2c
+-2
+ok   % calc deg clear
+(stack empty)
+-- the words with no complex meaning say so
+ok   % calc clear 3+4j 1 lt
+calc: lt: a complex number has no order (3+4j): abs or re first
+ok   % calc clear 3+4j 30 sin
+0.5
+ok   % calc clear 3+4j sin
+calc: sin: not for a complex number (3+4j): abs, re or im first
+ok   % calc clear 3+4j 2 mod
+calc: mod: not for a complex number (3+4j): abs, re or im first
+ok   % calc clear 1j 3 for x next
+calc: for: not for a complex number (1j): abs, re or im first
+ok   % calc clear 2 3+4j %
+calc: %: not for a complex number (3+4j): abs, re or im first
+ok   % calc clear 3+4j 3+4j eq
+1
+ok   % calc clear 3+4j 3-4j ne
+1
+ok   % calc clear 1j if 1j then 7 end
+7
+-- kept: the stack and names, j parts exact
+ok   % calc clear 1+2j sto z 0.1+0.2j
+0.1+0.2j
+   /fram/calc: angle deg rect
+ws 16 dec
+stack 0.1=3fb999999999999a,0.2=3fc999999999999a
+g 9.81=40239eb851eb851f
+r2 1.41421356237=3ff6a09e667f3bcd
+k 42=4045000000000000
+z 1=3ff0000000000000,2=4000000000000000
+ok   % calc rcl z +
+1.1+2.2j
+ok   % calc polar
+2.45967477525@63.4349488229
+ok   % calc rect clear
+(stack empty)
+ok   % calc purge z
+(stack empty)
+ok   % calc clear 3+4x
+calc: '3+4x': not a number or a word calc knows (calc help)
+ok   % calc clear 3+0xfj
+calc: '3+0xfj': not a number or a word calc knows (calc help)
+ok   % calc clear 5@
+calc: '5@': not a number or a word calc knows (calc help)
 all ok
 exit 0

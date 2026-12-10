@@ -101,7 +101,7 @@ int main()
     reads = 0;
     run("calc", "CALC(1) ", "\nWORDS\n", "(more: man calc 2)\n");          // 4.5 KB: two parts
     printf("     (%d reads of at most 1 KB)\n", reads);
-    run("calc 2", "", "IF AND LOOPS\n", "(more: man calc 3)\n");   // 15.8 KB since step 3a: five parts
+    run("calc 2", "", "COMPLEX NUMBERS\n", "(more: man calc 3)\n");   // 17.7 KB since step 3b: five parts
     run("calc 3", "", "HOW THE EXAMPLES WORK\n", "(more: man calc 4)\n");
     run("calc 4", "", "Euclid's method", "(more: man calc 5)\n");
     run("calc 5", "", "BUGS\n", "     20,000).\n");

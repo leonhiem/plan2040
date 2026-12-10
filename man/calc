@@ -28,7 +28,8 @@ DESCRIPTION
      "37.5 36.8 -" is 37.5 minus 36.8, "1 3 /" is one third.
 
      Numbers: 3, -3, 0.5, .5, 1.5e3, and as at the bench, 4.7k, 10u, 4k7,
-     0xff38, 0b1010 (SI LETTERS, HEX AND BITS below). A minus sign alone
+     0xff38, 0b1010 (SI LETTERS, HEX AND BITS below), 3+4j, 5@53.13
+     (COMPLEX NUMBERS). A minus sign alone
      is the word "-". Shown with 12 significant digits; inside, ~16 (a C
      double).
 
@@ -120,6 +121,36 @@ SI LETTERS, HEX AND BITS
           keeps a number as a double
      -1 (0xffffffffffffffff) and 2^63 (0x8000000000000000) are exact.
 
+COMPLEX NUMBERS
+     Since 2026-12-10 (step 3b), with j as engineers write it:
+          3+4j  4j  -2.2kj  1+j  1k-1.6kj  1e-3+2e3j      rectangular
+          5@53.13  1.88k@-57.9                            polar
+     (the angle after @ in degrees, or radians after rad). A number whose
+     j part comes out 0 is a plain number again: 1+j 1-j * is 2.
+
+          + - * / ^ neg inv sq sqrt ln log exp     work on them
+          abs            the magnitude: 3+4j abs is 5
+          arg            the angle: 3+4j arg is 53.1301023542
+          re im conj     the real part, the j part, the conjugate
+          r2c c2r        3 4 r2c is 3+4j; c2r splits it again
+          p2c            5 53.13 p2c: from magnitude and angle
+          rect polar     shown as 3+4j (the start) or 5@53.1301023542,
+                         kept until changed; eng gives the parts letters
+
+     A negative number now has a square root and a logarithm, as on the
+     HP48: -4 sqrt is 2j, -1 ln is 3.14159265359j (that angle always in
+     radians). Eq and ne compare both parts; the words that have no
+     meaning for a complex number say so, the stack untouched:
+          calc: lt: a complex number has no order (3+4j): abs or re first
+          calc: sin: not for a complex number (3+4j): abs, re or im first
+     (lt le gt ge min max, sin cos tan and their inverses, mod ip fp %,
+     and or not, the bit words, and a for's numbers.)
+
+     At the bench: a resistor 1k and a capacitor 100n in series, at 1 kHz:
+          calc 1 2 pi * 1k * 100n * 1j * / 1k +    1000-1591.54943092j
+          calc polar eng                           1.8796354942k@-57.858...
+     1.88 kilo-ohm, the current 57.9 degrees ahead of the voltage.
+
 PROGRAMS
      Def makes a new word of your own: a program. The words after its
      name are kept, and from then on the name works like sqrt: it takes
@@ -156,7 +187,7 @@ PROGRAMS
      calc's own words or of a stored number, nor use itself. A mistake
      inside a program says the program's name in front, and the line is
      undone as always:
-          calc: hyp: sqrt: a negative number (-4)
+          calc: hyp: +: needs two numbers, the stack has 1
 
      The programs are kept in /fram/calc.prog, one per line, plain text:
           c2f 1.8 * 32 +
@@ -286,6 +317,7 @@ EXAMPLES
      calc 0.5 asin               30: degrees
      calc 4.7k 10u * eng         47m: seconds, an RC time
      calc 0x1f 0xa0 bor          0xbf   191: two bit fields joined
+     calc 3+4j abs               5: the magnitude
      cat /fram/x | calc 2 *      piped words come first
      calc 2 sqrt > /fram/x       the answer is a plain number
 
@@ -300,8 +332,9 @@ ERRORS
 
 FILES
      /fram/calc.prog  the programs, one per line: name, then its words
-     /fram/calc     the angle mode, the word size and display (ws 16
-                    dec), the stack and the names, plain text:
+     /fram/calc     the angle mode and rect or polar, the word size and
+                    display (ws 16 dec), the stack and the names, plain
+                    text (a complex number as its two parts, re,im):
                     each number readable, then '=' and its 64 bits in hex,
                     so it reads back exact. A number typed in by hand,
                     without '=...', works too.

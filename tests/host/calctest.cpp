@@ -147,8 +147,8 @@ int main()
     run("0 /", "calc: /: division by zero\n");
     run("1 2 + foo", "calc: 'foo': not a number or a word calc knows (calc help)\n");
     run("", "1:  7\n");
-    run("-4 sqrt", "calc: sqrt: a negative number (-4)\n");
-    run("0 ln", "calc: ln: needs a number above 0 (0)\n");
+    run("-4 sqrt drop", "7\n");                            // since step 3b: 2j (below)
+    run("0 ln", "calc: ln: 0 has no logarithm\n");
     run("2 asin", "calc: asin: needs a number from -1 to 1 (2)\n");
     run("90 tan", "calc: tan: 90 degrees has no tangent\n");
     run("rcl zz", "calc: rcl zz: no such name (calc help lists them)\n");
@@ -247,7 +247,9 @@ int main()
     run("1 sto hyp", "calc: sto hyp: that's a program's name (purge hyp first)\n");
     run("def root2 sqrt 2 *", "root2    sqrt 2 *\n");
     run("clear", "(stack empty)\n");
-    run("-4 root2", "calc: root2: sqrt: a negative number (-4)\n");     // inside: the program's name
+    run("def half 0 /", "half     0 /\n");
+    run("4 half", "calc: half: /: division by zero\n");     // inside: the program's name
+    run("purge half", "(stack empty)\n");
     run("", "(stack empty)\n");                                          // untouched
     run("purge par 1 0 /", "calc: /: division by zero\n");
     run("def par", "par      over over * rot rot + /\n");                // the purge didn't happen
@@ -402,6 +404,73 @@ int main()
     run("clear 10 evens", "30\n");
     run("def mask 0xff band", "mask     0xff band\n");
     run("dec clear 4660 mask", "52\n");                        // a program's 0xff: the display stays
+
+    printf("-- step 3b (2026-12-10): complex numbers, j as engineers write it\n");
+    run("clear 3+4j", "3+4j\n");
+    run("abs", "5\n");                                          // the magnitude: plain again
+    run("clear 3+4j arg", "53.1301023542\n");                   // degrees, as the angles
+    run("clear 4j", "4j\n");
+    run("clear -2.2kj", "-2200j\n");                            // an SI letter, then j
+    run("clear 1+j", "1+1j\n");
+    run("clear 1-j 1+j *", "2\n");                              // the j part 0: a plain number
+    run("clear 1e-3+2e3j", "0.001+2000j\n");                    // an exponent's sign isn't the split
+    run("clear 3+4J", "3+4j\n");
+    run("clear 2+3j 1-1j +", "3+2j\n");
+    run("clear 2+3j 1-1j -", "1+4j\n");
+    run("clear 2+3j 1-1j *", "5+1j\n");
+    run("clear 2+3j 1-1j /", "-0.5+2.5j\n");
+    run("clear 3+4j inv", "0.12-0.16j\n");
+    run("clear 3+4j sq", "-7+24j\n");
+    run("clear 3+4j neg", "-3-4j\n");
+    run("clear 3+4j conj", "3-4j\n");
+    run("clear 3+4j re", "3\n");
+    run("clear 3+4j im", "4\n");
+    run("clear 3+4j c2r", "4\n");
+    run("", "2:  3\n1:  4\n");
+    run("r2c", "3+4j\n");
+    run("clear -4 sqrt", "2j\n");                               // as the HP48: complex when it must be
+    run("clear -7+24j sqrt", "3+4j\n");
+    run("clear 3-4j sqrt", "2-1j\n");
+    run("clear -1 ln", "3.14159265359j\n");                     // j pi: the angle always in radians
+    run("clear -100 log", "2+1.36437635384j\n");
+    run("clear pi 1j * exp", "-1\n");                           // Euler: the rounding left over is 0
+    run("clear -8 0.5 ^", "2.82842712475j\n");
+    run("clear 1+1j 2 ^", "2j\n");
+    run("clear 0 -1 ^", "calc: ^: zero to a power not above 0\n");
+    run("clear 0 0j ln", "calc: ln: 0 has no logarithm\n");
+    run("clear 0j inv", "calc: inv: 1/0, division by zero\n");
+    printf("-- the bench: R 1k and C 100n in series, at 1 kHz\n");
+    run("clear 1 2 pi * 1k * 100n * 1j * / 1k +", "1000-1591.54943092j\n");
+    run("polar", "1879.6354942@-57.8580923647\n");            // 1.88 kohm at -57.9 degrees
+    run("", "1:  1879.6354942@-57.8580923647\n");
+    run("eng", "1.8796354942k@-57.8580923647\n");
+    run("rect", "1k-1.59154943092kj\n");
+    run("dec clear 5@53.1301023542", "3+4j\n");
+    run("clear 5@90", "5j\n");                                  // exact at multiples of 90 degrees
+    run("clear 2@180", "-2\n");
+    run("clear 5 90 p2c", "5j\n");
+    run("rad clear 2 pi p2c", "-2\n");
+    run("deg clear", "(stack empty)\n");
+    printf("-- the words with no complex meaning say so\n");
+    run("clear 3+4j 1 lt", "calc: lt: a complex number has no order (3+4j): abs or re first\n");
+    run("clear 3+4j 30 sin", "0.5\n");                         // the 3+4j below isn't sin's
+    run("clear 3+4j sin", "calc: sin: not for a complex number (3+4j): abs, re or im first\n");
+    run("clear 3+4j 2 mod", "calc: mod: not for a complex number (3+4j): abs, re or im first\n");
+    run("clear 1j 3 for x next", "calc: for: not for a complex number (1j): abs, re or im first\n");
+    run("clear 2 3+4j %", "calc: %: not for a complex number (3+4j): abs, re or im first\n");
+    run("clear 3+4j 3+4j eq", "1\n");
+    run("clear 3+4j 3-4j ne", "1\n");
+    run("clear 1j if 1j then 7 end", "7\n");                    // a test: not 0, so true
+    printf("-- kept: the stack and names, j parts exact\n");
+    run("clear 1+2j sto z 0.1+0.2j", "0.1+0.2j\n");
+    printf("   /fram/calc: %.*s", file_len, file);
+    run("rcl z +", "1.1+2.2j\n");
+    run("polar", "2.45967477525@63.4349488229\n");
+    run("rect clear", "(stack empty)\n");
+    run("purge z", "(stack empty)\n");
+    run("clear 3+4x", "calc: '3+4x': not a number or a word calc knows (calc help)\n");
+    run("clear 3+0xfj", "calc: '3+0xfj': not a number or a word calc knows (calc help)\n");
+    run("clear 5@", "calc: '5@': not a number or a word calc knows (calc help)\n");
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }
