@@ -20,8 +20,9 @@
 // Story (each step with what the guard should do):
 //   0:00  power-up in auto (as the field warmer); 0:02 MANUAL -> manual
 //         10 %; the skin sensor is NOT on the baby (reads the room)
-//   0:03  the boot script's TFT splash: the machine hours as text for 2 s
-//         (a fake /dev/hours), then the warmer screen; the jobs run meanwhile
+//   0:03  the boot script's TFT splash: the machine hours and the release as
+//         text for 2 s (a fake /dev/hours, /dev/version/release), then the
+//         warmer screen; the jobs run meanwhile
 //   1:00  MANUAL -> auto: boost; scenario (2), sensor out during warm-up:
 //         "no rise" after 5 min -> safe, heating from the room (33.5 %)
 //  10:00  MANUAL, 10:30 MANUAL: auto again within 5 min of the boost and
@@ -140,6 +141,9 @@ static const device_t d_cur  = {"/dev/current",  0, 0, cur_read,  0};
 // boot script shows them on the TFT for 2 s
 static int hours_read(char *buf, int len) { return snprintf(buf, len, "1234:30\n"); }
 static const device_t d_hours = {"/dev/hours", 0, 0, hours_read, 0};
+// the release (in place of dev/version.cpp, generated at build time)
+static int release_read(char *buf, int len) { return snprintf(buf, len, "v1.0+3\n"); }
+static const device_t d_release = {"/dev/version/release", 0, 0, release_read, 0};
 static int date_run(const char*, int, int, char**, char *out, int outlen) { return snprintf(out, outlen, "Sun Nov 22 10:00:00 2026\n"); }
 static const program_t p_date = {"date", date_run};
 
@@ -229,7 +233,7 @@ int main()
     fake_gpio_hook = hook;
     out = fdopen(dup(1), "w");
     fake_gpio[PIN_ALARM_LED] = 1;
-    fs_register(&d_skin); fs_register(&d_amb); fs_register(&d_cur); fs_register(&d_hours);
+    fs_register(&d_skin); fs_register(&d_amb); fs_register(&d_cur); fs_register(&d_hours); fs_register(&d_release);
     dev_lamp_register(); dev_buttons_register(); dev_heater_register(); dev_relay_register(); dev_alarm_register();
     dev_seg7_register(); dev_setpoint_register(); dev_heaterauto_register(); dev_percent_register();
     dev_warmer_register(); dev_guard_register(); dev_tft_register();

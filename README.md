@@ -410,7 +410,7 @@ number (in manual mode in the setpoint's place).
 | Device | | |
 |---|---|---|
 | `/dev/tft/aut`, `man`, `chk`, `low`, `high`, `fail` | read/write | The screen's conditions, `on`/`off` (`tftwire` sets them from the same sources as the LEDs). |
-| `/dev/tft/face` | read/write | The baby's face: `cold`, `warming`, `ok` or `hot`. `tftwire` sets `warming` during the warm-up's boost and coast (the ST7796: the neutral baby with WARMING UP; the ST7735: its cold face; 2026-12-10), after that from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis; `hot` only with the skin above 35.5 °C, else `ok`), not from the alarms, so it shows how warm the baby is; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
+| `/dev/tft/face` | read/write | The baby's face: `cold`, `warming`, `ok` or `hot`. `tftwire` sets `warming` during the warm-up's boost (the ST7796: the neutral baby with WARMING UP; the ST7735: its cold face; 2026-12-10), `none` in the coast after it (heater 0 %: the neutral baby without the text), after that from the skin vs the setpoint (more than 1 °C below or above, 0.2 °C hysteresis; `hot` only with the skin above 35.5 °C, else `ok`), not from the alarms, so it shows how warm the baby is; `none` (no face, st7735's `BABY_NONE`) in manual and while the guard doesn't trust the reading. |
 | `/dev/tft/heater` | read/write | The heater bar, 0-100. |
 | `/dev/tft/setpoint` | read/write | The setpoint, e.g. `36.5` (`none` or `0`: `--.-`); `tftwire` copies `/dev/setpoint`. The ST7796 shows it in auto mode, steady (no blinking while it's set); the ST7735 has no room for it. |
 | `/dev/tft/panel` | read | `st7796` or `st7735`: the panel this firmware is built for. |
@@ -425,7 +425,7 @@ number (in manual mode in the setpoint's place).
 once, `loop tftmon` every second; `echo graphical > /dev/tft/mode` goes
 back. `scripts` lists both built-in scripts. At power-up the boot script
 shows the machine hours for 2 s on the text console's first line
-(`hours = 1234:30`, from `/dev/hours`), then the warmer screen; its jobs
+(`hours = 1234:30`, from `/dev/hours`) and two lines lower the release (`version = v1.0`, `/dev/version/release`), then the warmer screen; its jobs
 already run meanwhile (since 2026-12-09). The 4" panel stays dark until
 the hours are drawn (`/dev/tft/backlight`, 2026-12-10), so the warmer
 screen no longer flashes by first.
@@ -664,6 +664,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/rtc/vl` | read | `on` if the RTC time can't be trusted (backup ran flat), else `off`. |
 | `/dev/uptime` | read | Seconds since boot. |
 | `/dev/version` | read | The firmware version, e.g. `LH20261130-c574748`: LH, the date of the last commit and its short hash, `+` when built with uncommitted changes (`cmake/version.cmake`, at every build). The boot banner shows it too: `plan2040 on babywarmer, LH20261130-c574748`. |
+| `/dev/version/release` | read | The release, readable at a glance: the last release tag (`v1.0`) exactly on it, `v1.0+3` three commits after it, `*` at the end for uncommitted changes, `dev` before the first tag (`cmake/version.cmake`, `git describe`; only tags `v<digit>...` count). A release: tag the tested commit and push the tag, `git tag v1.0 && git push origin v1.0`, then rebuild. The babywarmer's power-up screen shows it (2026-12-10). |
 | `/dev/cputemp` | read | RP2040 die temperature, °C (rough, a few degrees). Each read averages 16 ADC samples. |
 | `/dev/reboot` | write | `now` reboots, `bootsel` reboots into the USB bootloader. |
 | `/dev/sysname` | read | This board's name: the first word of `/fram/sysname` (`echo alpha > /fram/sysname`), else `rp-` and the last 4 hex digits of the flash's unique ID (the USB serial number). Other boards will find it as `/n/<name>` over 9P. |
@@ -2352,6 +2353,35 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-10, the release on the power-up screen** (`build-babywarmer/plan2040.uf2`):
+under the hours, two lines lower, `version = v1.0`: the full
+`LH<date>-<hash>` is too hard to read in 2 s. `cmake/version.cmake` now
+also writes `PLAN2040_RELEASE` from the last release tag (`git describe
+--tags --match "v[0-9]*"`): `v1.0` on it, `v1.0+3` three commits after,
+`*` for uncommitted changes, `dev` before the first tag; the OS's new
+`/dev/version/release` shows it (both configs), `/dev/version` stays the
+full version. Checked in a throwaway clone: no tag `dev`, 2 after `v1.0`
+`v1.0+2`, on `v1.1` `v1.1`, changed `v1.1*`. No tag in the repo yet: the
+board shows `dev` until the first `git tag v1.0` (pushed). On the PC: 38
+tests ok; `bwsim` (a fake release, `v1.0+3`): the splash's last line
+`  version = v1.0+3`. On the board:
+
+| Test | Result |
+|---|---|
+| Power-up: `hours = ...` on the first line, `version = ...` two lines lower, 2 s, then the warmer screen | pending |
+| `cat /dev/version/release`: the same as on the screen | pending |
+
+**2026-12-10, no WARMING UP in the coast** (`build-babywarmer/plan2040.uf2`):
+Leon: WARMING UP during the 45 s coast, with the heater at 0 %, looks a
+bit confusing. `tftwire` now writes `none` in the coast: the neutral baby
+without the text (the ST7735: no face); WARMING UP only while the heater
+boosts. On the PC: 38 tests ok; `bwsim`: only the coast's face differs
+(68:00 `none`). On the board:
+
+| Test | Result |
+|---|---|
+| Auto from cold: WARMING UP during the boost; in the 45 s coast the neutral baby without text; then the face by the skin | pending |
 
 **2026-12-10, WARMING UP on the 4" TFT** (`build-babywarmer/plan2040.uf2`;
 `tft/st7796/` = st7796 `0309bed`, branch `babies`: for `BABY_WARMING`

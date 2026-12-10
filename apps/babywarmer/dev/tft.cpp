@@ -13,7 +13,7 @@
  *   low, high, fail  the alarm conditions: warning and ALARM icons blink;
  *                  fail also blinks the heater bar red/grey
  *   face           the baby's face: cold, warming, ok, hot or none (tftwire:
- *                  warming in the boost and coast, then the skin vs the
+ *                  warming in the boost, none in its coast, then the skin vs the
  *                  setpoint, not the alarms; none in manual, safe, none). The
  *                  ST7796 writes WARMING UP under the warming baby; the
  *                  ST7735 shows its cold face for it

@@ -40,12 +40,15 @@ ledwire &
 tftwire &
 
 # The TFT at power-up: 2 s of the machine hours as text, on the first
-# line only, then the warmer screen (Leon, 2026-12-09). The jobs above
+# line, and the release (v1.0, cmake/version.cmake) two lines lower, then
+# the warmer screen (Leon, 2026-12-09/10). The jobs above
 # already run meanwhile; only the screen waits. The 4" panel stays dark
 # until the hours are drawn, so the warmer screen doesn't flash by first
 # (2026-12-10; lit by itself after 10 s if this line is missing).
 echo text > /dev/tft/mode
 label '  hours =' /dev/hours > /dev/tft/text
+echo 2 > /dev/tft/seek
+label '  version =' /dev/version/release > /dev/tft/text
 echo on > /dev/tft/backlight
 sleep 2000
 echo graphical > /dev/tft/mode

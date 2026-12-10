@@ -29,11 +29,13 @@ Sun Nov 22 10:00:00 2026
 --- 0:02 press MANUAL (power-up is auto since 2026-11-26; -> manual 10 %)
 % echo text > /dev/tft/mode
 % label '  hours =' /dev/hours > /dev/tft/text
+% echo 2 > /dev/tft/seek
+% label '  version =' /dev/version/release > /dev/tft/text
 % echo on > /dev/tft/backlight
 % sleep 2000
-      0:03  /dev/tft/mode: text (last text line '  hours = 1234:30')
+      0:03  /dev/tft/mode: text (last text line '  version = v1.0+3')
 % echo graphical > /dev/tft/mode
-%       0:05  /dev/tft/mode: graphical (last text line '  hours = 1234:30')
+%       0:05  /dev/tft/mode: graphical (last text line '  version = v1.0+3')
   0:10  auto off idle  guard ok   set 35.0 skin 27.00* heater  10.0 ff 28.0 autopower 0.0    relay 1 buzzer 0  big 27.0  small 10.0 chk off alarms heater off high off low off face none
   0:20  auto off idle  guard ok   set 35.0 skin 27.00* heater  10.0 ff 28.0 autopower 0.0    relay 1 buzzer 0  big 27.0  small 10.0 chk off alarms heater off high off low off face none
   0:30  auto off idle  guard ok   set 35.0 skin 27.00* heater  10.0 ff 28.0 autopower 0.0    relay 1 buzzer 0  big 27.0  small 10.0 chk off alarms heater off high off low off face none
@@ -47,7 +49,7 @@ Sun Nov 22 10:00:00 2026
   1:40  auto on  boost guard ok   set 35.0 skin 27.11* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face warming
   1:50  auto on  boost guard ok   set 35.0 skin 27.17* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face warming
   2:00  auto on  boost guard ok   set 35.0 skin 27.25* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face warming
-        tft: st7735, mode graphical, aut on, setpoint 35.0, 268692 bytes sent to the display so far
+        tft: st7735, mode graphical, aut on, setpoint 35.0, 271443 bytes sent to the display so far
   3:00  auto on  boost guard ok   set 35.0 skin 28.30* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face warming
   4:00  auto on  boost guard ok   set 35.0 skin 30.16* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face warming
   5:00  auto on  boost guard ok   set 35.0 skin 32.41* heater  80.0 ff 28.0 autopower 80.0   relay 1 buzzer 0  big 27.0  small 35.0 chk off alarms heater off high off low off face warming
@@ -158,7 +160,7 @@ run tftmon
 %      50:41  /dev/alarm/templow: warn: skin 34.2 C, 1.8 C below the setpoint
 --- 51:00 press START again (APGAR: pause)
  51:00  auto on  pid   guard ok   set 36.0 skin 34.36  heater  37.1 ff 31.5 autopower 37.1   relay 1 buzzer 0  big 34.3~ small 36.0 chk off alarms heater off high off low warn face cold
-        tft: st7735, mode text, aut on, setpoint 36.0, 17381235 bytes sent to the display so far
+        tft: st7735, mode text, aut on, setpoint 36.0, 17383986 bytes sent to the display so far
      51:00  /dev/tft/apgar: press
 --- 51:20 hold START 3 s (APGAR: reset to 00:00 at 2 s)
      51:22  /dev/tft/apgarreset: reset
@@ -168,7 +170,7 @@ echo graphical > /dev/tft/mode
 %      52:01  /dev/tft/mode: graphical (last text line 'integ = 0.502')
      52:44  /dev/alarm/templow: off
  53:00  auto on  pid   guard ok   set 36.0 skin 35.25  heater  34.8 ff 31.5 autopower 34.8   relay 1 buzzer 0  big 35.2~ small 36.0 chk off alarms heater off high off low off face ok
-        tft: st7735, mode graphical, aut on, setpoint 36.0, 17943381 bytes sent to the display so far
+        tft: st7735, mode graphical, aut on, setpoint 36.0, 17946132 bytes sent to the display so far
  54:00  auto on  pid   guard ok   set 36.0 skin 35.51  heater  34.4 ff 31.5 autopower 34.4   relay 1 buzzer 0  big 35.5~ small 36.0 chk off alarms heater off high off low off face ok
 --- 55:00 the heater element breaks (no current)
  55:00  auto on  pid   guard ok   set 36.0 skin 35.69  heater  34.1 ff 31.5 autopower 34.1   relay 1 buzzer 0  big 35.7  small 36.0 chk off alarms heater off high off low off face ok
@@ -197,7 +199,7 @@ echo off > /dev/alarm/heater
  66:00  auto on  pid   guard ok   set 36.0 skin 33.20  heater  42.5 ff 31.5 autopower 42.5   relay 1 buzzer 0  big 33.2~ small 36.0 chk off alarms heater off high off low on  face cold
      66:01  /dev/alarm/templow: off
  67:00  auto on  boost guard ok   set 37.0 skin 33.69  heater  80.0 ff 35.0 autopower 80.0   relay 1 buzzer 0  big 33.7  small 37.0 chk off alarms heater off high off low off face warming
- 68:00  auto on  coast guard ok   set 37.0 skin 34.54  heater   0.0 ff 35.0 autopower 0.0    relay 1 buzzer 0  big 34.5  small 37.0 chk off alarms heater off high off low off face warming
+ 68:00  auto on  coast guard ok   set 37.0 skin 34.54  heater   0.0 ff 35.0 autopower 0.0    relay 1 buzzer 0  big 34.5  small 37.0 chk off alarms heater off high off low off face none
  69:00  auto on  pid   guard ok   set 37.0 skin 35.30  heater  40.1 ff 35.0 autopower 40.1   relay 1 buzzer 0  big 35.3  small 37.0 chk off alarms heater off high off low off face cold
  70:00  auto on  pid   guard ok   set 37.0 skin 35.67  heater  38.9 ff 35.0 autopower 38.9   relay 1 buzzer 0  big 35.7  small 37.0 chk off alarms heater off high off low off face cold
  71:00  auto on  pid   guard ok   set 37.0 skin 35.90  heater  38.3 ff 35.0 autopower 38.3   relay 1 buzzer 0  big 35.9  small 37.0 chk off alarms heater off high off low off face cold
