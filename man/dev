@@ -1,0 +1,61 @@
+DEV(3)                           plan2040                             DEV(3)
+
+NAME
+     /dev - the board's devices, each a file
+
+SYNOPSIS
+     ls       cat /dev/<name>       echo <value> > /dev/<name>
+     help /dev/<name>
+
+DESCRIPTION
+     Every device is a file, as in Plan 9: cat reads it, echo writes it,
+     and pipes connect them: cat /dev/cputemp | hyst 30 2 > /dev/lamp.
+     Ls lists them all; help /dev/<name> says what one does. These are on
+     every cpu_rp2040 board; an app adds its own (the babywarmer: /dev/tft,
+     /dev/heater, ...; help says which).
+
+THE BOARD
+     /dev/led          the on-board LED: on, off
+     /dev/lamp         the lamp output (GPIO6): on, off
+     /dev/buttons      the buttons pressed since the last read, read and
+                       cleared; /dev/buttons/<name>: one, 1 or 0
+     /dev/cputemp      the RP2040's own temperature, C (rough)
+     /dev/reboot       write now (reboot) or bootsel (the USB loader)
+
+TIME
+     /dev/rtc          the clock, YYYY-MM-DD HH:MM:SS; write it to set
+     /dev/rtc/vl       on if the clock lost its time (its supercap ran flat)
+     /dev/uptime       seconds since power-up
+     /dev/hours        power-on hours, H:MM, kept through power cuts;
+                       /dev/hours/status, /dev/hours/ctl (set H:MM)
+     /dev/cron         on, off: /fram/crontab running (man cron)
+
+WHO AND HOW BUSY
+     /dev/sysname      this board's name (/fram/sysname, else rp-<id>)
+     /dev/version      the firmware: LH20261210-9453f3b
+     /dev/version/release   the release: v1.0, v1.0+3, dev
+     /dev/sysstat      jobs in use, busy %, the slowest task, the links
+     /dev/tasks        every scheduler task: period, runs, longest call
+
+LINKS (man serve, man import)
+     /dev/eia0         UART0, the link to another board: bytes in and out
+     /dev/eia0ctl      its speed, flow control and error counters
+     /dev/usb9p        the second serial port in the USB cable, to the PC
+     /dev/usb9pctl     whether a program on the PC has it open
+     /dev/9p           9P per link: served?, open files, imports up/down
+     /dev/cons         the console: echo hello > /dev/cons prints it
+
+RAW, READ-ONLY (man hexdump)
+     /dev/fram         the FRAM chip, all 8 KB
+     /dev/mem          memory by address: boot ROM, flash, RAM only
+
+AND MORE
+     /fram/<name>      files (man fram)
+     /proc             the jobs as files (man proc)
+     /n/<name>         another board's files, or the PC's (man import)
+
+SEE ALSO
+     help <device>; README "Devices"; Plan 9's intro(3).
+
+SOURCE
+     dev/*.cpp, boards/cpu_rp2040/board.h (the pins)

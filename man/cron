@@ -1,0 +1,61 @@
+CRON(8)                          plan2040                            CRON(8)
+
+NAME
+     cron - commands at set times: /fram/crontab, /dev/cron
+
+SYNOPSIS
+     cat > /fram/crontab       cat >> /fram/crontab
+     echo on|off > /dev/cron   cat /dev/cron
+
+DESCRIPTION
+     Cron runs command lines at set times, by the RTC. /fram/crontab holds
+     one job a line: five time fields, then a pipeline as typed at the
+     prompt. A # starts a comment.
+
+          cat > /fram/crontab
+          # min   hour  day  month  weekday   command
+          */2     *     *    *      *         echo on > /dev/led
+          1-59/2  *     *    *      *         echo off > /dev/led
+          0       8     *    *      1-5       date >> /fram/log
+          0       22    *    *      *         echo off > /dev/lamp
+          .
+
+     The LED on in even minutes and off in odd ones, a log line at 08:00
+     on weekdays, the lamp off at 22:00.
+
+THE FIELDS
+     minute 0-59, hour 0-23, day 1-31, month 1-12, weekday 0-7 (0 and 7
+     are Sunday). Each is * (any), a number, a range 1-5, a step (*/15;
+     1-59/2; 5/20 is 5, 25, 45) or a list 0,30. With both day and
+     weekday given (not *), a line runs when either matches, as in Unix
+     cron: 0 12 15 * 3 runs at noon on the 15th and on every Wednesday.
+
+HOW IT RUNS
+     - The output is thrown away unless redirected, as in Unix cron: to
+       see it, > /dev/cons.
+     - A line ending in & starts a background job (a thermostat at
+       08:00). Give such a line a fixed time: on * * * * * it would start
+       another job every minute, until all slots are full.
+     - Pipelines only, no builtins (sleep, run, loop, watch, ...): a
+       timer shouldn't take over the shell. Such a line is refused, in
+       words, when it comes up.
+     - An edit works from the next minute: the crontab is read again each
+       minute, no restart. A bad line is said once and skipped:
+          cron: /fram/crontab line 3: bad, ignored
+     - On the minute, not caught up: a job runs at the start of its
+       minute. The minute the board starts in is skipped, and minutes the
+       clock jumps over (setting the time, a power cut) aren't run later.
+     - Only on a trusted clock: nothing runs while /dev/rtc/vl is on (the
+       RTC lost its time) or the RTC can't be read.
+
+/DEV/CRON
+     echo off > /dev/cron stops it, echo on > /dev/cron starts it again;
+     cat /dev/cron says which. On at power-up.
+
+SEE ALSO
+     man fram (cat > and >> into /fram), man dev (/dev/rtc), crontab(5)
+     on Unix.
+
+SOURCE
+     dev/cron.cpp: a kernel task, not a job, that reads the RTC every
+     second and on each new minute reads /fram/crontab.

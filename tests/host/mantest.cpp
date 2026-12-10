@@ -94,7 +94,12 @@ int main()
     run("wc", "man: the manual is on the PC", "\nwc [-l]\n    count the lines");
     fs_mount(&pc);
     printf("-- the pages\n");
-    run("", "man <name>, the pages:\nbible calc cpu import man proc serve shell\n");
+    run("", "man <name>, the pages:\nbible calc cpu cron dev fmt fram hexdump import man proc serve shell\n");
+    run("fram", "FRAM(4) ", "\nA POWER CUT\n", "     prog/rm.cpp, prog/fsck.cpp, prog/mkfs.cpp\n");   // 2026-12-10: five more pages
+    run("cron", "CRON(8) ", "\nTHE FIELDS\n");
+    run("dev", "DEV(3) ", "/dev/usb9p");
+    run("fmt", "FMT(1) ");
+    run("hexdump", "HEXDUMP(1) ", "-- more: hexdump");
     run("bible", "BIBLE(1) ", "\nSYNOPSIS\n", "(more: man bible 2)\n");    // 5 KB since the Canisius
     run("bible 2", "", "SEARCH\n", "(more: man bible 3)\n");     // 3 parts since bible -s
     run("bible 3", "", "BUGS\n", "     words anywhere in a verse: bible -s liefde.*hoop.\n");

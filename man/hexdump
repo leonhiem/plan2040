@@ -1,0 +1,49 @@
+HEXDUMP(1)                       plan2040                         HEXDUMP(1)
+
+NAME
+     hexdump - bytes as hex and text
+
+SYNOPSIS
+     hexdump [-s offset] [-n length] [path]
+     ... | hexdump
+
+DESCRIPTION
+     Hexdump shows bytes in the classic hexdump -C layout: the offset, 16
+     bytes in hex, and the same 16 as text (a . for anything not
+     printable). -s starts at an offset, -n shows that many bytes; both
+     in decimal or hex (0x40).
+
+          % hexdump /fram/a.txt
+          00000000  68 65 6c 6c 6f 20 77 6f  72 6c 64 0a  |hello world.|
+          0000000c
+
+     The last line is the offset where the dump ended (here 0xc: 12
+     bytes). Identical lines in a row show as one *, so the empty parts
+     of a chip collapse.
+
+     A path or a pipe: hexdump /fram/a.txt and cat /fram/a.txt | hexdump
+     print the same. With a path, hexdump reads at offsets itself, which
+     is what makes the raw devices work:
+          hexdump -n 64 /dev/fram          the FRAM chip, structures and all
+          hexdump -s 0x10000000 -n 256 /dev/mem
+                                           memory by address: here flash
+
+ONE SCREEN AT A TIME
+     The output must fit one pipe buffer (4 KB, about 50 lines). When it
+     doesn't, hexdump stops at a whole line and the last line says how
+     to go on; copy, paste, the next screen:
+          -- more: hexdump -s 0x1330 -n 1232 /dev/fram
+
+/DEV/MEM
+     Only the safe regions: the boot ROM (0x00000000, 16 KB), the flash
+     (0x10000000, 2 MB) and the RAM (0x20000000, 264 KB). Anything else
+     is a read error, never a crash: an unmapped address would stop the
+     RP2040 (a bus fault), and reading some registers changes them.
+     /dev/mem and /dev/fram are read-only.
+
+SEE ALSO
+     man fram (what the FRAM's bytes are), README "Looking inside the
+     filesystem with hexdump"; hexdump(1) on Unix.
+
+SOURCE
+     prog/hexdump.cpp, dev/mem.cpp

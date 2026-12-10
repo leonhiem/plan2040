@@ -1322,138 +1322,17 @@ Further thoughts:
 
 ## Wishlist
 
-### 5. A bigger display: 4" ST7796S, 320×480, touch (2026-11-14)
+### 5. A bigger display: 4" ST7796S, 320×480 — done
 
-A replacement for the 1.8" ST7735 (128×160): same kind of SPI display
-controller, 7.5× the pixels, plus a touchscreen. Doable; notes:
-
-- **Same wiring idea as the ST7735.** SPI (SCK, MOSI) plus CS, DC, RST
-  and backlight, so the existing TFT pins (GPIO 20–25) carry over. The
-  ST7796S speaks the same basic commands as the ST7735 (set column/row
-  window, write pixels, RGB565), so a new low-level driver is mostly a
-  different init sequence and size; `gfx.c` and up keep their shape.
-- **No framebuffer, as now.** A full frame is 320 × 480 × 2 bytes =
-  300 KB, more than the RP2040's 264 KB of RAM. The current driver
-  already draws straight to the display (dirty regions, no framebuffer),
-  so that's no change in approach. (An RP2350 with 520 KB could hold
-  one, if that ever matters.)
-- **Speed.** RP2040 SPI goes up to ~62.5 MHz; a *full* screen at 40 MHz
-  takes ~60 ms (~16 frames/s), at 62.5 MHz ~40 ms. The babywarmer UI
-  redraws small parts (icons, a number, the APGAR clock), so that's
-  plenty. Worth doing with DMA on core 1 so the shell and jobs never
-  wait for pixels (the stack fix of 2026-11-12 made core 1 usable).
-- **The UI needs a new layout, not just a new driver.** Icons, faces and
-  digits are bitmaps sized for 128×160. The `st7735` repo renders them
-  from source art with Python/cairo, so they can be re-rendered bigger.
-  Flash is no problem: a 128×128 icon in RGB565 is 32 KB, and there are
-  ~1.9 MB free.
-- **Touch: XPT2046** (resistive, on SPI), decided 2026-11-14. Needs
-  MISO, its own CS and an IRQ line. Since the touchscreen takes over
-  from the push buttons, **their GPIOs (2, 7, 8, 9, 28, 29) are free for
-  it**. One catch: MISO needs a pin with hardware SPI *receive*, and
-  those are fixed:
-  - SPI0 RX (the TFT's bus, SCK 22 / MOSI 23): GPIO 0, 4, 16, 20 (buzzer,
-    7-segment, SSR bargraph, TFT backlight: none is a button pin).
-  - SPI1 RX: GPIO 8, 12, 24, 28: **8 and 28 are button pins.**
-
-  Two clean ways, for the breadboard to settle:
-  - **Touch on its own bus, SPI1**: MISO on GPIO 28 (or 8), SCK on
-    GPIO 10, MOSI on GPIO 27 (free then; since 2026-11-25 START and
-    LAMP, and 28/29 kept for the 9P UART: to redo), CS and IRQ on two other
-    button pins. The XPT2046 wants a slow clock (~2 MHz) and the display
-    a fast one (40+ MHz); separate buses mean no switching speeds
-    between them, and display DMA never blocks a touch read.
-  - **Touch sharing SPI0 with the display** (how most of these modules
-    are wired): move the backlight from GPIO 20 to a button pin (it's a
-    plain on/off pin), use GPIO 20 as MISO, CS and IRQ on button pins.
-    Fewer pins, but the bus has to change speed for every touch read.
-- **Calibration.** A resistive touch gives raw 12-bit X/Y readings, not
-  pixels: it needs a calibration (touch the corners once) to map them to
-  screen coordinates. The calibration values belong in a config file on
-  `/fram` (idea 1a): measured once, kept across power cycles.
-- **Backlight.** A 4" backlight draws ~100 mA or more: switched through a
-  transistor on the carrier board, never straight from a GPIO (see the
-  README's GPIO notes).
-- **What it would give picoos:**
-  - Room for a much richer babywarmer screen (graphs: skin temperature
-    over the last hour, setpoint, heater power).
-  - A real local console: with the 6×10 font, 53 × 48 characters. A
-    `/dev/cons` on the display, in Plan 9 spirit.
-  - Touch as devices: `/dev/touch` (`x y`, or nothing), and on-screen
-    buttons appearing as `/dev/buttons/<name>` exactly like the
-    physical ones, so `toggle`/`adjust` work with either unchanged.
-- **A keyboard for the console: an external one.** A full on-screen
-  keyboard would cover most of the 320×480 screen, leaving little room
-  for the console it types into. Better an external keyboard, with the
-  touchscreen for buttons and maybe a small pop-up number pad (e.g. to
-  enter a setpoint). Plan 9's shape fits either way: `/dev/cons` reads
-  the keyboard and writes the screen, and the shell talks to it the same
-  way it talks to USB serial now.
-
-  No experience here yet with either keyboard type, so first notes on
-  the extra hardware each needs (to check against datasheets and a
-  breadboard try before any PCB):
-
-  - **1. USB keyboard through a converter chip** (preferred). Small parts exist that are
-    a USB host for keyboards and deliver the keys as plain serial (UART),
-    e.g. WCH's CH9350L (to be checked). The RP2040 then just reads a UART
-    at 3.3 V: no USB stack, no core taken. Still needs the 5 V VBUS
-    supply with current limiting and the ESD protection at the USB
-    connector, as above. Costs 1–2 GPIOs (UART RX, maybe TX). Probably
-    the least software and the least risk.
-  - **2. Anything that sends keys over a UART.** Same picoos side as the
-    converter chip: a 3.3 V serial line into an RP2040 UART, read by a
-    small driver behind `/dev/cons`. The source could be a ready-made
-    keyboard-to-serial module, or another device or terminal on a serial
-    cable. A TTL UART on a connector still wants ESD protection; a real
-    RS-232 cable (±12 V) needs a transceiver (MAX3232 type), never a
-    direct connection to the pins.
-  - **3. PS/2 keyboard.** The simplest protocol: two lines, clock and data,
-    11-bit frames clocked by the keyboard, easy to read with PIO or a
-    GPIO interrupt, almost no CPU.
-    - *Needs real level shifting*: the lines are open-collector, pulled
-      up to 5 V inside the keyboard. Two bidirectional shifters, the
-      same MOSFET circuit as an I2C level shifter (e.g. BSS138 with
-      pull-ups on both sides), or the RP2040 pins see 5 V (the README's
-      +5 V lesson).
-    - *5 V supply* for the keyboard, current-limited, and *ESD
-      protection* (TVS) on clock and data at the connector.
-    - Downside: it's old-fashioned (IBM, 1987; USB replaced it in the
-      2000s). Still found on industrial and some gaming keyboards, but
-      most keyboards on sale are USB-only, and a USB-to-PS/2 adapter only
-      works with keyboards that still speak both protocols.
-
-  - **4. (last) USB keyboard on a second, PIO-driven USB port** (the Pico-PIO-USB
-    library; the RP2040's own USB port stays the serial console and
-    power input; it can be a USB host too, but then the console is gone).
-    - *Data lines need no level shifting*: USB full/low speed signals
-      at ~3.3 V, which RP2040 pins can drive directly, through the usual
-      series resistors (~22–27 Ω) on D+ and D-. A host also needs
-      ~15 kΩ pull-downs on D+/D- (check whether the library uses the
-      RP2040's internal ones).
-    - *5 V for the keyboard (VBUS)*: from the carrier board, through a
-      current limiter (load switch or polyfuse), so a shorted cable or
-      faulty keyboard can't take the board's supply down. Keyboards draw
-      up to ~100 mA.
-    - *ESD protection*: a USB TVS array on D+/D- and VBUS at the
-      connector (e.g. a USBLC6-2 type part), since a connector is where
-      people touch.
-    - *Software cost, the real catch*: PIO-USB needs a lot of CPU, with
-      tight 1 ms timing, and typically runs on core 1 by itself; that's
-      where the TFT was going. It also needs the CPU clock at a multiple
-      of 12 MHz (e.g. 120 MHz instead of the SDK's 125). Possible, but
-      it changes the plan for core 1.
-    - Works with any USB keyboard, which is the big plus.
-    - **Ranked last (Leon, 2026-11-14):** spending a core and much of
-      the RP2040's processing power on USB work is not wanted.
-  **Order of preference (2026-11-14):** 1. converter chip, 2. UART,
-  3. PS/2, 4. PIO-USB. Try the converter chip on the breadboard first,
-  before the carrier PCB is designed.
-
-- **How to start:** the same path as the ST7735: a standalone
-  experimental repo first, on a breadboard (driver, colors, speed,
-  touch and its calibration, the XPT2046 bus choice above), then a
-  handoff into picoos. Display and breadboard ordered 2026-11-14.
+The babywarmer drives the 4" ST7796 (480×320 landscape, `-DBABYWARMER_TFT=st7796`,
+the default; README, "/dev/tft"). Still open from the plan of 2026-11-14:
+- **Touch** (the module's XPT2046, on SPI): not connected yet (its chip
+  select tied to 3.3 V); needs calibration (three points, kept in `/fram`).
+- **A keyboard for the console**, an external one; Leon's order of
+  preference (2026-11-14): 1. a USB keyboard through a converter chip,
+  2. anything that sends keys over a UART, 3. PS/2, 4. (last) USB on a
+  PIO-driven port (it would take a core). The full notes: git history
+  of this file (before 2026-12-10).
 
 ### 6. picoos ideas on the CDP1802 (2026-11-21, future, a separate project)
 
@@ -1567,8 +1446,6 @@ board-tested step by step, see the README's test log (2026-11-25 to 28).
 **Open:**
 - `serve -r /dev`: serve only part of the tree (decided for a babywarmer,
   which joins over its UART only, through a gateway board).
-- Hops through a board (`/n/alpha/n/beta`): with a third board or
-  Ethernet.
 - Names below a device (`/dev/rtc/vl`) don't show in a remote `ls`: in
   9P a name is a file or a directory, not both. `cat` of them works.
 - Ethernet (W5500), 9P over TCP, port 564, names in `/fram/ndb`; then a
@@ -1612,7 +1489,6 @@ Step 1 of the order in the ideas chat (plan2040_ideas, `IDEAS.md` 8.1,
   own buffers).
 
 **Open:**
-- `cpu` (step 2): a program over `/n/<board>/proc`.
 - `jobs` and `kill` as programs over `/proc` (pipeable); a `cons`
   stream for interactive remote programs; a background job's last line
   in `out`.
@@ -1709,11 +1585,6 @@ the SDK's description), +0.7 KB RAM (the second port's buffers).
 board (`one two three`, `seq 1 100`: all arrive, in order), board -> PC
 (`hi`), "nobody listening" in words, `bootsel`. Plain bytes, no 9P yet.
 
-**Open (step 4):** serve and import over `/dev/usb9p`; a board then has
-two links at once (UART to beta, USB to the PC): the 9P server needs a
-table of open files per link; `link_poll()` must run `tud_task()` while
-it waits.
-
 ### 7e. The board's files on the PC: `p9pc` — built 2026-12-02 (branch `pc9p`)
 
 Step 4 of the order (plan2040_ideas `IDEAS.md` 8.1).
@@ -1757,9 +1628,6 @@ job): the two links don't disturb each other. No firmware change needed.
 
 **Open:**
 - Other things Linux may ask (permissions, times kept): as they show up.
-- Step 6: the PC as a 9P server (`/n/pc`, `cpu pc`).
-- Step 5: beta on its own cable; step 6: the PC as a 9P server
-  (`/n/pc`, `cpu pc`).
 
 ### 7f. The PC's files on a board: `/n/pc`, `cpu pc` — built 2026-12-02 (branch `pcsrv`)
 
@@ -2019,7 +1887,8 @@ on the real pages). Board-tested on beta. +10.6 KB flash, no RAM.
 **Open:**
 - Help texts for the babywarmer's own devices and programs (`apps/babywarmer`,
   the other chat's): "no help text yet" until then.
-- More pages: `fmt`, `hexdump`, `/fram`, `cron`, the devices (section 3).
+- More pages: **done 2026-12-10** (branch `tidy`): `fmt`, `hexdump`, `fram`
+  (with `ls df cp mv rm fsck mkfs`), `cron`, `dev`; 13 pages now.
 - `man` reads from `/n/pc`; from a board's own flash disk later (`MANDIR`).
 
 ### 8. Forth on plan2040 (idea, Leon, 2026-12-07)
@@ -2064,38 +1933,14 @@ ones, how a reminder shows. plan2040_ideas `IDEAS.md` 8.7.
 - **ST7735 TFT, on core 1**: the stack fix (2026-11-12) made core 1 safe
   to use. `klog`'s "no locks needed" assumption ends there (see
   `kernel/klog.h`); anything shared between cores needs a look.
-- **Quotes in the shell** — **done 2026-11-16**: `"..."` and `'...'`, see
-  the README's shell rules. `echo` can write any line into a file now,
-  crontabs included.
 - **Streaming or larger pipes**: pipes pass whole buffers (4 KB since
   hexdump, was 1 KB), which limits long output (a big `hexdump` pages
   with `-s`). Files are at most 1 KB, separately.
-- **More arguments per stage** — **done 2026-11-16**, with the quotes:
-  each pipeline keeps the line's text once and refers to words by
-  position, so `JOB_MAX_ARGS` went 6 → 16 (15 arguments) and the job
-  slots shrank from 13 KB to 5.2 KB RAM.
 - **`shred` / wiping `rm`**: `rm` frees blocks but leaves the bytes (see
   the README's "What `rm` does").
-- **Adding to or editing a file with `>`, `|`, `&` in it** (2026-11-16):
-  - Adding: **done 2026-11-16**, as `cat >> <path>` (and `cat > <path>` to
-    replace); the `script` builtin is gone. Not `script -a` after all:
-    `cat >`/`cat >>` is the Unix way, with `>`/`>>` meaning what they
-    always mean. To change or delete a line: write the file again.
-  - Still open, bigger, the classic Unix answer: `ed`, the line editor
-    (`ed /fram/crontab`, then `3d`, `2a`, `p`, `w`). Fits with the TFT
-    console and a keyboard.
-- **`cp <from> <to>`** (2026-11-16, Leon), next to `rm`. **Done 2026-11-16**,
-  with `mv`, as described below (see the README's programs table). Today a copy works
-  as `cat /fram/a > /fram/b`, but `cp` says what it means. Notes:
-  - Small: a program that reads `<from>` (file or device) and writes
-    `<to>`, as `cat x > y` does, so it inherits the filesystem's
-    power-cut safety (old or new, never half).
-  - Unix habits worth keeping: `cp a /fram` (a mount as target) means
-    "same name, there"; refuse copying a file onto itself.
-  - Its sibling **`mv <from> <to>`** (rename) is worth doing at the same
-    time: on `/fram` it only rewrites the name in the 16-byte directory
-    entry (one write, so power-cut safe), no data copied. That's a new
-    `rename` operation for mounts (`kernel/fs.h`), like `remove`.
+- **Editing a file** (adding is `cat >> <path>`): the classic Unix
+  answer, `ed`, the line editor (`ed /fram/crontab`, then `3d`, `2a`,
+  `p`, `w`). Fits with the TFT console and a keyboard.
 - **Internal commands can't be piped** (2026-11-16, noted, not to fix
   now): `help | grep hours` prints all of `help`, because builtins print
   straight to the terminal and the shell ignores the rest of the line.
@@ -2123,10 +1968,18 @@ ones, how a reminder shows. plan2040_ideas `IDEAS.md` 8.7.
   background job reading another board (`cat /n/beta/dev/uptime >
   /dev/cons &`) and the link's own `/n/beta: ok again` land in the
   middle of the prompt. Leon: keep it on this list, not now.
+  **2026-12-10:** proposed: every message printed while the prompt shows
+  goes through one shell function that erases the line, prints the
+  message and puts the prompt and the half-typed line back (as bash and
+  zsh). Leon: not now, "not compatible with the Unix way the console
+  works; I have to think about it more". The Unix answers, for that
+  thinking: **Ctrl-R** (the tty driver's reprint key, VREPRINT, since
+  4.2BSD): nothing is redrawn by itself, Ctrl-R prints the line being
+  typed again on a fresh line (~50 bytes in the shell); **`stty tostop`**:
+  a background job that writes to the terminal is stopped until it's in
+  the foreground. Plan 9's rc does neither.
 - **Per-job poll rate**: all background jobs run every 150 ms.
 - **`hyst` shares one state** between all its users (from picoos).
-- **`fsck /fram`** — **done 2026-11-16** (see the README): reclaim blocks leaked by a power cut mid-write
-  (today only `mkfs` does, by wiping everything).
 - **Directories on `/fram`**: not yet, by choice.
 - **Next PCB**: bigger FRAM in the same SOIC-8 footprint (32 KB, no
   driver change), a flash footprint for bigger W25Q parts; RP2350 only

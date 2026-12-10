@@ -9,9 +9,49 @@ wc [-l]
      ...
     count the lines, words and bytes of piped input (-l: lines only)
 -- the pages
-ok   % man    (66 bytes)
+ok   % man    (92 bytes)
 man <name>, the pages:
-bible calc cpu import man proc serve shell
+bible calc cpu cron dev fmt fram hexdump import man proc serve shell
+ok   % man fram   (3216 bytes)
+FRAM(4)                          plan2040                            FRAM(4)
+
+NAME
+     ...
+SOURCE
+     fs/framfs.cpp, dev/fram.cpp, prog/ls.cpp, prog/df.cpp, prog/cpmv.cpp,
+     prog/rm.cpp, prog/fsck.cpp, prog/mkfs.cpp
+ok   % man cron   (2661 bytes)
+CRON(8)                          plan2040                            CRON(8)
+
+NAME
+     ...
+SOURCE
+     dev/cron.cpp: a kernel task, not a job, that reads the RTC every
+     second and on each new minute reads /fram/crontab.
+ok   % man dev   (2605 bytes)
+DEV(3)                           plan2040                             DEV(3)
+
+NAME
+     ...
+
+SOURCE
+     dev/*.cpp, boards/cpu_rp2040/board.h (the pins)
+ok   % man fmt   (894 bytes)
+FMT(1)                           plan2040                             FMT(1)
+
+NAME
+     ...
+
+SOURCE
+     prog/fmt.cpp
+ok   % man hexdump   (1902 bytes)
+HEXDUMP(1)                       plan2040                         HEXDUMP(1)
+
+NAME
+     ...
+
+SOURCE
+     prog/hexdump.cpp, dev/mem.cpp
 ok   % man bible   (3169 bytes)
 BIBLE(1)                         plan2040                           BIBLE(1)
 

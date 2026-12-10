@@ -1,0 +1,75 @@
+FRAM(4)                          plan2040                            FRAM(4)
+
+NAME
+     /fram - the files that survive a power cut; ls, df, cp, mv, rm,
+     fsck, mkfs
+
+SYNOPSIS
+     ls [-l] /fram       df       cp <from> <to>       mv <from> <to>
+     rm <path...>        fsck /fram       mkfs /fram
+
+DESCRIPTION
+     The board's 8 KB FRAM holds a small flat filesystem, mounted at
+     /fram. Files work as devices do: cat, >, >>, <, pipes, tee.
+
+          echo hello > /fram/a.txt      make or replace a file
+          date >> /fram/log             add a line
+          cat > /fram/boot              type a file; a line . alone ends it
+          ls -l /fram                   the files, with their sizes
+          df                            the space: total, used, free
+          cp /fram/boot /fram/boot.old  copy (a device's value too:
+                                        cp /dev/rtc /fram/when)
+          cp /fram/boot /n/pc/files     to another mount, the same name
+          mv /fram/boot.old /fram/boot  rename (replaces boot)
+          rm /fram/a.txt /fram/log      remove
+
+     Some files have a meaning: /fram/boot (run at power-up instead of
+     the built-in boot script), /fram/crontab (man cron), /fram/sysname
+     (the board's name), /fram/calc and calc.prog (man calc), /fram/bible
+     (man bible), and a script by its name (run <name>).
+
+LIMITS
+     Names of 1 to 11 characters, no / or spaces, no directories. At
+     most 32 files, each at most 1 KB; 7104 bytes in all, in blocks of
+     64 bytes (a 3-byte file takes 64).
+
+A POWER CUT
+     A write never leaves a file half written: it ends up old or new.
+     The new copy is written to free blocks first, then one write of the
+     directory switches to it. Mv rewrites only the name (one write).
+
+     A power cut in the middle can leave lost blocks: in use, but in no
+     file. Fsck finds and frees them; it runs at every boot by itself,
+     silent when all is well:
+          % fsck /fram
+          /fram: 4 files, 5 blocks in use, 106 free, no lost blocks
+     A damaged file is named, never "repaired": look with cat, rm it,
+     then fsck again. Two files sharing a block are both named.
+
+     Rm frees the blocks but doesn't wipe the bytes (README: "What rm
+     does").
+
+MKFS
+     A blank FRAM is never formatted by itself: the board says
+     "fram: no filesystem, run: mkfs /fram". Mkfs /fram formats it:
+     every file is gone; the power-on hours (/dev/hours, in a system
+     area of their own) stay.
+
+ERRORS
+     The file named, then what's wrong:
+          /fram/log: file full (files are at most 1 KB)
+          /fram/x: no space left (df /fram)
+          /fram/x: directory full (32 files)
+          /fram/a b: bad name (1-11 characters, no spaces or /)
+          /fram/old: no such file
+          /fram/x: damaged file (run fsck /fram)
+          cp: /fram/boot and /fram/boot are the same file
+     Mv renames within one mount only; between mounts: cp, then rm.
+
+SEE ALSO
+     man hexdump (hexdump /dev/fram shows the chip), man cron, man shell
+     (cat > and >>), help ls, help df.
+
+SOURCE
+     fs/framfs.cpp, dev/fram.cpp, prog/ls.cpp, prog/df.cpp, prog/cpmv.cpp,
+     prog/rm.cpp, prog/fsck.cpp, prog/mkfs.cpp

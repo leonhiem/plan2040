@@ -1204,7 +1204,10 @@ beta% man calc 2
 - **`man <name> [<part>]`**: the pages are written in the source tree,
   `man/<name>`, plain text laid out for 80 columns, in Plan 9's layout
   (NAME, SYNOPSIS, DESCRIPTION, EXAMPLES, FILES, SEE ALSO, SOURCE, BUGS;
-  (1) programs, (3) devices). `tools/man-install` checks them (ASCII, 79
+  (1) programs, (3) devices, (4) file systems, (8) the system). 13
+  pages (2026-12-10): bible, calc, cpu, cron, dev (every shared device),
+  fmt, fram (the files, with ls df cp mv rm fsck mkfs), hexdump, import,
+  man, proc, serve, shell. `tools/man-install` checks them (ASCII, 79
   columns) and puts them in `~/plan2040-pc/man`, replacing only a folder
   it made. A page longer than one output (4 KB) comes in parts, ending
   between sections where it can. No flash for the pages (`man` itself:

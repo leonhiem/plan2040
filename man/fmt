@@ -1,0 +1,29 @@
+FMT(1)                           plan2040                             FMT(1)
+
+NAME
+     fmt - rewrap text at word boundaries
+
+SYNOPSIS
+     ... | fmt [width]
+
+DESCRIPTION
+     Fmt reads piped text and writes it again with its lines filled up to
+     79 columns (an 80-column terminal without its own line wrap), or to
+     <width>, 10 to 200. Words are never split; a word longer than the
+     line gets a line of its own. An empty line is a paragraph break and
+     stays.
+
+          cat /n/pc/files/dra/john/3/16 | fmt      one verse, wrapped
+          cat /fram/notes | fmt 40                 a narrow column
+
+     Bible wraps its own verses (man bible); fmt is for anything else:
+     a file from the PC, the output of cpu pc, a long echo.
+
+ERRORS
+          fmt: '5': a width is 10 to 200 columns
+
+SEE ALSO
+     Plan 9's fmt(1), the same idea without its options.
+
+SOURCE
+     prog/fmt.cpp
