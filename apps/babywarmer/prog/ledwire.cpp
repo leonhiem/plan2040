@@ -7,13 +7,15 @@
  *   low   /dev/alarm/templow (warn or on)    high  /dev/alarm/temphigh (warn or on)
  *   fail  /dev/alarm/heater
  *
- * and the big display: blinking while the guard says safe (the reading is
+ * and the big display: "SEn", blinking, while the skin sensor can't be
+ * read (unplugged, open or shorted; Leon, 2026-12-11), in any mode;
+ * blinking while the guard says safe (the reading is
  * shown but not trusted), and in auto while the skin reads 0.5 C or more
  * above the setpoint; it stops at 0.3 C or less, so a
  * reading on the border doesn't flicker. The readings come in tenths: the
  * thresholds lie between two (0.45, 0.35), as 36.4 - 36.0 isn't exactly
  * 0.4 in floating point;
- * blank in none (no reading). One job, not seven:
+ * One job, not seven:
  * this is simply what the front panel means, nothing to rewire.
  */
 #include "kernel/prog.h"
@@ -41,18 +43,19 @@ static int ledwire_run(const char *in, int inlen, int argc, char **argv, char *o
     // CHK for any sensor alarm: the guard doesn't trust the skin reading
     // (in auto and manual), or the room sensor is faulty (auto). Only the
     // first touches the big display: blinking in safe (the reading may be
-    // the room), blank in none (there is no reading).
+    // the room); "SEn" with no skin reading (also the guard's none).
     bool guard_ok   = fs_is("/dev/guard", "ok");
     bool guard_none = fs_is("/dev/guard", "none");
     fs_put_on("/dev/leds/chk", !fs_is("/dev/alarm/sensor", "off") || !fs_is("/dev/alarm/room", "off"));
     static bool over;                                   // auto: the skin above the setpoint
     float skin, sp;
-    if (auto_mode && guard_ok && fs_get_float("/dev/skintemp", &skin) && fs_get_float("/dev/setpoint", &sp))
+    bool skin_read = fs_get_float("/dev/skintemp", &skin);
+    if (!skin_read) fs_put("/dev/seg7big", "SEn");      // the boot script's cat writes nothing then
+    if (auto_mode && guard_ok && skin_read && fs_get_float("/dev/setpoint", &sp))
         over = skin - sp > (over ? OVER_OFF_C : OVER_ON_C);
     else over = false;
     // ... and 0.5 C under (the guard's /dev/guard/under: after the warm-up)
-    fs_put_on("/dev/seg7big/blink", (!guard_ok && !guard_none) || over || fs_is("/dev/guard/under", "on"));
-    if (guard_none) fs_put_on("/dev/seg7big", false);      // "off": no digits = blank
+    fs_put_on("/dev/seg7big/blink", (!guard_ok && !guard_none) || !skin_read || over || fs_is("/dev/guard/under", "on"));
 
     fs_put_on("/dev/leds/low",  fs_is("/dev/alarm/templow",  "on") || fs_is("/dev/alarm/templow",  "warn"));
     fs_put_on("/dev/leds/high", fs_is("/dev/alarm/temphigh", "on") || fs_is("/dev/alarm/temphigh", "warn"));

@@ -82,7 +82,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 
 | Display | Shows |
 |---|---|
-| Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8), or in auto the skin is 0.5 °C or more above or below the setpoint (it stops at 0.3 °C or less; below only once the warmer has reached the setpoint, not while warming up or in the 10 minutes after the setpoint is changed). **Blank:** no reading. |
+| Big digits | the baby's skin temperature. **Blinking:** the reading is not trusted (section 8), or in auto the skin is 0.5 °C or more above or below the setpoint (it stops at 0.3 °C or less; below only once the warmer has reached the setpoint, not while warming up or in the 10 minutes after the setpoint is changed). **SEn, blinking:** the skin sensor can't be read: unplugged, or its cable broken or shorted. |
 | Small digits | auto: the setpoint (also while CHK is lit; the bar shows the power); manual: the heater power in %. |
 | Bar | the heater power. |
 | Screen | the same, larger, with the APGAR clock; a face for the skin temperature against the setpoint (cold, normal, hot; hot only above 35.5 °C), none in manual mode or while the reading isn't trusted. |
@@ -164,8 +164,9 @@ after that minute, they sound again.
 | LOW, big digits blinking, no sound | auto: skin 1 °C or more below the setpoint (the blinking starts at 0.5 °C) | Check the baby and the sensor; look for draughts. LOW makes no sound, on purpose. |
 | HIGH + beeps | auto: skin 1 °C above the setpoint, and above 35.5 °C | Check the baby: fever? Another heat source (sunlight, phototherapy)? |
 | HIGH + buzzer | auto: skin 2 °C above the setpoint, and above 35.5 °C | Same, now. |
+| CHK + one beep, big digits blinking SEn | auto: the skin sensor can't be read (unplugged, cable broken or shorted). **The warmer now heats by itself**, a little under what usually holds the setpoint in this room. | Plug the sensor in, check its cable and connector. The warmer returns to normal by itself within seconds of a good reading. |
 | CHK + one beep, big digits blinking | auto: the skin reading isn't trusted: it fell suddenly, stayed far below the setpoint, or didn't rise during the warm-up. **The warmer now heats by itself**, a little under what usually holds the setpoint in this room. | **The sensor has probably come off the baby.** Put it back (section 4). The warmer returns to normal by itself, 2 minutes after the reading is within 3 °C of the setpoint. |
-| CHK + buzzer, big digits blank | skin and room sensors both unreadable; the warmer has gone to manual, at a power for the last room temperature seen | Check the sensor cables. Adjust the power with UP/DOWN as in manual mode, and check the baby often. Auto mode returns by itself when the sensors answer. |
+| CHK + buzzer, big digits blinking SEn | skin and room sensors both unreadable; the warmer has gone to manual, at a power for the last room temperature seen | Check the sensor cables. Adjust the power with UP/DOWN as in manual mode, and check the baby often. Auto mode returns by itself when the sensors answer. |
 | CHK (look), big digits normal | auto: the room sensor is faulty | The warmer goes on controlling the skin, with an estimate of the room. Have it repaired. |
 | Buzzer, manual mode | check the baby (section 7) | Check the baby, press MUTE. |
 | FAIL + buzzer | no heater current while switched on (element, fuse) | Check the baby; use another warmer; have it repaired. |

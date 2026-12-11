@@ -359,8 +359,8 @@ with the boot script's readers.
 | `/dev/heater/ssr` | read | The SSR right now and how long it has been so, in ms: `on 1300`, `off 200`. What the heater-current check judges. |
 | `/dev/relay` | read/write | The mechanical safety relay (GPIO17): `on` = energized, the heater may run; `off` = released. |
 | `/dev/alarm` | write | Buzzer (GPIO0) + alarm LED (GPIO1): `on` both, `muted` LED only, `off` neither. |
-| `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. No digits (e.g. `echo off`): blank. |
-| `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. `ledwire` sets it in safe, and in auto while the skin reads 0.5 °C or more above the setpoint (until 0.3 °C or less), or 0.5 °C or more under it once the warm-up has reached it (`/dev/guard/under`, 2026-12-10). |
+| `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. The letters `S` (as a 5), `E` and `n` count as digits: `ledwire` writes `SEn` while the skin sensor can't be read (2026-12-11). No digits (e.g. `echo off`): blank. |
+| `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. `ledwire` sets it in safe, with `SEn` while the skin sensor can't be read (also in none, which used to be blank), and in auto while the skin reads 0.5 °C or more above the setpoint (until 0.3 °C or less), or 0.5 °C or more under it once the warm-up has reached it (`/dev/guard/under`, 2026-12-10). |
 | `/dev/leds`, `/dev/leds/<name>` | write; read/write | The 7 front-panel LEDs (`aut warm low high fail chk man`): `echo "man on" > /dev/leds`, or `echo on > /dev/leds/man`. |
 
 Every output is off at power-up (`board_pins_init()`: SSR off, relay
@@ -2435,6 +2435,25 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-11, SEn on the big display without a skin reading** (`build-babywarmer/plan2040.uf2`):
+Leon, with the new skin-sensor connector: unplugged, the guard goes to
+safe as it should, but the big display blinked the last temperature.
+Now it blinks `SEn` whenever `/dev/skintemp` can't be read (unplugged,
+open, shorted, the ADS1115 dead), in any mode; in none it used to be
+blank. `seg7.cpp` got the E and n patterns (the S is the 5),
+`/dev/seg7big` takes the letters `S`, `E`, `n`; `ledwire` writes `SEn`
+while the reading fails (the boot script's `cat` writes nothing then).
+On the PC: 38 tests ok; `bwsim` runs to 166 min: 160:00 the skin sensor
+unplugged (code 32767): safe, `5En~`; 163:00 plugged in: ok at 163:05,
+the temperature again; 100-105 (ADS1115 dead, none): `5En~` instead of
+blank. On the board:
+
+| Test | Result |
+|---|---|
+| Auto, unplug the skin sensor: safe, the big display blinks SEn; plug in: the temperature again within seconds | ok (2026-12-11, Leon) |
+| Manual, unplug the skin sensor: SEn blinking | ok (2026-12-11, Leon) |
+| Power-up's lamp test and the digits look as before | ok (2026-12-11, Leon) |
 
 **2026-12-10, the release on the power-up screen** (`build-babywarmer/plan2040.uf2`):
 under the hours, two lines lower, `version = v1.0`: the full

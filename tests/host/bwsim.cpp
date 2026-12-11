@@ -57,6 +57,8 @@
 //         blinks): below 35.5 C isn't dangerous (hot.h, 2026-12-09); over
 //         35.5 -> HIGH "on", the face hot; the relay still drops at 3 C
 //         over (36.0); 150:00 the lamp off -> HIGH off below 35.3
+// 160:00  the skin sensor unplugged (open: code 32767) -> safe, the big
+//         display blinks SEn (shown as 5En~); 163:00 plugged in again
 // Gap c, the deviation from the setpoint: 22:00-26:00 a phototherapy lamp
 // (HIGH warns at 1 C over, alarms at 2 C, the relay drops at 3 C);
 // 44:00-49:00 a draught (LOW warns at 1 C under, alarms at 2 C).
@@ -106,7 +108,7 @@ int getchar_timeout_us(uint32_t) { return typed_pos < typed_len ? (unsigned char
 static const float ROOM = 27.0f, LAG_S = 50.7f, GAIN = 0.0775f, LOSS_S = 347.0f;
 static float skin = 27.0f;       // what's under the sensor
 static float lag1, lag2, lag3;   // the heater's and the mattress's warmth, 0..1
-static bool sensor_on_baby = false, adc_dead = false, room_dead = false;
+static bool sensor_on_baby = false, adc_dead = false, room_dead = false, skin_open = false;
 #define LAMP2 0.017f   // 135:00: the skin to ~36 with the setpoint at 33
 static float draught = 1.0f, lamp = 0.0f;   // more heat loss; an extra heat source (C/s)
 static bool element_broken = false, ssr_stuck = false;   // heater faults
@@ -120,6 +122,7 @@ static float heater_now(void)
 static int skin_read(char *buf, int len)
 {
     if (adc_dead) { werrstr("ADS1115 (0x%02x) not answering", ADS1115_I2C_ADDR); return -1; }
+    if (skin_open) { werrstr("code 32767 is outside the calibrated range (open or shorted?)"); return -1; }
     return snprintf(buf, len, "%.1f\n", sensor_on_baby ? skin : ROOM);
 }
 static int amb_read(char *buf, int len)
@@ -175,11 +178,13 @@ static char big_lit[8] = "";             // the big display's last non-blank tex
 static uint64_t sh;
 static void decode(uint64_t r, char *big, char *small)
 {   // seg7.cpp's tables; bit 0 is the dot after the middle digit
-    static const uint8_t L[10] = {0xFC,0x60,0xDA,0xF2,0x66,0xB6,0xBE,0xE4,0xFE,0xF6};
-    static const uint8_t S[10] = {0xBE,0x18,0x76,0x7C,0xD8,0xEC,0xEE,0xB8,0xFE,0xFC};
+    // 0-9, then E and n ("SEn": the S is the 5, so it reads 5En)
+    static const uint8_t L[12] = {0xFC,0x60,0xDA,0xF2,0x66,0xB6,0xBE,0xE4,0xFE,0xF6,0x9E,0x2A};
+    static const uint8_t S[12] = {0xBE,0x18,0x76,0x7C,0xD8,0xEC,0xEE,0xB8,0xFE,0xFC,0xE6,0x4A};
     auto dig = [](uint8_t b, const uint8_t *t, bool *dot) -> char {
-        for (int d = 0; d < 10; d++) if (t[d] == b) { *dot = false; return '0' + d; }
-        for (int d = 0; d < 10; d++) if ((t[d] | 1) == b) { *dot = true; return '0' + d; }
+        static const char ch[] = "0123456789En";
+        for (int d = 0; d < 12; d++) if (t[d] == b) { *dot = false; return ch[d]; }
+        for (int d = 0; d < 12; d++) if ((t[d] | 1) == b) { *dot = true; return ch[d]; }
         *dot = b & 1; return b > 1 ? '?' : ' ';
     };
     uint8_t by[7]; for (int i = 0; i < 7; i++) by[i] = (r >> (8 * (6 - i))) & 0xff; // l3 l2 l1 leds s3 s2 s1
@@ -248,7 +253,7 @@ int main()
     const uint64_t STEP = 10000;  // 10 ms of simulated time per loop
     uint64_t next_sec = 1000000;
     int sec = 0;
-    while (sec < 160 * 60) {
+    while (sec < 166 * 60) {
         task_run();
         fake_now += STEP;
         {   // the APGAR pulses tftwire gives the display (short: 150 ms)
@@ -309,6 +314,8 @@ int main()
         if (sec == 135 * 60) { SAY("--- 135:00 type `echo 33.0 > /dev/setpoint`, press MANUAL (-> auto)\n"); type("echo 33.0 > /dev/setpoint\n"); press(BUTTON_MANUAL); }
         if (sec == 138 * 60) { SAY("--- 138:00 a weaker phototherapy lamp: the skin creeps up past 35.5\n"); lamp = LAMP2; }
         if (sec == 150 * 60) { SAY("--- 150:00 the lamp off\n"); lamp = 0.0f; }
+        if (sec == 160 * 60) { SAY("--- 160:00 the skin sensor unplugged (its connector)\n"); skin_open = true; }
+        if (sec == 163 * 60) { SAY("--- 163:00 the skin sensor plugged in again\n"); skin_open = false; }
         {   // log every change of the heater alarm and of the guard, to the second
             static char last[120] = "off", lastg[120] = "ok";
             char now[120]; rd("/dev/alarm/heater", now, sizeof now);

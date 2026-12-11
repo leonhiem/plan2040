@@ -3,6 +3,7 @@
  *
  *   echo 36.5 > /dev/seg7big      up to 3 digits, right-aligned; a '.' lights
  *   echo 35.0 > /dev/seg7small    the dot (only after the middle digit exists)
+ *   echo SEn > /dev/seg7big       the letters S, E and n too ("SEn": no sensor)
  *   echo on > /dev/seg7big/blink  blink 0.5 s on / 0.5 s off (the "seg7" task)
  *   echo "chk on" > /dev/leds     or echo on > /dev/leds/chk; the seven LEDs:
  *                                 aut warm low high fail chk man
@@ -41,7 +42,9 @@ static void flush(void)
 
 // Up to 3 digit characters plus an optional '.', in any order; right-
 // aligns the digits into out[0..2] (out[0] = leftmost), blank-pads
-// unused leading slots, and reports whether a '.' was present.
+// unused leading slots, and reports whether a '.' was present. The
+// letters S (as a 5), E and n count as digits; others are skipped, so
+// "off" is still blank.
 static void parse_digits(const char *buf, int len, uint8_t out[3], uint8_t *dot)
 {
     char digits[3];
@@ -51,6 +54,9 @@ static void parse_digits(const char *buf, int len, uint8_t out[3], uint8_t *dot)
         char c = buf[i];
         if (c == '.') { *dot = 1; }
         else if (c >= '0' && c <= '9') { digits[dc++] = (uint8_t)(c - '0'); }
+        else if (c == 'S') { digits[dc++] = 5; }
+        else if (c == 'E') { digits[dc++] = SEG_E; }
+        else if (c == 'n') { digits[dc++] = SEG_N; }
     }
     int pad = 3 - dc;
     for (int i = 0; i < 3; i++) {

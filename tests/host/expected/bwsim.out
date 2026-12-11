@@ -244,15 +244,15 @@ echo off > /dev/alarm/heater
 --- 100:00 the ADS1115 stops answering
 100:00  auto on  pid   guard ok   set 37.0 skin 36.17  heater  38.1 ff 35.0 autopower 38.1   relay 1 buzzer 0  big 36.2~ small 37.0 chk off alarms heater off high off low off face ok
     100:01  /dev/guard: none: no temperature sensors (/dev/skintemp: ADS1115 (0x48) not answering) (heater set 32.0)
-101:00  auto off idle  guard none set 37.0 skin 36.38  heater  32.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big -     small 32.0 chk on  alarms heater off high off low off face none
+101:00  auto off idle  guard none set 37.0 skin 36.38  heater  32.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big 5En~  small 32.0 chk on  alarms heater off high off low off face none
 --- 102:00 press UP
-102:00  auto off idle  guard none set 37.0 skin 36.47  heater  32.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big -     small 32.0 chk on  alarms heater off high off low off face none
-103:00  auto off idle  guard none set 37.0 skin 36.46  heater  37.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big -     small 37.0 chk on  alarms heater off high off low off face none
+102:00  auto off idle  guard none set 37.0 skin 36.47  heater  32.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big 5En~  small 32.0 chk on  alarms heater off high off low off face none
+103:00  auto off idle  guard none set 37.0 skin 36.46  heater  37.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big 5En~  small 37.0 chk on  alarms heater off high off low off face none
 --- 104:00 type `jobs`
 while the ADS1115 was dead: 2 lines printed by the jobs, 0 of them "cat: error":
     | [6] cat: /dev/skintemp: ADS1115 (0x48) not answering
     | guard: none: no temperature sensors (/dev/skintemp: ADS1115 (0x48) not answering), manual at 32 %
-104:00  auto off idle  guard none set 37.0 skin 36.45  heater  37.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big -     small 37.0 chk on  alarms heater off high off low off face none
+104:00  auto off idle  guard none set 37.0 skin 36.45  heater  37.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big 5En~  small 37.0 chk on  alarms heater off high off low off face none
 jobs
 [1] toggle /dev/buttons/lamp /dev/lamp &
 [2] toggle /dev/buttons/manual /dev/heaterauto &
@@ -266,7 +266,7 @@ jobs
 [9] ledwire &
 [10] tftwire &
 % --- 105:00 the ADS1115 answers again
-105:00  auto off idle  guard none set 37.0 skin 36.47  heater  37.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big -     small 37.0 chk on  alarms heater off high off low off face none
+105:00  auto off idle  guard none set 37.0 skin 36.47  heater  37.0 ff 35.0 autopower 0.0    relay 1 buzzer 1  big 5En~  small 37.0 chk on  alarms heater off high off low off face none
 [6] ok again
 guard: ok: sensors answer again, back to auto
     105:05  /dev/guard: ok (heater cap 100.0)
@@ -341,6 +341,20 @@ echo 33.0 > /dev/setpoint
 157:00  auto on  pid   guard ok   set 33.0 skin 32.67  heater  21.3 ff 21.0 autopower 21.3   relay 1 buzzer 0  big 32.7  small 33.0 chk off alarms heater off high off low off face ok
 158:00  auto on  pid   guard ok   set 33.0 skin 32.63  heater  21.9 ff 21.0 autopower 21.9   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
 159:00  auto on  pid   guard ok   set 33.0 skin 32.62  heater  22.2 ff 21.0 autopower 22.2   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
+--- 160:00 the skin sensor unplugged (its connector)
 160:00  auto on  pid   guard ok   set 33.0 skin 32.64  heater  22.5 ff 21.0 autopower 22.5   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
-big display bytes at the end: bedbf2
+[6] cat: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?)
+guard: safe: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?), heating 19 % from the room (27.0 C)
+    160:01  /dev/guard: safe: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?) (heater set 18.9)
+161:00  auto on  safe  guard safe set 33.0 skin 32.67  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+162:00  auto on  safe  guard safe set 33.0 skin 32.67  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+--- 163:00 the skin sensor plugged in again
+163:00  auto on  safe  guard safe set 33.0 skin 32.63  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+[6] ok again
+guard: ok: skin sensor answers again
+    163:05  /dev/guard: ok (heater cap 100.0)
+164:00  auto on  pid   guard ok   set 33.0 skin 32.58  heater  22.5 ff 21.0 autopower 22.5   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
+165:00  auto on  pid   guard ok   set 33.0 skin 32.55  heater  23.1 ff 21.0 autopower 23.1   relay 1 buzzer 0  big 32.5~ small 33.0 chk off alarms heater off high off low off face ok
+166:00  auto on  pid   guard ok   set 33.0 skin 32.57  heater  23.2 ff 21.0 autopower 23.2   relay 1 buzzer 0  big 32.6~ small 33.0 chk off alarms heater off high off low off face ok
+big display bytes at the end: 000000
 exit 0
