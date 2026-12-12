@@ -24,7 +24,7 @@ UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest c
 SIMS = sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim visim
 # babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
 APP  = outtest bwsim bwsim7735 tfttest adctest eetest drvtest btntest sptest resumetest alarmtest
-ALL  = $(UNIT) bibletest $(SIMS) bootsim $(APP)
+ALL  = $(UNIT) bibletest caltest $(SIMS) bootsim $(APP)
 
 all: $(ALL)
 
@@ -36,6 +36,7 @@ p9test:    p9test.cpp    $(P)/9p/fcall.cpp $(P)/9p/frame.cpp
 srvtest:   srvtest.cpp   $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 mantest:   mantest.cpp $(P)/prog/man.cpp $(P)/prog/wc.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 calctest:  calctest.cpp $(P)/prog/calc.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
+caltest:   caltest.cpp $(P)/prog/cal.cpp $(P)/dev/beep.cpp $(P)/drivers/pcf8563.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/prog/readings.cpp $(P)/drivers/pcf8563.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 tasktest:  tasktest.cpp  $(P)/kernel/task.cpp $(P)/dev/sysstat.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 imptest:   imptest.cpp   $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
@@ -47,6 +48,9 @@ LIBS_calctest = -pthread   # a thread moves the fake clock on: calc's 0.5 s limi
 # with the fake board's I2C (as eetest)
 bibletest:
 	$(CXX) -Wall -I fake_bw -I fake -I $(P) -I $(BW) -o $@ $^
+# caltest (2026-12-12): the cpu_rp2040 board's own pins (the buzzer, the RTC's I2C)
+caltest:
+	$(CXX) -Wall -I $(P)/boards/cpu_rp2040 -I fake -I $(P) -o $@ $^
 
 BW  = $(P)/apps/babywarmer
 outtest:  outtest.cpp  $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp $(BW)/heater.cpp $(BW)/seg7.cpp $(BW)/dev/heater.cpp $(BW)/dev/relay.cpp $(BW)/dev/alarm.cpp $(BW)/dev/seg7.cpp

@@ -1932,6 +1932,22 @@ as a plain text file (`2026-12-07 10:00 dentist`) shown by a
 appointments live (/fram is small, the PC not always there), repeated
 ones, how a reminder shows. plan2040_ideas `IDEAS.md` 8.7.
 
+**Step 1 built (2026-12-12, branch `cal`):** `prog/cal.cpp`, `man cal`.
+`cal`, `cal <year>`, `cal <month> <year>`, `cal <month>` (this year's,
+as Plan 9; months also as names). Weeks start on Sunday (Leon), the
+ISO week number of the row's Monday in front; today as `[12]`. English
+names. No tables, no static RAM; checked against Python's calendar for
+every month 1900-2199.
+
+**Step 2 built (2026-12-12, branch `cal`):** the appointments in
+`/fram/calendar` (Leon), one program (no separate `calendar`): `cal`
+marks their days with `*` and lists a month's under it; `cal -r` prints
+the ones due this minute with the terminal's bell and beeps twice on
+the new `/dev/beep` (the buzzer, GPIO0, as on the babywarmer: Leon's
+schematic; now in `boards/cpu_rp2040/board.h`). Cron unchanged: the
+crontab line `* * * * * cal -r > /dev/cons`. Later, if missed: weekly
+repeats, a reminder minutes before, the file on the PC.
+
 ### 11. A more modern Catholic Dutch Bible (wish, Leon, 2026-12-11)
 
 The Canisius (1939) that `bible` and `readings` use is quite antique

@@ -156,6 +156,10 @@ static bool save(const char *p)
 {
     int cur = gs, n = len();
     go(n);                         // the whole text in one piece: buf[0, n)
+    // Every line ends with a newline, the last one too, as vi always did
+    // (board test 2026-12-12: a last line without one, and `cat >>` glued
+    // the next line onto it: "12-25 Christmas2026-12-12 23:02 test").
+    if (n > 0 && buf[n - 1] != '\n' && gs < ge) { buf[gs++] = '\n'; n++; }
     int fd = fs_open(p, FS_CREATE);
     int done = 0;
     if (fd >= 0) {

@@ -46,7 +46,10 @@ int main(){
   run("vi /fram/a\n", 3); run(SIZE, 1);
   run("ihello\rworld\x1b:wq\r", 10);
   run("cat /fram/a\n", 10);
+  run("cat >> /fram/a\nappended\n.\n", 10);     // vi ended the file with a newline: a line of its own
+  run("cat /fram/a\n", 10);
   printf("\n--- x, dd, o, a, the arrows, :w then :q ---\n");
+  run("echo hello > /fram/a\necho world >> /fram/a\n", 10);
   run("vi /fram/a\n", 3); run(SIZE, 1);
   run("xx", 2);                            // "llo"
   run("\x1b[B", 2);                        // down (an arrow)

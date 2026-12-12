@@ -94,7 +94,7 @@ int main()
     run("wc", "man: the manual is on the PC", "\nwc [-l]\n    count the lines");
     fs_mount(&pc);
     printf("-- the pages\n");
-    run("", "man <name>, the pages:\nbible calc cpu cron dev fmt fram hexdump import man proc readings serve shell\nvi\n");
+    run("", "man <name>, the pages:\nbible cal calc cpu cron dev fmt fram hexdump import man proc readings serve\nshell vi\n");
     run("fram", "FRAM(4) ", "\nA POWER CUT\n", "     prog/rm.cpp, prog/fsck.cpp, prog/mkfs.cpp\n");   // 2026-12-10: five more pages
     run("cron", "CRON(8) ", "\nTHE FIELDS\n");
     run("readings", "READINGS(1) ", "\nTHE CALENDAR\n", "(more: man readings 2)\n");     // 2026-12-10

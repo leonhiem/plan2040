@@ -17,6 +17,7 @@ set(PLAN2040_BOARD   cpu_rp2040)   # boards/<board>/: board.h, board.cpp, bringu
 set(PLAN2040_DEVS
     led          # /dev/led, GPIO1
     lamp         # /dev/lamp, GPIO6
+    beep         # /dev/beep, the buzzer (GPIO0): on, off, or a number of beeps
     buttons      # /dev/buttons + /dev/buttons/<name>
     rtc          # /dev/rtc, /dev/rtc/vl (PCF8563)
     uptime
@@ -42,7 +43,7 @@ set(PLAN2040_USBDEV 1)
 
 set(PLAN2040_PROGS
     cat echo label thresh hyst toggle adjust follow select date uptime
-    wc grep headtail tee hexdump remember cpmv rm fsck mkfs df ls fmt bible readings calc man vi
+    wc grep headtail tee hexdump remember cpmv rm fsck mkfs df ls fmt bible readings calc man vi cal
     serve import unmount cpu
 )
 

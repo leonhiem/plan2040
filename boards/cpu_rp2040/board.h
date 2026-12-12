@@ -66,6 +66,14 @@
 // drive strength is raised to 8mA (default is 4mA).
 #define PIN_ALARM_LED      1
 
+// The buzzer, GPIO0 as on the babywarmer (Leon's schematic, rev 1.0,
+// 2026-10-17): 47k -> MMBT3904 -> CD4093 -> MOSFET Q14 -> an active
+// buzzer (12x9, one fixed tone) on +5Vbak; 1 = sounding. R3 (47k) holds
+// it off while the pin isn't driven. The same CD4093 also sounds it by
+// itself (alarm_p, from the on/off logic), whatever the firmware does.
+// Also on header J1, pin 2. dev/beep.cpp drives it (2026-12-12).
+#define PIN_BUZZER         0
+
 // Lamp output, GPIO6 like babywarmer's baby-light. babywarmer drove it
 // active-high (1 = on); on this board a test LED is wired the same way
 // as the one on GPIO1 (3V3 -> LED -> resistor -> GPIO6), so 0 = lit.

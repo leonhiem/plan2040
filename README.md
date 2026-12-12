@@ -658,6 +658,7 @@ the LAMP button to the lamp output, as on babywarmer
 |---|---|---|
 | `/dev/led` | read/write | The on-board LED (GPIO1). `on`/`off`. |
 | `/dev/lamp` | read/write | The lamp output (GPIO6, babywarmer's baby-light). `on`/`off`. Active-low for now (`PIN_LAMP_ON` in `boards/cpu_rp2040/board.h`). |
+| `/dev/beep` | read/write | The buzzer (GPIO0, an active buzzer: one tone). Write `on`, `off`, or `1`-`9`: that many short beeps (150 ms on, 150 ms off), timed in the background; the write returns at once. Read: `on`, `off` or `beeping`. `cal -r` beeps twice for an appointment. |
 | `/dev/buttons` | read | Names of all buttons pressed since the last read, read-and-clear. |
 | `/dev/buttons/<name>` | read | One button (`up`, `down`, `mute`, `manual`, `start`, `lamp`): `1` if pressed since the last read, else `0`. |
 | `/dev/rtc` | read/write | The RTC: `YYYY-MM-DD HH:MM:SS`. Write the same format to set it. A clock that lost its time (VL: its backup supercap ran flat, after about a month without power) is restarted at boot at 2026-01-01 00:00:00, said once on the console: a wrong date matters little, a running clock matters. |
@@ -721,6 +722,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
 | `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
 | `readings` | `readings [<date>\|+n\|-n] [<reading>]` | The day's readings at Mass: `readings` (today's list), `readings ev` (the Gospel's text, by `bible`), `readings +1` (tomorrow). The day files are on the PC (`/n/pc/files/readings`). See [The readings at Mass](#the-readings-at-mass-readings). |
+| `cal` | `cal [[month] year]`, `cal -r` | A calendar: `cal` (this month, today as `[12]`), `cal 2027` (a year, three months across), `cal dec 2026`, `cal 12` (December this year). Weeks start on Sunday, the ISO week number in front of each row. Appointments in `/fram/calendar` (`2026-12-13 10:30 mass`, `12-25 Christmas` every year): days marked with `*`, a month's listed under it. `cal -r`: the ones due this minute, with beeps; for cron: `* * * * * cal -r > /dev/cons`. See `man cal`. |
 | `vi` | `vi <file>` | A small screen editor (Bill Joy's vi, the first commands only): `h j k l` or the arrows move, `i a o` type, ESC stops, `x` and `dd` delete, `:w` `:q` `:q!` `:wq`. At most 16 KB. Only at the prompt. See `man vi`. |
 | `calc` | `calc [word...]`, `calc -i` | A stack (RPN) calculator, HP48 style: `calc 3 4 +` prints 7, the stack is kept in `/fram/calc` (`calc 2 *` gives 14), `calc` alone shows it, `calc -i` a session. See [calc](#calc-a-stack-calculator). |
 | `hexdump` | `hexdump [-s off] [-n len] [path]` | Hex + ASCII, `hexdump -C` layout, of a path or piped input. Repeated lines become `*`. See [hexdump](#hexdump). |

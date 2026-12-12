@@ -31,6 +31,8 @@ DESCRIPTION
      [changed] when there are changes not written, the line you are on,
      and what went wrong, in words.
 
+     :w ends the file with a newline if its last line has none, as vi
+     always did: a line added later (cat >>) starts on a line of its own.
      A file that isn't there yet is made by the first :w. Vi works on any
      file: /fram/boot, a crontab, a man page on the PC
      (vi /n/pc/files/man/vi).
