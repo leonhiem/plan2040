@@ -1995,6 +1995,22 @@ x dd yy p, :w :q, / search), on the console. Open: the size of a file
 it edits (RAM, no heap), the terminal it assumes (VT100), undo.
 plan2040_ideas `IDEAS.md` 9.2.
 
+**Step 1 built (2026-12-12, branch `vi`):** `prog/vi.cpp`, `man vi`.
+Kept small on purpose (Leon: "a very minimal simple vi first"):
+`h j k l` and the arrows, `i a o`, ESC, `x`, `dd`, `:w [file]`, `:q`,
+`:q!`, `:wq`, `:x`. A 16 KB gap buffer (static, no heap); the screen
+size asked of the terminal (80 x 24 without an answer). The shell got
+one small hook, `shell_take_console()` (kernel/prog.h): a program
+typed at the prompt gets every key, and draws once a tick after them.
+Later, only if missed: counts, `yy p`, `/` search, one level of `u`,
+`J r`.
+
+**Later: the shell's history** (Leon, 2026-12-12). The Up key brings
+back the previous line at the prompt, as in bash; better still, as
+bash's `set -o vi`: ESC, then `k` and `j` go through the history and
+the vi keys change the line. A few lines kept in RAM (e.g. 8 x 128
+bytes, 1 KB).
+
 ### 14. LoRa (idea, Leon, 2026-12-11)
 
 A LoRa interface with the cheap RF96 module (SX1276-family, SPI), as
@@ -2082,6 +2098,8 @@ RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7.
   typed again on a fresh line (~50 bytes in the shell); **`stty tostop`**:
   a background job that writes to the terminal is stopped until it's in
   the foreground. Plan 9's rc does neither.
+  **2026-12-12 (branch `vi`): Ctrl-R built** at the prompt (`^R`, then
+  the prompt and the typed line again); nothing is redrawn by itself.
 - **Per-job poll rate**: all background jobs run every 150 ms.
 - **`hyst` shares one state** between all its users (from picoos).
 - **Directories on `/fram`**: not yet, by choice.

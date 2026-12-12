@@ -1,0 +1,64 @@
+VI(1)                            plan2040                              VI(1)
+
+NAME
+     vi - a small screen editor
+
+SYNOPSIS
+     vi <file>
+
+DESCRIPTION
+     Vi shows the file on the whole screen and lets you change it there.
+     It has two modes. In command mode (where it starts) a key is a
+     command; in typing mode (after i, a or o) the keys go into the file,
+     until ESC.
+
+          h j k l       left, down, up, right (the arrow keys too)
+          i             type before the cursor
+          a             type after the cursor
+          o             type on a new line below
+          ESC           stop typing, back to command mode
+          x             delete the character under the cursor (Delete too)
+          dd            delete the line
+          :w            write the file
+          :w <file>     write it to another file (and edit that one on)
+          :q            quit (refused when there are changes not written)
+          :q!           quit without writing
+          :wq, :x       write and quit
+          Ctrl-L        draw the screen again (Ctrl-R too)
+
+     While typing, Backspace deletes the character before the cursor and
+     Enter starts a new line. The bottom line shows the file's name,
+     [changed] when there are changes not written, the line you are on,
+     and what went wrong, in words.
+
+     A file that isn't there yet is made by the first :w. Vi works on any
+     file: /fram/boot, a crontab, a man page on the PC
+     (vi /n/pc/files/man/vi).
+
+THE TERMINAL
+     Vi needs a terminal that knows the VT100 codes: minicom and tio do.
+     At the start it asks the terminal for its size (it puts the cursor in
+     the far corner and asks where it is); without an answer it takes
+     80 x 24. A long line wraps onto the next screen line. Tabs stand
+     every 8 columns.
+
+     Vi takes the console from the shell: only when typed at the prompt,
+     not in a script, a pipe, cron or from another board. The other work
+     (the heater, cron, 9P) runs on while you edit.
+
+EXAMPLES
+     % vi /fram/boot              change what runs at power-on
+     % vi /n/pc/files/notes       a file on the PC (any size up to 16 KB)
+
+SEE ALSO
+     cat > <file> (the shell: write a small file line by line); vi was
+     written by Bill Joy at Berkeley (1976). Plan 9 went another way, with
+     the editors sam and acme (Rob Pike, Bell Labs).
+
+SOURCE
+     prog/vi.cpp, kernel/shell.cpp (the console handed over)
+
+BUGS
+     A first, small version: no counts, yank and put, search or undo
+     (TODO.md 13). A file of at most 16 KB; a /fram file at most 1 KB, as
+     all /fram files. Only printable ASCII and tabs; other bytes show as ?.

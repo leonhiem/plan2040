@@ -53,6 +53,14 @@ MODES
                         Ctrl-D. cat >> <path> adds to its end.
      cpu <board>        lines typed run on another board (man cpu)
      calc -i            lines typed go to calc (man calc)
+     vi <file>          the keys go to the editor (man vi)
+
+KEYS
+     Backspace          delete the last character typed
+     Ctrl-R             the line being typed again, on a fresh line: when
+                        a message (cron, a background job) landed in it
+     Ctrl-C             stop a loop or a watch
+     Ctrl-D             end cat >, leave cpu and calc -i
 
 SCRIPTS
      A script is a file of lines, run one line per shell tick; sleep

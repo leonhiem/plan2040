@@ -40,6 +40,15 @@ const program_t *prog_find(const char *name);
 int prog_count(void);
 const char *prog_name(int index);
 
+// A program that takes the console (2026-12-12, for vi): typed at the
+// prompt only. From the next tick on the shell hands it every key typed,
+// key(c), then key(-1) once a tick after them (the time to draw: all the
+// keys that came are in). key() returns false when it is done: the
+// console is the shell's again, and its prompt comes back. False if not
+// taken (errstr says why: not typed at the prompt, in a script, a pipe,
+// cron or from another board).
+bool shell_take_console(bool (*key)(int c));
+
 // A program used wrong: errstr says "usage: <its help's first line>"
 // (help <name> for the rest). Returns -1, for `return prog_usage("cp");`.
 int prog_usage(const char *name);

@@ -9,9 +9,10 @@ wc [-l]
      ...
     count the lines, words and bytes of piped input (-l: lines only)
 -- the pages
-ok   % man    (101 bytes)
+ok   % man    (104 bytes)
 man <name>, the pages:
 bible calc cpu cron dev fmt fram hexdump import man proc readings serve shell
+vi
 ok   % man fram   (3216 bytes)
 FRAM(4)                          plan2040                            FRAM(4)
 

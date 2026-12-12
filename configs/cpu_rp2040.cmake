@@ -42,7 +42,7 @@ set(PLAN2040_USBDEV 1)
 
 set(PLAN2040_PROGS
     cat echo label thresh hyst toggle adjust follow select date uptime
-    wc grep headtail tee hexdump remember cpmv rm fsck mkfs df ls fmt bible readings calc man
+    wc grep headtail tee hexdump remember cpmv rm fsck mkfs df ls fmt bible readings calc man vi
     serve import unmount cpu
 )
 

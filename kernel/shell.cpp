@@ -190,6 +190,21 @@ static char remote[16];
 // until q, exit or Ctrl-D. The prompt is "calc> ". The stack itself is
 // calc's, in /fram/calc: the shell only passes the lines on.
 static bool calc_session;
+// A program that has the console (kernel/prog.h, 2026-12-12: vi), and
+// whether a line typed at the prompt, alone (no pipe, no redirect, no
+// &), is being run: only then can a program take it.
+static bool (*console_owner)(int c);
+static bool at_prompt;
+
+bool shell_take_console(bool (*key)(int c))
+{
+    if (!at_prompt || running) {
+        werrstr("needs the console: type it at the prompt (not in a script, a pipe, cron or from another board)");
+        return false;
+    }
+    console_owner = key;
+    return true;
+}
 static pipeline_t watch_pipeline;
 static uint32_t watch_interval_ms;
 static absolute_time_t watch_next;
@@ -803,6 +818,15 @@ void task_shell(void)
         return; // watching owns this tick; don't also run the normal command loop
     }
 
+    if (console_owner) {                           // a program has the console (vi)
+        int c;
+        while (console_owner && (c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT)
+            if (!console_owner(c)) console_owner = 0;
+        if (console_owner && !console_owner(-1)) console_owner = 0;   // all keys in: draw
+        if (!console_owner) print_prompt();
+        return;
+    }
+
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
         if (c == '\r' || c == '\n') {
@@ -811,10 +835,15 @@ void task_shell(void)
             if (capturing) capture_line(line);
             else if (remote[0]) cpu_line(line);
             else if (calc_session) calc_line(line);
-            else dispatch(line);
+            else {
+                at_prompt = !strpbrk(line, "|<>&");   // a pipe or a redirect: no one at the keys
+                dispatch(line);
+                at_prompt = false;
+            }
             line_len = 0;
-            // sleep/run/watch set their own flag; each prints its own prompt once done instead
-            if (!sleeping && !running && !watching) print_prompt();
+            // sleep/run/watch set their own flag; each prints its own prompt once done instead;
+            // a program that took the console (vi) gets the keys from the next tick on
+            if (!sleeping && !running && !watching && !console_owner) print_prompt();
             // ...and owns the shell from here: stop reading, leave whatever
             // else was typed (or pasted) in the USB buffer until it's done.
             // picoos kept reading, so a pasted line after `run x` or
@@ -834,6 +863,13 @@ void task_shell(void)
             calc_session = false;
             printf("\n");
             print_prompt();
+        } else if (c == 18) {            // Ctrl-R: the line being typed again, on a fresh line
+            // The tty driver's reprint key (VREPRINT, 4.2BSD): when a
+            // message (cron, a background job, /n/beta: ok again) landed
+            // in the middle of what's typed. Nothing is redrawn by itself.
+            printf("^R\n");
+            print_prompt();
+            printf("%.*s", line_len, line);
         } else if (c == 8 || c == 127) { // backspace / DEL
             if (line_len > 0) {
                 line_len--;

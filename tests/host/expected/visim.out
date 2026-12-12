@@ -1,0 +1,450 @@
+fram: no filesystem, run: mkfs /fram
+
+plan2040 on cpu_rp2040
+  ls            list /dev and bin/
+  help          builtins, grammar, often needed (reboot, bootsel, ...)
+running built-in 'boot' automatically...
+% date
+date: not found (try 'ls')
+% toggle /dev/buttons/lamp /dev/lamp &
+[1]
+[1] toggle: not found (try 'ls')
+% mkfs /fram
+/fram: formatted, 7104 bytes free
+% 
+--- a new file: i, typing, Enter, ESC, :wq ---
+vi /fram/a
+
+
+
+
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/a" new file
+
+
+~
+~
+~
+~
+~
+~
+"/fram/a" line 1 of 1
+
+% cat /fram/a
+hello
+world
+% 
+--- x, dd, o, a, the arrows, :w then :q ---
+vi /fram/a
+
+
+
+hello
+world
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/a" 2 lines, 11 bytes
+
+hello
+world
+~
+~
+~
+~
+~
+"/fram/a" line 1 of 2
+
+llo
+world
+~
+~
+~
+~
+~
+"/fram/a" [changed] line 1 of 2
+
+llo
+world
+~
+~
+~
+~
+~
+"/fram/a" [changed] line 2 of 2
+
+llo
+~
+~
+~
+~
+~
+~
+"/fram/a" [changed] line 1 of 1
+
+llo
+new line
+~
+~
+~
+~
+~
+-- INSERT -- "/fram/a" [changed] line 2
+
+llo
+new line
+~
+~
+~
+~
+~
+"/fram/a" [changed] line 2 of 2
+
+llo!
+new line
+~
+~
+~
+~
+~
+-- INSERT -- "/fram/a" [changed] line 1
+
+llo!
+new line
+~
+~
+~
+~
+~
+"/fram/a" [changed] line 1 of 2
+
+llo!
+new line
+~
+~
+~
+~
+~
+"/fram/a" written, 2 lines, 13 bytes
+
+% cat /fram/a
+llo!
+new line
+% 
+--- :q refuses with changes; :q! quits without writing ---
+vi /fram/a
+
+
+
+llo!
+new line
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/a" 2 lines, 13 bytes
+
+llo!
+new line
+~
+~
+~
+~
+~
+"/fram/a" line 1 of 2
+
+new line
+~
+~
+~
+~
+~
+~
+changed: :wq writes and quits, :q! quit
+
+% cat /fram/a
+llo!
+new line
+% 
+--- backspace while typing, ESC with the next key in the same tick ---
+vi /fram/b
+
+
+
+
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/b" new file
+
+
+~
+~
+~
+~
+~
+~
+"/fram/b" line 1 of 1
+
+% cat /fram/b
+ab
+% 
+--- the terminal's size answer (ESC [ rows ; cols R), unknown keys ---
+vi /fram/b
+
+
+
+ab
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/b" 1 lines, 2 bytes
+
+ab
+~
+~
+~
+~
+~
+~
+"/fram/b" line 1 of 1
+
+ab
+~
+~
+~
+~
+Z: not in this small vi (h j 
+
+ab
+~
+~
+~
+~
+:zz: not in this small vi (:w
+
+% 
+--- over 1 KB to /fram: refused, the old file kept ---
+vi /fram/b
+
+
+
+ab
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/b" 1 lines, 2 bytes
+
+ab
+~
+~
+~
+~
+~
+~
+"/fram/b" line 1 of 1
+
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+-- INSERT -- "/fram/b" [changed] line 2
+
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+0123456789012345678901234567890123456789
+"/fram/b" not written: /fram/b: too big
+
+% cat /fram/b
+ab
+% 
+--- Ctrl-L in vi: the screen again; Ctrl-R at the prompt: the line again ---
+vi /fram/a
+
+
+
+llo!
+new line
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+~
+"/fram/a" 2 lines, 13 bytes
+
+llo!
+new line
+~
+~
+~
+~
+~
+"/fram/a" line 1 of 2
+
+
+llo!
+new line
+~
+~
+~
+~
+~
+"/fram/a" line 1 of 2
+
+% echo half[a message lands here]^R
+% echo half typed
+half typed
+% 
+--- not at the prompt: in a pipe's input, from a script; mistakes ---
+echo x | vi /fram/a
+vi: edits a file, not text piped in
+% vi /fram/a > /fram/x
+vi: needs the console: type it at the prompt (not in a script, a pipe, cron or from another board)
+% cat /fram/x
+cat: /fram/x: no such file
+% vi a
+vi: 'a': a whole path, as /fram/boot
+% vi
+vi: usage: vi <file>
+% echo vi /fram/a > /fram/s
+% run /fram/s
+% vi /fram/a
+vi: needs the console: type it at the prompt (not in a script, a pipe, cron or from another board)
+% 
+exit 0
