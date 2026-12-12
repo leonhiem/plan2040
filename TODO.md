@@ -1924,7 +1924,7 @@ feasts), a table of about 1,000 days -> references on the PC (first: a
 free source for it), and `bible` with lists of ranges ("jes
 40:1-5,9-11"). plan2040_ideas `IDEAS.md` 8.6.
 
-### 10. `cal`: a calendar, and appointments (idea, Leon, 2026-12-06)
+### 10. `cal`: a calendar, and appointments — built 2026-12-12 (branch `cal`)
 
 `cal [[month] year]` as in Unix and Plan 9 (today marked), appointments
 as a plain text file (`2026-12-07 10:00 dentist`) shown by a
@@ -2004,7 +2004,7 @@ day: joyful (Monday, Saturday), sorrowful (Tuesday, Friday), glorious
 `readings`. Open: the Dutch texts and their rights; the seasons'
 customs (Sundays of Advent and Lent). plan2040_ideas `IDEAS.md` 9.1.
 
-### 13. `vi`: a small, simple editor (wish, Leon, 2026-12-11)
+### 13. `vi`: a small, simple editor — built 2026-12-12 (branch `vi`)
 
 The editor most wished for: a real small and simpler vi (modes, hjkl,
 x dd yy p, :w :q, / search), on the console. Open: the size of a file
@@ -2074,9 +2074,6 @@ RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7.
   with `-s`). Files are at most 1 KB, separately.
 - **`shred` / wiping `rm`**: `rm` frees blocks but leaves the bytes (see
   the README's "What `rm` does").
-- **Editing a file** (adding is `cat >> <path>`): the classic Unix
-  answer, `ed`, the line editor (`ed /fram/crontab`, then `3d`, `2a`,
-  `p`, `w`). Fits with the TFT console and a keyboard.
 - **Internal commands can't be piped** (2026-11-16, noted, not to fix
   now): `help | grep hours` prints all of `help`, because builtins print
   straight to the terminal and the shell ignores the rest of the line.
@@ -2086,7 +2083,9 @@ RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7.
   (`help: builtins can't be piped`) instead of silently ignoring `|`/`>`
   after a builtin. `sleep`, `run`, `loop`, `watch`, `kill` change the
   shell itself, so they stay builtins.
-- **Prompt redraw after `/dev/cons` output?** (2026-11-16) Text written to
+- **Prompt redraw after `/dev/cons` output?** **Solved with Ctrl-R**
+  (2026-12-12, Leon): the shell's reprint key, as on Unix; nothing is
+  redrawn by itself. The history below, for the record. (2026-11-16) Text written to
   `/dev/cons` (a cron `tick`) lands right after the `% ` prompt, and the
   next typed line appears without a prompt: nothing is lost, it only looks
   mixed. bash (readline) and zsh redraw: fresh line, the message, then
