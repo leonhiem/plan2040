@@ -178,13 +178,13 @@ static char big_lit[8] = "";             // the big display's last non-blank tex
 static uint64_t sh;
 static void decode(uint64_t r, char *big, char *small)
 {   // seg7.cpp's tables; bit 0 is the dot after the middle digit
-    // 0-9, then E and n ("SEn": the S is the 5, so it reads 5En)
-    static const uint8_t L[12] = {0xFC,0x60,0xDA,0xF2,0x66,0xB6,0xBE,0xE4,0xFE,0xF6,0x9E,0x2A};
-    static const uint8_t S[12] = {0xBE,0x18,0x76,0x7C,0xD8,0xEC,0xEE,0xB8,0xFE,0xFC,0xE6,0x4A};
+    // 0-9, then E and n ("SEn": the S is the 5, so it reads 5En), and the minus
+    static const uint8_t L[13] = {0xFC,0x60,0xDA,0xF2,0x66,0xB6,0xBE,0xE4,0xFE,0xF6,0x9E,0x2A,0x02};
+    static const uint8_t S[13] = {0xBE,0x18,0x76,0x7C,0xD8,0xEC,0xEE,0xB8,0xFE,0xFC,0xE6,0x4A,0x40};
     auto dig = [](uint8_t b, const uint8_t *t, bool *dot) -> char {
-        static const char ch[] = "0123456789En";
-        for (int d = 0; d < 12; d++) if (t[d] == b) { *dot = false; return ch[d]; }
-        for (int d = 0; d < 12; d++) if ((t[d] | 1) == b) { *dot = true; return ch[d]; }
+        static const char ch[] = "0123456789En-";
+        for (int d = 0; d < 13; d++) if (t[d] == b) { *dot = false; return ch[d]; }
+        for (int d = 0; d < 13; d++) if ((t[d] | 1) == b) { *dot = true; return ch[d]; }
         *dot = b & 1; return b > 1 ? '?' : ' ';
     };
     uint8_t by[7]; for (int i = 0; i < 7; i++) by[i] = (r >> (8 * (6 - i))) & 0xff; // l3 l2 l1 leds s3 s2 s1

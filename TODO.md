@@ -1232,6 +1232,39 @@ against datasheets before buying:
 - On the module: the 24C512 with the table (0x52), so the calibration
   travels with the bridge and its supply.
 
+**The NTC, 2026-12-14 (Leon): where it stands, what's next.**
+- **Today:** the board still runs the built-in table (`cat /dev/ntc/status`:
+  `in use: the built-in table (no valid table in the EEPROM)`): the bridge
+  and the MF58 B3950 curve, valid -5..60 C. Against an analog thermometer
+  almost the same over 24..39 C; a warmed skin sensor reads up to 60 C, an
+  ice bath below 0 C. Nothing written to the EEPROM yet. Good enough for
+  now; to improve later: 0..50 C properly calibrated.
+- **First, measure the supply (not done: the PCB is deep in the box).**
+  Log the bridge supply during a warm-up (the case warms, the heater loads
+  the 3V3): the reference leg is a fixed divider of it, so **AIN1 to GND
+  single-ended** (`ADS1115_MUX_SINGLE_1`, ~0.579 V = 3.3 x 10/57, inside
+  the +-1.024 V range) gives the supply as the ADS1115 sees it; AIN3 for
+  the room bridge. If it moves less than ~0.1 %, ratiometric hardly
+  matters (0.1 % = ~0.015 C at 37 C).
+- **If it moves: ratiometric in firmware, no new hardware.** Measure AIN1
+  (and AIN3) single-ended now and then (once a second is plenty, the
+  supply moves slowly) next to the differential AIN0-AIN1: both against
+  the same internal reference, so the ratio NTC-leg / supply follows and
+  the supply's and the ADS1115's own reference drift both cancel. The
+  ADS1219 module above only if this isn't enough.
+- **The connector changes the calibration:** probes get swapped, but an
+  EEPROM table calibrates the board + probe pair (two MF58s differ by
+  ~+-0.3 C at 37 C: +-1 % R25, +-1 % B). Better split it: **the board**
+  with 0.1 % resistors in place of the probe (33.6k, 10k, 6.0k, 3.6k for
+  0, 25, 37, 50 C; quick, repeatable, no water bath; per channel, so skin
+  and room could get their own tables); **the probe** by its datasheet
+  curve, or interchangeable clinical probes (YSI 400 type, ~+-0.1 C). The
+  water bath (ice water, 25, 37, 45, 50 C) then only checks the chain.
+- **Done 2026-12-14: the minus sign.** `/dev/seg7big` skipped the `-`,
+  so -2.5 C (Leon's ice bath) showed as 2.5: a wrong number. Now the
+  minus is a digit (segment g alone); -0.1..-5.0 fits the 3 digits (the
+  table ends at -5, below that SEn).
+
 **Name: decided 2026-11-21: plan2040.** The repo is
 github.com/leonhiem/plan2040; development continues there.
 

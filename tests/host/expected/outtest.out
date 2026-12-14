@@ -34,5 +34,9 @@ seg7:
   cat /dev/leds/warm -> off
   echo 1234 > /dev/seg7big (only 3 digits)
     595s latched 56 bits: f2 da 60 41 b8 7c 00   (big l3 l2 l1, leds, small s3 s2 s1)
-  latches: 7
+  echo -2.5 > /dev/seg7big (the minus: 02)
+    595s latched 56 bits: b6 db 02 41 b8 7c 00   (big l3 l2 l1, leds, small s3 s2 s1)
+  echo SEn > /dev/seg7big (S as 5: b6, E 9e, n 2a)
+    595s latched 56 bits: 2a 9e b6 41 b8 7c 00   (big l3 l2 l1, leds, small s3 s2 s1)
+  latches: 9
 exit 0

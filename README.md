@@ -359,7 +359,7 @@ with the boot script's readers.
 | `/dev/heater/ssr` | read | The SSR right now and how long it has been so, in ms: `on 1300`, `off 200`. What the heater-current check judges. |
 | `/dev/relay` | read/write | The mechanical safety relay (GPIO17): `on` = energized, the heater may run; `off` = released. |
 | `/dev/alarm` | write | Buzzer (GPIO0) + alarm LED (GPIO1): `on` both, `muted` LED only, `off` neither. |
-| `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. The letters `S` (as a 5), `E` and `n` count as digits: `ledwire` writes `SEn` while the skin sensor can't be read (2026-12-11). No digits (e.g. `echo off`): blank. |
+| `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. The letters `S` (as a 5), `E` and `n` count as digits: `ledwire` writes `SEn` while the skin sensor can't be read (2026-12-11); so does `-` (the middle segment): `-2.5` (2026-12-14; before, the minus was skipped and an ice bath showed 2.5). No digits (e.g. `echo off`): blank. |
 | `/dev/seg7big/blink` | read/write | `on`: the big display blinks its value (0.5 s on, 0.5 s off; the "seg7" task); `off`: steady. `ledwire` sets it in safe, with `SEn` while the skin sensor can't be read (also in none, which used to be blank), and in auto while the skin reads 0.5 °C or more above the setpoint (until 0.3 °C or less), or 0.5 °C or more under it once the warm-up has reached it (`/dev/guard/under`, 2026-12-10). |
 | `/dev/leds`, `/dev/leds/<name>` | write; read/write | The 7 front-panel LEDs (`aut warm low high fail chk man`): `echo "man on" > /dev/leds`, or `echo on > /dev/leds/man`. |
 
@@ -2438,6 +2438,19 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-14, the minus sign on the 7-segment displays** (`build-babywarmer/plan2040.uf2`):
+Leon's ice bath: the skin sensor read below 0 C, but `/dev/seg7big`
+skipped the `-`, so -2.5 C showed as 2.5. The minus is now a digit, the
+middle segment alone (`SEG_MINUS`, both displays); -0.1..-5.0 fits the 3
+digits (the built-in table ends at -5 C, below that SEn). Nothing else
+writes a `-` to the displays. On the PC: 40 tests ok; `outtest`: `-2.5`
+latches `02 db b6` (minus, 2 with the dot, 5), `SEn` `b6 9e 2a`. On the
+board:
+
+| Test | Result |
+|---|---|
+| Skin sensor in ice water: the big display shows e.g. `-0.3` | pending |
 
 **2026-12-11, SEn on the big display without a skin reading** (`build-babywarmer/plan2040.uf2`):
 Leon, with the new skin-sensor connector: unplugged, the guard goes to

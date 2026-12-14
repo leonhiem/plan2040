@@ -96,6 +96,8 @@ int main()
     printf("  echo 'man on' > /dev/leds\n");   wr("/dev/leds", "man on");
     rd("/dev/leds/aut"); rd("/dev/leds/warm");
     printf("  echo 1234 > /dev/seg7big (only 3 digits)\n"); wr("/dev/seg7big", "1234");
+    printf("  echo -2.5 > /dev/seg7big (the minus: 02)\n"); wr("/dev/seg7big", "-2.5");
+    printf("  echo SEn > /dev/seg7big (S as 5: b6, E 9e, n 2a)\n"); wr("/dev/seg7big", "SEn");
     printf("  latches: %d\n", latches);
     return 0;
 }

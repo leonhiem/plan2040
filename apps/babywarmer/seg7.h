@@ -19,11 +19,12 @@ typedef struct led_s {
 } led_t;
 
 // Digit values for update_7seg()'s dig* args: 0-9 are literal digits;
-// two letters for "SEn" (the S is the 5).
+// two letters for "SEn" (the S is the 5), and the minus sign.
 #define SEG_BLANK 10
 #define SEG_ALL   11
 #define SEG_E     12
 #define SEG_N     13   // a lower-case n
+#define SEG_MINUS 14   // the middle segment alone
 
 void update_7seg(uint8_t digl3, uint8_t digl2, uint8_t digl1, uint8_t dotl,
                  uint8_t digs3, uint8_t digs2, uint8_t digs1, uint8_t dots, led_t led);
