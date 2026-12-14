@@ -5,6 +5,10 @@
 // KJV and the Canisius, and a fake /fram holding /fram/bible (the default).
 // Since 2026-12-10 also readings (prog/readings.cpp): day files as
 // tools/readings makes them, in the same fake /n/pc, and a fake /dev/rtc.
+// Since 2026-12-14 also rosary (prog/rosary.cpp): the mysteries by the
+// weekday, one with its Bible text (Luke 1:26-38 in the Canisius
+// sample), and a prayers file (a stand-in text: the real one is Leon's,
+// on his PC, not in the repository).
 #include <stdint.h>
 uint64_t fake_now = 0;
 #include "kernel/prog.h"
@@ -32,14 +36,16 @@ const program_t *prog_find(const char *name)
 int prog_usage(const char *name) { const program_t *p = prog_find(name); werrstr("usage: %.*s", (int)strcspn(p->help, "\n"), p->help); return -1; }
 void prog_bible_register(void);
 void prog_readings_register(void);
+void prog_rosary_register(void);
 
 // The sample: "JOH 3:16 text" lines, as the paths tools/bible makes.
-static struct { char path[48]; char text[700]; } verse[320];
+static struct { char path[48]; char text[700]; } verse[400];   // 2026-12-14: 320 -> 400 (Luke 1:26-38 for rosary)
 static int nverse;
 static const char *code2name(const char *c)
 {
     static const char *map[][2] = {{"JOH", "john"}, {"PSA", "psalms"}, {"1JO", "1john"}, {"TOB", "tobit"}, {"SUS", "susanna"},
-                                   {"DAN", "daniel"}, {"1CO", "1corinthians"}, {"MAR", "mark"}};
+                                   {"DAN", "daniel"}, {"1CO", "1corinthians"}, {"MAR", "mark"},
+                                   {"LUK", "luke"}};
     for (auto &m : map) if (!strcmp(c, m[0])) return m[1];
     return 0;
 }
@@ -124,6 +130,14 @@ static int out_pread(char *b, int len, uint32_t off)
 static int pc_pread(const char *name, char *b, int len, uint32_t off)
 {
     if (!strcmp(name, "proc/1/out")) return out_pread(b, len, off);
+    for (int i = 0; i < nverse; i++)                               // a file, from off (rosary gebeden)
+        if (!strcmp(name, verse[i].path)) {
+            int n = (int)strlen(verse[i].text) - (int)off;
+            if (n <= 0) return 0;
+            if (n > len) n = len;
+            memcpy(b, verse[i].text + off, n);
+            return n;
+        }
     werrstr("'%s': file does not exist", strrchr(name, '/') + 1);
     return -1;
 }
@@ -205,6 +219,7 @@ int main()
 {
     prog_bible_register();
     prog_readings_register();
+    prog_rosary_register();
     printf("-- without /n/pc\n");
     run("john 3:16", "bible: the Bible is on the PC");
     prog = "readings";
@@ -336,6 +351,32 @@ int main()
     rtcnow[0] = 0;
     run("", "readings: which day? /dev/rtc gives no date: readings 2026-12-06, or set the clock (help /dev/rtc)\n");
     run("2026-12-06 ps", "Psalm 23\n");                     // no clock, a date given: fine
+
+    printf("-- rosary (2026-12-14): the mysteries of the day, in Dutch\n");
+    prog = "rosary";
+    snprintf(rtcnow, sizeof rtcnow, "2026-12-14 08:00:00");   // a Monday: blijde
+    run("", "Maandag: de blijde geheimen\n  1  lc 1:26-38    De aankondiging van de geboorte van de Heer\n");
+    run("1", "Het eerste blijde geheim: De aankondiging van de geboorte van de Heer\nLucas 1\n26  In de zesde maand",
+        "\n38  Nu sprak Maria");
+    snprintf(rtcnow, sizeof rtcnow, "2026-12-17 08:00:00");   // a Thursday
+    run("", "Donderdag: de lichtende geheimen\n");
+    snprintf(rtcnow, sizeof rtcnow, "2026-12-13 08:00:00");   // a Sunday
+    run("", "Zondag: de glorierijke geheimen\n");
+    run("4", "Het vierde glorierijke geheim: De tenhemelopneming van Maria\n(geen Bijbeltekst: de overlevering van de Kerk)\n");
+    run("droevige", "De droevige geheimen (dinsdag en vrijdag)\n");
+    run("sorrowful 5", "Het vijfde droevige geheim: De kruisiging en de dood van Jezus\n(lc 23:33-46: ");   // not in the sample: the title, and why
+    run("gebeden", "rosary: the prayers are in a file on the PC, /n/pc/files/rosary/gebeden");
+    day_file("x", "");
+    snprintf(verse[nverse - 1].path, sizeof verse[0].path, "files/rosary/gebeden");
+    snprintf(verse[nverse - 1].text, sizeof verse[0].text, "# a stand-in, not the prayers\nHet kruisteken\n# more\nDe geloofsbelijdenis\n");
+    run("gebeden", "Het kruisteken\nDe geloofsbelijdenis\n");
+    printf("-- mistakes, in words\n");
+    run("6", "rosary: '6': a mystery is 1-5\n");
+    run("vrolijke", "rosary: 'vrolijke': not a set of mysteries (blijde, lichtende, droevige, glorierijke) or gebeden\n");
+    run("1 2 3", "rosary: usage: rosary [blijde|lichtende|droevige|glorierijke] [1-5]");
+    rtcnow[0] = 0;
+    run("", "rosary: which day? /dev/rtc gives no date: rosary blijde");
+    run("blijde 2", "Het tweede blijde geheim: Het bezoek van Maria aan Elisabet\n(lc 1:39-56: ");   // no clock, a set given: fine
     prog = "bible";
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;

@@ -37,7 +37,7 @@ srvtest:   srvtest.cpp   $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(
 mantest:   mantest.cpp $(P)/prog/man.cpp $(P)/prog/wc.cpp $(P)/kernel/prog.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 calctest:  calctest.cpp $(P)/prog/calc.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 caltest:   caltest.cpp $(P)/prog/cal.cpp $(P)/dev/beep.cpp $(P)/drivers/pcf8563.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
-bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/prog/readings.cpp $(P)/drivers/pcf8563.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
+bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/prog/readings.cpp $(P)/prog/rosary.cpp $(P)/drivers/pcf8563.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 tasktest:  tasktest.cpp  $(P)/kernel/task.cpp $(P)/dev/sysstat.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 imptest:   imptest.cpp   $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 luttest:   luttest.cpp   $(P)/apps/babywarmer/ntclut.cpp $(P)/kernel/errstr.cpp

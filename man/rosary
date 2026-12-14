@@ -1,0 +1,67 @@
+ROSARY(1)                        plan2040                          ROSARY(1)
+
+NAME
+     rosary - the Rosary, in Dutch
+
+SYNOPSIS
+     rosary [blijde|lichtende|droevige|glorierijke] [1-5]
+     rosary gebeden
+
+DESCRIPTION
+     Rosary alone shows today's mysteries, by the weekday from /dev/rtc,
+     as John Paul II set them in 2002 (Rosarium Virginis Mariae):
+
+          maandag, zaterdag     de blijde geheimen
+          donderdag             de lichtende geheimen
+          dinsdag, vrijdag      de droevige geheimen
+          woensdag, zondag      de glorierijke geheimen
+
+     Each mystery with the Bible passage it comes from:
+
+          % rosary
+          Maandag: de blijde geheimen
+            1  lc 1:26-38    De aankondiging van de geboorte van de Heer
+            2  lc 1:39-56    Het bezoek van Maria aan Elisabet
+            ...
+
+     Rosary 1 to rosary 5 show one of today's mysteries with its text,
+     read by bible (the version /fram/bible names, else the Canisius):
+     the PC's files are needed for that (import /dev/usb9p /n/pc). Without
+     them the title still shows, and why the text doesn't. The assumption
+     and the crowning of Mary have no single passage of their own; the
+     crowning is given Revelation 12:1, as is the custom.
+
+     Rosary blijde (or lichtende, droevige, glorierijke; joyful, luminous,
+     sorrowful, glorious too) shows a set on any day; rosary droevige 5
+     one of its mysteries.
+
+THE PRAYERS
+     Rosary gebeden shows the prayers: the order of the Rosary and the
+     texts of the Onze Vader, the Weesgegroet and the others. They are a
+     plain text file on the PC, /n/pc/files/rosary/gebeden, that is
+     ~/plan2040-pc/rosary/gebeden; lines starting with # are not shown.
+     Change it with vi /n/pc/files/rosary/gebeden.
+
+     The file is NOT in the repository, by choice: the Dutch texts prayed
+     in the churches today have their rights (the bishops' liturgy
+     office). It is the user's own, as the Bible versions that aren't
+     public domain are. The 20 titles here are plan2040's own wording;
+     the Bible texts are the Canisius (1939, public domain).
+
+EXAMPLES
+     % rosary                 today's mysteries
+     % rosary 3               today's third, with its Bible text
+     % rosary glorierijke     a set on any day
+     % rosary gebeden         the prayers
+
+SEE ALSO
+     bible, readings; help /dev/rtc (setting the clock).
+
+SOURCE
+     prog/rosary.cpp
+
+BUGS
+     No seasonal customs (joyful on the Sundays of Advent, sorrowful on
+     those of Lent): the 2002 weekday plan only, by choice. No praying
+     along bead by bead yet (TODO.md 12, later). The prayers' file is shown
+     up to 4 KB.

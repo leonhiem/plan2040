@@ -2028,7 +2028,7 @@ lectionary's own numbering: `tools/readings` then needs to know per
 version which numbering it has (convert for the Canisius and the KJV,
 not for the NBV21).
 
-### 12. The Holy Rosary in Dutch (idea, Leon, 2026-12-11)
+### 12. The Holy Rosary in Dutch — built 2026-12-14 (branch `rosary`)
 
 The prayers of the Rosary in Dutch, and above all the mysteries of the
 day: joyful (Monday, Saturday), sorrowful (Tuesday, Friday), glorious
@@ -2036,6 +2036,12 @@ day: joyful (Monday, Saturday), sorrowful (Tuesday, Friday), glorious
 2002 (Rosarium Virginis Mariae). From the RTC's weekday, like
 `readings`. Open: the Dutch texts and their rights; the seasons'
 customs (Sundays of Advent and Lent). plan2040_ideas `IDEAS.md` 9.1.
+
+Built: `rosary` (`man rosary`). Decided (Leon, 2026-12-14): the 2002
+weekday plan only; all in Dutch; the prayers in a file of his own on the
+PC, not in the repository. Later: praying along, `rosary -i` (Enter per
+bead, where you are on screen, a short beep after each decade), with
+the console hook `vi` uses.
 
 ### 13. `vi`: a small, simple editor — built 2026-12-12 (branch `vi`)
 

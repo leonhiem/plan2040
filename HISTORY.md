@@ -150,6 +150,19 @@ references in `bible` 2026-12-10; the word search matching inside words
 was Leon's choice on 2026-12-10. **cpu** 2026-12-02, `cpu alpha` alone
 (part 2) the same day.
 
+**vi** (TODO.md 13) 2026-12-12: kept very small on purpose (Leon: "a very
+minimal simple vi first"); with it the shell's console hook and Ctrl-R
+at the prompt, the answer to the prompt redraw (which stays manual).
+**cal** (TODO.md 10) 2026-12-12: Sunday first and ISO week numbers
+(Leon); the appointments in `/fram/calendar` in `cal` itself, not a
+separate `calendar` (Leon), reminders by `cal -r` from cron, with
+`/dev/beep` (the buzzer, GPIO0, from Leon's schematic).
+
+**rosary** (TODO.md 12) 2026-12-14: the 2002 weekday plan only, no
+seasonal customs; in Dutch (Leon). The prayers' texts are not in the
+repository (their rights): a file of Leon's own on his PC, as the
+private Bible versions (2026-12-11).
+
 ### Babywarmer: sensors
 
 **Background sampling (2026-11-23):** picoos converted on every read and
@@ -1609,3 +1622,13 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `cat /dev/tasks \| grep shell` | `max 510610 us`: the stopped `forever` line, 0.5 s |
 | `calc -i`: `3 4 <` | ok: 1 (at the prompt `<` is the shell's: `< needs a path`) |
 | `calc help`, `man calc 2` | ok: the new words, the IF AND LOOPS section |
+
+**2026-12-14, `rosary`** (branch `rosary`, build "rosary 1" on alpha, `/n/pc` mounted):
+
+| Test | Result |
+|---|---|
+| `rosary` (a Monday) | ok: `Maandag: de blijde geheimen`, the five with their passages |
+| `rosary 1` | ok: the title, then Lucas 1:26-38 in the Canisius |
+| `rosary 6` | ok: `'6': a mystery is 1-5` |
+| `rosary glorierijke 4` | ok: the title, `(geen Bijbeltekst: de overlevering van de Kerk)` |
+| `rosary gebeden` | ok: the whole file (2.5 KB, three 9P reads of 1 KB), without its `#` lines |

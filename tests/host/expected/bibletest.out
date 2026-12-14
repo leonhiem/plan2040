@@ -821,5 +821,88 @@ ok   % readings 2026-12-06 ps
 Psalm 23
   1  Een psalm van David. Mijn Herder is Jahweh! het ontbreekt mij aan niets:
   2  Hij laat mij rusten in groene beemden;
+-- rosary (2026-12-14): the mysteries of the day, in Dutch
+ok   % rosary 
+Maandag: de blijde geheimen
+  1  lc 1:26-38    De aankondiging van de geboorte van de Heer
+  2  lc 1:39-56    Het bezoek van Maria aan Elisabet
+  3  lc 2:1-20     De geboorte van Jezus in Betlehem
+  4  lc 2:22-40    De opdracht van Jezus in de tempel
+  5  lc 2:41-52    Het terugvinden van Jezus in de tempel
+(rosary <1-5>: een geheim met de tekst; rosary gebeden: de gebeden)
+ok   % rosary 1
+Het eerste blijde geheim: De aankondiging van de geboorte van de Heer
+Lucas 1
+26  In de zesde maand werd de engel Gabriel door God naar een stad van Galilea
+    gezonden, Nazaret genaamd,
+27  tot een maagd, die verloofd was aan een man, die Josef heette, en uit het
+    huis van David was; de naam van de maagd was Maria.
+28  De engel trad bij haar binnen, en sprak: Wees gegroet, vol van genade. De
+    Heer is met u; gij zijt de gezegende onder de vrouwen.
+29  Ze verschrok van dit woord, en vroeg zich af, wat die groet kon beduiden.
+30  De engel zeide haar: Vrees niet, Maria, want gij hebt genade gevonden bij
+    God.
+31  Zie, gij zult in uw schoot ontvangen, en een Zoon baren; en gij zult Hem
+    Jesus noemen.
+32  Hij zal groot zijn, en Zoon van den Allerhoogste worden genoemd. God de
+    Heer zal Hem de troon van zijn vader David geven; Hij zal koning zijn over
+    het huis van Jakob in eeuwigheid,
+33  en aan zijn koningschap zal geen einde komen.
+34  Maria sprak tot den engel: Hoe kan dit geschieden, daar ik geen man beken?
+35  De engel antwoordde haar: De Heilige Geest zal op u neerdalen, en de kracht
+    van den Allerhoogste zal u overschaduwen; daarom ook zal wat uit u wordt
+    geboren, heilig zijn, en de Zoon van God worden genoemd.
+36  Zie, uw bloedverwant Elisabet heeft ook een zoon ontvangen in haar
+    ouderdom, en zij, die onvruchtbaar heette, is in haar zesde maand;
+37  want niets is onmogelijk bij God.
+38  Nu sprak Maria: Zie de dienstmaagd des Heren; mij geschiede naar uw woord.
+    En de engel ging van haar heen.
+ok   % rosary 
+Donderdag: de lichtende geheimen
+  1  mat 3:13-17   Het doopsel van Jezus in de Jordaan
+  2  joh 2:1-12    De bruiloft van Kana
+  3  mc 1:14-15    De verkondiging van het Rijk Gods en de oproep tot bekering
+  4  mat 17:1-8    De gedaanteverandering van Jezus op de berg
+  5  lc 22:14-20   De instelling van de eucharistie
+(rosary <1-5>: een geheim met de tekst; rosary gebeden: de gebeden)
+ok   % rosary 
+Zondag: de glorierijke geheimen
+  1  mat 28:1-10   De verrijzenis van Jezus
+  2  hand 1:6-11   De hemelvaart van Jezus
+  3  hand 2:1-13   De komst van de Heilige Geest
+  4                De tenhemelopneming van Maria
+  5  apk 12:1      De kroning van Maria in de hemel
+(rosary <1-5>: een geheim met de tekst; rosary gebeden: de gebeden)
+ok   % rosary 4
+Het vierde glorierijke geheim: De tenhemelopneming van Maria
+(geen Bijbeltekst: de overlevering van de Kerk)
+ok   % rosary droevige
+De droevige geheimen (dinsdag en vrijdag)
+  1  lc 22:39-46   De doodsangst van Jezus in de Hof van Olijven
+  2  mc 15:6-15    De geseling van Jezus
+  3  mat 27:27-31  De kroning met doornen
+  4  lc 23:26-32   Jezus draagt het kruis naar Golgota
+  5  lc 23:33-46   De kruisiging en de dood van Jezus
+(rosary <reeks> <1-5>: een geheim met de tekst; rosary gebeden: de gebeden)
+ok   % rosary sorrowful 5
+Het vijfde droevige geheim: De kruisiging en de dood van Jezus
+(lc 23:33-46: Lucas 23: no such chapter)
+ok   % rosary gebeden
+rosary: the prayers are in a file on the PC, /n/pc/files/rosary/gebeden (~/plan2040-pc/rosary/gebeden; 
+ok   % rosary gebeden
+Het kruisteken
+De geloofsbelijdenis
+-- mistakes, in words
+ok   % rosary 6
+rosary: '6': a mystery is 1-5
+ok   % rosary vrolijke
+rosary: 'vrolijke': not a set of mysteries (blijde, lichtende, droevige, glorierijke) or gebeden
+ok   % rosary 1 2 3
+rosary: usage: rosary [blijde|lichtende|droevige|glorierijke] [1-5]      rosary gebeden
+ok   % rosary 
+rosary: which day? /dev/rtc gives no date: rosary blijde (or lichtende, droevige, glorierijke), or set 
+ok   % rosary blijde 2
+Het tweede blijde geheim: Het bezoek van Maria aan Elisabet
+(lc 1:39-56: Lucas 1: no such chapter)
 all ok
 exit 0

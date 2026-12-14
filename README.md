@@ -660,6 +660,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `man` | `man [<name> [<part>]]` | The manual page of a program or device, from the PC (`/n/pc/files/man`): the whole story, with examples. `man` alone lists the pages. See [help and man](#help-and-man-two-levels-of-help). |
 | `fmt` | `fmt [width]` | Rewrap piped text at word boundaries, 79 columns by default (an 80-column terminal without its own line wrap); an empty line is a paragraph break. `cat /n/pc/files/dra/john/3/16 \| fmt`. Plan 9's `fmt`, without its options. |
 | `bible` | `bible [-v version] <book> <chapter>[:<verse>[-[<verse>]]]` | Look up the Bible, wrapped at 79 columns: `bible john 3:16`, `bible jn 3:16-18`, `bible ps 22`, `bible ps 118:50-`. The text is on the PC (`/n/pc/files/dra`). See [The Bible](#the-bible-bible). |
+| `rosary` | `rosary [blijde\|lichtende\|droevige\|glorierijke] [1-5]`, `rosary gebeden` | The Rosary, in Dutch: `rosary` (today's mysteries, by the weekday), `rosary 3` (today's third, with its Bible text, by `bible`), `rosary blijde` (a set), `rosary gebeden` (the prayers, a file on the PC). See [The Rosary](#the-rosary-rosary). |
 | `readings` | `readings [<date>\|+n\|-n] [<reading>]` | The day's readings at Mass: `readings` (today's list), `readings ev` (the Gospel's text, by `bible`), `readings +1` (tomorrow). The day files are on the PC (`/n/pc/files/readings`). See [The readings at Mass](#the-readings-at-mass-readings). |
 | `cal` | `cal [[month] year]`, `cal -r` | A calendar: `cal` (this month, today as `[12]`), `cal 2027` (a year, three months across), `cal dec 2026`, `cal 12` (December this year). Weeks start on Sunday, the ISO week number in front of each row. Appointments in `/fram/calendar` (`2026-12-13 10:30 mass`, `12-25 Christmas` every year): days marked with `*`, a month's listed under it. `cal -r`: the ones due this minute, with beeps; for cron: `* * * * * cal -r > /dev/cons`. See `man cal`. |
 | `vi` | `vi <file>` | A small screen editor (Bill Joy's vi, the first commands only): `h j k l` or the arrows move, `i a o` type, ESC stops, `x` and `dd` delete, `:w` `:q` `:q!` `:wq`. At most 16 KB. Only at the prompt. See `man vi`. |
@@ -1165,6 +1166,45 @@ alpha% readings 2026-12-25 1     # another day
   1.9 KB), no RAM (the file is read into the output buffer). Tests: 28
   new checks in `bibletest` (18 for `readings`, 10 for the references), 78
   in `tests/pc/readings.py`.
+
+### The Rosary (`rosary`)
+
+The Rosary in Dutch, on cpu_rp2040: the day's mysteries by the weekday
+from `/dev/rtc`, as John Paul II set them (Rosarium Virginis Mariae,
+2002): de blijde geheimen on Monday and Saturday, de lichtende on
+Thursday, de droevige on Tuesday and Friday, de glorierijke on Wednesday
+and Sunday. No seasonal customs (Leon's choice).
+
+```
+alpha% rosary
+Maandag: de blijde geheimen
+  1  lc 1:26-38    De aankondiging van de geboorte van de Heer
+  2  lc 1:39-56    Het bezoek van Maria aan Elisabet
+  3  lc 2:1-20     De geboorte van Jezus in Betlehem
+  4  lc 2:22-40    De opdracht van Jezus in de tempel
+  5  lc 2:41-52    Het terugvinden van Jezus in de tempel
+(rosary <1-5>: een geheim met de tekst; rosary gebeden: de gebeden)
+alpha% rosary 1
+Het eerste blijde geheim: De aankondiging van de geboorte van de Heer
+Lucas 1
+26  In de zesde maand werd de engel Gabriel door God naar een stad van Galilea
+...
+```
+
+- `rosary 1` .. `rosary 5`: one of today's mysteries with its passage,
+  read by `bible` from the PC (`/n/pc`). Without the PC: the title, and
+  why the text isn't there.
+- `rosary glorierijke`, `rosary droevige 5`: a set, or one of its
+  mysteries, on any day (the English names work too).
+- `rosary gebeden`: the prayers, the order of the Rosary and the texts.
+  They are a plain text file on the PC, `~/plan2040-pc/rosary/gebeden`
+  (`/n/pc/files/rosary/gebeden`), **not in this repository**: the Dutch
+  texts prayed in the churches today have their rights, so the file is
+  the user's own, as the Bible versions that aren't public domain are.
+  Lines starting with `#` are not shown.
+
+The 20 titles are plan2040's own wording, the passages the Canisius
+(public domain). `man rosary` for more.
 
 ### help and man: two levels of help
 
