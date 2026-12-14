@@ -1438,7 +1438,7 @@ The first step of idea 7: two cpu_rp2040 boards (`alpha`, `beta`) joined
 by UART0, each seeing the other's devices and files as `/n/<name>`, by
 Plan 9's file protocol 9P2000 (Bell Labs). Designed in Leon's ideas chat
 (plan2040_ideas, `IDEAS.md` sections 1-3, 2026-11-24); built and
-board-tested step by step, see the README's test log (2026-11-25 to 28).
+board-tested step by step, see the test log in HISTORY.md (2026-11-25 to 28).
 
 **Decided:**
 - Namespace `/n/<name>` (Plan 9's); the name is the board's
@@ -1689,7 +1689,7 @@ Step 6, the last of the order (plan2040_ideas `IDEAS.md` 8.1).
   `p9pc`'s server alone (23 checks), the Linux direction (13), and the
   whole step-6 chain with the board's real client and `cpu`.
 
-**Board-tested 2026-12-02** (README test log): `import /dev/usb9p`,
+**Board-tested 2026-12-02** (HISTORY.md test log): `import /dev/usb9p`,
 `cpu pc date`/`uptime`, refused `ls`, `cp` to `/n/pc/files`, `cpu pc`
 alone, both directions at once, `/n/pc` from `/fram/boot`. How to repeat
 steps 4-6: README, "Trying it: two boards and a PC".
