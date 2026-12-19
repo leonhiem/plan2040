@@ -108,11 +108,12 @@ int main()
     reads = 0;
     run("calc", "CALC(1) ", "\nWORDS\n", "(more: man calc 2)\n");          // 4.5 KB: two parts
     printf("     (%d reads of at most 1 KB)\n", reads);
-    run("calc 2", "", "COMPLEX NUMBERS\n", "(more: man calc 3)\n");   // 17.7 KB since step 3b: five parts
-    run("calc 3", "", "HOW THE EXAMPLES WORK\n", "(more: man calc 4)\n");
-    run("calc 4", "", "Euclid's method", "(more: man calc 5)\n");
-    run("calc 5", "", "BUGS\n", "     20,000).\n");
-    run("calc 6", "man: calc has 5 parts\n");
+    run("calc 2", "", "COMPLEX NUMBERS\n", "(more: man calc 3)\n");   // 19.8 KB since step 4b: six parts
+    run("calc 3", "UNITS\n", "PROGRAMS\n", "(more: man calc 4)\n");
+    run("calc 4", "", "HOW THE EXAMPLES WORK\n", "(more: man calc 5)\n");
+    run("calc 5", "", "Euclid's method", "(more: man calc 6)\n");
+    run("calc 6", "FILES\n", "BUGS\n", "     20,000).\n");
+    run("calc 7", "man: calc has 6 parts\n");
     printf("-- mistakes, in words\n");
     run("wc", "man: no page for 'wc' yet (man alone lists them). Meanwhile, help:\nwc [-l]\n");
     run("nothing", "man: no page for 'nothing' yet (man alone lists them).\n");

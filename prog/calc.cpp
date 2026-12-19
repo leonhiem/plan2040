@@ -56,6 +56,11 @@
  * j part; 0 for a plain number, and a result whose j part is 0 is plain
  * again. Typed 3+4j or 5@53.13 (polar), shown rect or polar.
  *
+ * Units (step 4b, 2026-12-19): 5_V, 4k7_ohm, 9.81_m/s^2; a third part per
+ * level, the unit as text ("" for none). * and / work the unit out (V/ohm
+ * is A), + - and the tests need the same kind (1_in 1_mm + is in inches),
+ * `to <unit>` converts, `base` gives SI base units, `uval` drops it.
+ *
  * double (IEEE 754, ~16 digits; the RP2040 in software, fast enough by
  * far), shown with 12 significant digits as the HP48 shows them. Not
  * with printf: the Pico SDK's own printf (pico_printf) gives at most 9
@@ -83,6 +88,7 @@
 #define DEPTH     16             // stack levels
 #define NVARS     8              // sto names
 #define NAME_LEN  12
+#define UL        16             // a unit as text, at most 15 characters (kg*m^2/s^3/A)
 
 typedef struct {
     double s[DEPTH];
@@ -96,9 +102,11 @@ typedef struct {
     bool polar;                  // complex numbers shown as 5@53.13 (else 3+4j)
     char disp;                   // the display: d(ec) e(ng) h(ex) b(in) (step 3a)
     int ws;                      // the word size for hex and bin: 8, 16, 32 or 64
+    char u[DEPTH][UL];           // each level's unit (step 4b): "" for a plain number
+    char vu[NVARS][UL];          // the stored numbers' units
 } State;
 
-static State st, saved;          // static: ~600 bytes, off the task's stack
+static State st, saved;          // static: ~1 KB, off the task's stack
 static bool kept;                // the file could be read (or didn't exist yet)
 static char buf[1024];           // /fram/calc's text, read or written (at most 1 KB a file)
 
@@ -328,6 +336,213 @@ static const char *strz(double re, double im)
     return b;
 }
 
+// ---- step 4b: units (2026-12-19) ----
+// A number may carry a unit after '_': 5_V, 4k7_ohm, 25.4_mm, 9.81_m/s^2,
+// 100+50j_ohm. The number stays as typed, in its unit; the unit is kept
+// as text and read again when it's needed: its factor to SI and the
+// powers of the seven SI base units (m kg s A K mol cd). As the HP48's
+// units (1990), smaller: no unit menus, ~35 units, SI letters in front.
+
+typedef struct { const char *name; double f; signed char d[7]; char prefix; } Unit;
+
+static const Unit units[] = {   // prefix 2: also chosen for a result (V/ohm is A)
+//   name    factor to SI          m kg  s  A  K mol cd
+    {"m",    1,                  { 1, 0, 0, 0, 0, 0, 0}, 2},
+    {"g",    1e-3,               { 0, 1, 0, 0, 0, 0, 0}, 2},
+    {"s",    1,                  { 0, 0, 1, 0, 0, 0, 0}, 2},
+    {"A",    1,                  { 0, 0, 0, 1, 0, 0, 0}, 2},
+    {"K",    1,                  { 0, 0, 0, 0, 1, 0, 0}, 2},
+    {"mol",  1,                  { 0, 0, 0, 0, 0, 1, 0}, 2},
+    {"cd",   1,                  { 0, 0, 0, 0, 0, 0, 1}, 2},
+    {"Hz",   1,                  { 0, 0,-1, 0, 0, 0, 0}, 2},
+    {"N",    1,                  { 1, 1,-2, 0, 0, 0, 0}, 2},
+    {"Pa",   1,                  {-1, 1,-2, 0, 0, 0, 0}, 2},
+    {"J",    1,                  { 2, 1,-2, 0, 0, 0, 0}, 2},
+    {"W",    1,                  { 2, 1,-3, 0, 0, 0, 0}, 2},
+    {"C",    1,                  { 0, 0, 1, 1, 0, 0, 0}, 2},
+    {"V",    1,                  { 2, 1,-3,-1, 0, 0, 0}, 2},
+    {"F",    1,                  {-2,-1, 4, 2, 0, 0, 0}, 2},
+    {"ohm",  1,                  { 2, 1,-3,-2, 0, 0, 0}, 2},
+    {"S",    1,                  {-2,-1, 3, 2, 0, 0, 0}, 2},
+    {"H",    1,                  { 2, 1,-2,-2, 0, 0, 0}, 2},
+    {"T",    1,                  { 0, 1,-2,-1, 0, 0, 0}, 2},
+    {"Wb",   1,                  { 2, 1,-2,-1, 0, 0, 0}, 2},
+    {"min",  60,                 { 0, 0, 1, 0, 0, 0, 0}, 0},
+    {"h",    3600,               { 0, 0, 1, 0, 0, 0, 0}, 0},
+    {"d",    86400,              { 0, 0, 1, 0, 0, 0, 0}, 0},
+    {"in",   0.0254,             { 1, 0, 0, 0, 0, 0, 0}, 0},
+    {"ft",   0.3048,             { 1, 0, 0, 0, 0, 0, 0}, 0},
+    {"mil",  25.4e-6,            { 1, 0, 0, 0, 0, 0, 0}, 0},
+    {"L",    1e-3,               { 3, 0, 0, 0, 0, 0, 0}, 1},
+    {"lb",   0.45359237,         { 0, 1, 0, 0, 0, 0, 0}, 0},
+    {"bar",  1e5,                {-1, 1,-2, 0, 0, 0, 0}, 1},
+    {"psi",  6894.757293168361,  {-1, 1,-2, 0, 0, 0, 0}, 0},
+    {"eV",   1.602176634e-19,    { 2, 1,-2, 0, 0, 0, 0}, 1},
+    {"Wh",   3600,               { 2, 1,-2, 0, 0, 0, 0}, 1},
+    {"Ah",   3600,               { 0, 0, 1, 1, 0, 0, 0}, 1},
+    {"degC", 1,                  { 0, 0, 0, 0, 1, 0, 0}, 0},
+    {"degF", 5.0 / 9,            { 0, 0, 0, 0, 1, 0, 0}, 0},
+};
+#define NUNITS ((int)(sizeof(units) / sizeof(units[0])))
+
+static const char upre[] = "pnumkMGc";          // the SI letters in front of a unit
+static const double uten[] = {1e-12, 1e-9, 1e-6, 1e-3, 1e3, 1e6, 1e9, 1e-2};
+
+// A unit as numbers: x_unit is x * f (+ off: degC and degF only, for
+// `to` and `base`; + and - take temperatures as differences) in SI.
+typedef struct { double f, off; signed char d[7]; } Dim;
+
+// One unit name, an SI letter in front if it takes one: mA, kHz, ohm, cm.
+// The unit's index, -1 if it isn't one.
+static int token(const char *s, int len, double *f)
+{
+    for (int i = 0; i < NUNITS; i++)               // whole names first: min, mil, Pa, cd
+        if ((int)strlen(units[i].name) == len && !strncmp(s, units[i].name, len)) { *f = units[i].f; return i; }
+    const char *p = len > 1 ? strchr(upre, s[0]) : 0;
+    if (!p) return -1;
+    for (int i = 0; i < NUNITS; i++)
+        if (units[i].prefix && (int)strlen(units[i].name) == len - 1 && !strncmp(s + 1, units[i].name, len - 1)) {
+            *f = units[i].f * uten[p - upre];
+            return i;
+        }
+    return -1;
+}
+
+// A unit as typed: names joined by * and /, each with ^n if wanted
+// (m/s^2, kg*m^2, 1/h; a/b/c is a/(b c)). "" is no unit. False, errstr
+// set, if it isn't one.
+static bool unit_of(const char *s, Dim *u)
+{
+    memset(u, 0, sizeof(*u));
+    u->f = 1;
+    char op = '*';
+    int ntok = 0, last = -1, lastexp = 1;
+    for (const char *p = s; *p; ) {
+        const char *q = p;
+        while (*q && *q != '*' && *q != '/' && *q != '^') q++;
+        double f = 1;
+        int i = -1, e = 1;
+        if (!(q - p == 1 && *p == '1') && (i = token(p, (int)(q - p), &f)) < 0) {
+            werrstr("'%.*s' isn't a unit calc knows", (int)(q - p), p);
+            return false;
+        }
+        if (*q == '^') {
+            char *end;
+            long k = strtol(q + 1, &end, 10);
+            if (end == q + 1 || k < -9 || k > 9 || k == 0) { werrstr("'%s': a power is ^1 to ^9 (or ^-1 to ^-9)", s); return false; }
+            e = (int)k;
+            q = end;
+        }
+        if (op == '/') e = -e;
+        u->f *= pow(f, e);
+        if (i >= 0) for (int k = 0; k < 7; k++) u->d[k] += (signed char)(units[i].d[k] * e);
+        ntok++; last = i; lastexp = e;
+        if (!*q) break;
+        if ((*q != '*' && *q != '/') || !q[1]) { werrstr("'%s': units are joined by * and / (m/s^2)", s); return false; }
+        op = *q;
+        p = q + 1;
+    }
+    if (ntok == 1 && lastexp == 1 && last >= 0 && !strncmp(units[last].name, "deg", 3))
+        u->off = units[last].name[3] == 'C' ? 273.15 : 459.67 * 5 / 9;
+    return true;
+}
+
+static bool same_kind(const Dim *a, const Dim *b) { return !memcmp(a->d, b->d, 7); }
+static bool no_kind(const Dim *a) { static const signed char z[7] = {0}; return !memcmp(a->d, z, 7); }
+
+// The powers as base units: kg*m^2/s^3/A ("" when all are 0). False if
+// it doesn't fit in UL.
+static bool base_name(const signed char *d, char *out)
+{
+    static const char *const b[7] = {"m", "kg", "s", "A", "K", "mol", "cd"};
+    int n = 0;
+    out[0] = '\0';
+    for (int pass = 0; pass < 2; pass++)
+        for (int k = 0; k < 7; k++) {
+            int e = pass ? -d[k] : d[k];
+            if (e <= 0) continue;
+            if (n) n += snprintf(out + n, UL - n, "%s", pass ? "/" : "*");
+            else if (pass) n += snprintf(out + n, UL - n, "1/");
+            n += snprintf(out + n, UL - n, "%s", b[k]);
+            if (e != 1) n += snprintf(out + n, UL - n, "^%d", e);
+            if (n >= UL - 1) return false;
+        }
+    return true;
+}
+
+// A unit with a power of its own, one name only (in, m^2, s^-1): the
+// unit to the power p (in 2: in^2; m^2 0.5: m). False if it isn't one
+// name, or the power comes out not whole.
+static bool power_name(const char *u, double p, char *out)
+{
+    const char *c = strchr(u, '^');
+    int len = c ? (int)(c - u) : (int)strlen(u);
+    double f;
+    if (strpbrk(u, "*/") || token(u, len, &f) < 0) return false;
+    double e = (c ? atoi(c + 1) : 1) * p;
+    if (e != floor(e) || e < -9 || e > 9) return false;
+    if (e == 0) out[0] = '\0';
+    else if (e == 1) snprintf(out, UL, "%.*s", len, u);
+    else snprintf(out, UL, "%.*s^%d", len, u, (int)e);
+    return true;
+}
+
+// A result in SI with the powers d: in a unit of its own with an SI
+// letter chosen as eng would (2.27272727273_mA), "" if all powers are 0;
+// false if no unit has these powers (the caller writes it another way).
+static bool si_named(double *re, double *im, const signed char *d, char *u)
+{
+    static const signed char z[7] = {0};
+    u[0] = '\0';
+    if (!memcmp(d, z, 7)) return true;
+    for (int i = 0; i < NUNITS; i++) {
+        if (units[i].prefix != 2 || memcmp(units[i].d, d, 7)) continue;
+        double v = hypot(*re, *im) / units[i].f;
+        int k = 0;
+        if (v > 0 && std::isfinite(v)) {
+            char dg[12];
+            int e;
+            digits(v, dg, &e);
+            k = e >= 0 ? e / 3 * 3 : -((-e + 2) / 3 * 3);
+            if (k < -12) k = -12;
+            if (k > 9) k = 9;
+        }
+        static const char pre[] = "pnum kMG";
+        double scale = units[i].f * (k == 0 ? 1 : uten[strchr(upre, pre[k / 3 + 4]) - upre]);
+        *re /= scale;
+        *im /= scale;
+        if (k) snprintf(u, UL, "%c%s", pre[k / 3 + 4], units[i].name);
+        else snprintf(u, UL, "%s", units[i].name);
+        return true;
+    }
+    return false;
+}
+
+// A number with its unit, as shown: 2.27272727273_mA (with a unit, hex
+// and bin show it as dec).
+static int fmtu(char *out, int len, double re, double im, const char *u)
+{
+    if (!u[0]) return fmtz(out, len, re, im);
+    char d = st.disp;
+    if (d == 'h' || d == 'b') st.disp = 'd';
+    int n = fmtz(out, len, re, im);
+    st.disp = d;
+    return n + snprintf(out + n, len - n, "_%s", u);
+}
+
+// A level, unit and all, for an error text (two at a time).
+static const char *stru(int i)
+{
+    static char b[2][64];
+    static int k;
+    k ^= 1;
+    char d = st.disp;
+    st.disp = 'd';
+    fmtu(b[k], sizeof(b[k]), st.s[i], st.im[i], st.u[i]);
+    st.disp = d;
+    return b[k];
+}
+
 // "1.41421356237=3ff6a09e667f3bcd" in the file: readable, then exact.
 static int put(char *out, int len, double v)
 {
@@ -361,6 +576,17 @@ static bool get(char *s, double *v, char **end)
 
 // ---- the file ----
 
+// A unit after a number in the file ("_mA"); past it returned.
+static char *get_unit(char *e, char *u)
+{
+    int k = 0;
+    if (*e == '_')
+        for (e++; *e && *e != ' ' && *e != '\n'; e++)
+            if (k < UL - 1) u[k++] = *e;
+    u[k] = '\0';
+    return e;
+}
+
 static void load(void)
 {
     memset(&st, 0, sizeof(st));
@@ -392,6 +618,7 @@ static void load(void)
             while (st.n < DEPTH && get(rest, &st.s[st.n], &e)) {   // 3=..,4=..: 3+4j
                 st.im[st.n] = 0;
                 if (*e == ',' && !get(e + 1, &st.im[st.n], &e)) st.im[st.n] = 0;
+                e = get_unit(e, st.u[st.n]);
                 st.n++;
                 rest = e;
             }
@@ -401,6 +628,7 @@ static void load(void)
             if (get(rest, &st.val[st.nvars], &e)) {
                 st.vim[st.nvars] = 0;
                 if (*e == ',' && !get(e + 1, &st.vim[st.nvars], &e)) st.vim[st.nvars] = 0;
+                get_unit(e, st.vu[st.nvars]);
                 st.nvars++;
             }
         }
@@ -486,16 +714,20 @@ static bool save(void)
 {
     int n = snprintf(buf, sizeof(buf), "angle %s %s\nws %d %s\nstack", st.rad ? "rad" : "deg",
                      st.polar ? "polar" : "rect", st.ws, disp_name());
-    for (int i = 0; i < st.n; i++) {
+    for (int i = 0; i < st.n; i++) {               // a level: at most ~90 characters
+        if (n > (int)sizeof(buf) - 100) { werrstr("%s would be over 1 KB (drop or clear some levels)", FILE_PATH); return false; }
         buf[n++] = ' ';
         n += put(buf + n, sizeof(buf) - n, st.s[i]);
         if (st.im[i] != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, st.im[i]); }
+        if (st.u[i][0]) n += snprintf(buf + n, sizeof(buf) - n, "_%s", st.u[i]);
     }
     buf[n++] = '\n';
     for (int i = 0; i < st.nvars; i++) {
+        if (n > (int)sizeof(buf) - 100) { werrstr("%s would be over 1 KB (purge a name)", FILE_PATH); return false; }
         n += snprintf(buf + n, sizeof(buf) - n, "%s ", st.name[i]);
         n += put(buf + n, sizeof(buf) - n, st.val[i]);
         if (st.vim[i] != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, st.vim[i]); }
+        if (st.vu[i][0]) n += snprintf(buf + n, sizeof(buf) - n, "_%s", st.vu[i]);
         buf[n++] = '\n';
     }
     int fd = fs_open(FILE_PATH, FS_CREATE);
@@ -514,7 +746,7 @@ static int show(char *out, int len, int levels)
     int n = 0, from = st.n > levels ? st.n - levels : 0;
     for (int i = from; i < st.n && n < len - 140; i++) {
         n += snprintf(out + n, len - n, "%d:  ", st.n - i);
-        n += fmtz(out + n, len - n, st.s[i], st.im[i]);
+        n += fmtu(out + n, len - n, st.s[i], st.im[i], st.u[i]);
         out[n++] = '\n';
     }
     return n;
@@ -536,11 +768,61 @@ static bool pushz(double re, double im)
     if (st.n == DEPTH) { werrstr("%s: the stack is full (%d levels)", word, DEPTH); return false; }
     if (!std::isfinite(re) || !std::isfinite(im)) { werrstr("%s: no result (too large, or not a number)", word); return false; }
     st.s[st.n] = re;
-    st.im[st.n++] = im;
+    st.im[st.n] = im;
+    st.u[st.n++][0] = '\0';
     return true;
 }
 
 static bool push(double v) { return pushz(v, 0); }
+
+// The top level's unit (step 4b): the result just pushed gets it.
+static bool setu(const char *u) { snprintf(st.u[st.n - 1], UL, "%s", u); return true; }
+static bool pushu(double re, double im, const char *u) { return pushz(re, im) && setu(u); }
+
+// Two levels change places, unit and all.
+static void swapl(int i, int j)
+{
+    double t = st.s[i]; st.s[i] = st.s[j]; st.s[j] = t;
+    t = st.im[i]; st.im[i] = st.im[j]; st.im[j] = t;
+    char u[UL];
+    memcpy(u, st.u[i], UL); memcpy(st.u[i], st.u[j], UL); memcpy(st.u[j], u, UL);
+}
+
+// The words that take plain numbers only: false (errstr) if one of the
+// top k has a unit.
+static bool nounit(int k)
+{
+    for (int i = st.n - k; i < st.n; i++)
+        if (i >= 0 && st.u[i][0]) { werrstr("%s: %s has a unit (uval drops it)", word, stru(i)); return false; }
+    return true;
+}
+
+// The top two of the same kind (m and in; both plain), for + - and the
+// tests: level 1 in level 2's unit then (1_mm to in). False (errstr) if
+// they don't go together.
+static bool converted;           // alike() changed level 1's unit: eq and ne allow for the rounding
+
+static bool alike(void)
+{
+    converted = false;
+    char *uy = st.u[st.n - 2], *ux = st.u[st.n - 1];
+    if (!strcmp(uy, ux)) return true;
+    Dim y, x;
+    if (!unit_of(uy, &y) || !unit_of(ux, &x)) return false;
+    if (!same_kind(&y, &x)) {
+        int plain = !uy[0] ? st.n - 2 : !ux[0] ? st.n - 1 : -1;
+        if (plain >= 0)
+            werrstr("%s: %s has no unit and %s has one (%s_%s: with one)", word, stru(plain), stru(2 * st.n - 3 - plain),
+                    strz(st.s[plain], st.im[plain]), st.u[2 * st.n - 3 - plain]);
+        else werrstr("%s: %s and %s aren't the same kind of unit (%s, %s)", word, uy, ux, stru(st.n - 2), stru(st.n - 1));
+        return false;
+    }
+    st.s[st.n - 1] *= x.f / y.f;
+    st.im[st.n - 1] *= x.f / y.f;
+    memcpy(ux, uy, UL);
+    converted = true;
+    return true;
+}
 
 static double pop(void) { return st.s[--st.n]; }
 static void popz(double *re, double *im) { st.n--; *re = st.s[st.n]; *im = st.im[st.n]; }
@@ -607,10 +889,9 @@ static bool quarter(double a, int *q)
     return true;
 }
 
-static bool two(char op)
+// y op x for two plain numbers, the top two levels; the result pushed.
+static bool arith(char op)
 {
-    if (!need(2)) return false;
-    if (op == '%' && !real(2)) return false;
     double a, b, c, d;                             // y = a + bj, x = c + dj
     popz(&c, &d);
     popz(&a, &b);
@@ -640,6 +921,103 @@ static bool two(char op)
     case '%': return push(a * c / 100);
     }
     return false;
+}
+
+static int pow10_exact(double f) { double e = log10(f); return fabs(e - floor(e + 0.5)) < 1e-9; }
+
+// * / ^ with units: the result's unit. In order: no unit left (in/mm: a
+// plain number); a unit of its own for SI units (V/ohm: A, V*A: W); the
+// units written together (A*h: Ah, in*in: in^2, m/s); in base units.
+static bool two_units(char op)
+{
+    char uy[UL], ux[UL];
+    memcpy(uy, st.u[st.n - 2], UL);
+    memcpy(ux, st.u[st.n - 1], UL);
+    Dim y, x;
+    if (!unit_of(uy, &y) || !unit_of(ux, &x)) return false;
+    if (op == '%' || op == '^') {
+        if (ux[0] && !no_kind(&x)) {
+            werrstr(op == '%' ? "%%: the percentage %s can't have a unit" : "^: the power %s can't have a unit", stru(st.n - 1));
+            return false;
+        }
+        st.s[st.n - 1] *= x.f;                     // in/mm: a plain number
+        st.im[st.n - 1] *= x.f;
+        if (op == '%') return arith(op) && setu(uy);
+        if (st.im[st.n - 1] != 0) { werrstr("^: %s to a complex power has no unit", stru(st.n - 2)); return false; }
+        double e = st.s[st.n - 1];
+        char nu[UL];
+        if (power_name(uy, e, nu)) return arith(op) && setu(nu);
+        signed char d[7];
+        for (int k = 0; k < 7; k++) {
+            double p = y.d[k] * e;
+            if (fabs(p - floor(p + 0.5)) > 1e-9 || fabs(p) > 99) { werrstr("^: %s to the power %s has no unit", uy, str(e)); return false; }
+            d[k] = (signed char)floor(p + 0.5);
+        }
+        st.s[st.n - 2] *= y.f;
+        st.im[st.n - 2] *= y.f;
+        if (!arith(op)) return false;
+        if (si_named(&st.s[st.n - 1], &st.im[st.n - 1], d, nu) || base_name(d, nu)) return setu(nu);
+        werrstr("^: the unit is too long (at most %d characters): base gives it in base units", UL - 1);
+        return false;
+    }
+    // * and /
+    if (!ux[0]) return arith(op) && setu(uy);      // 2_in 3 *: 6_in
+    if (!uy[0] && op == '*') return arith(op) && setu(ux);
+    signed char d[7];
+    for (int k = 0; k < 7; k++) d[k] = (signed char)(op == '*' ? y.d[k] + x.d[k] : y.d[k] - x.d[k]);
+    char nu[UL];
+    double ya = st.s[st.n - 2], yb = st.im[st.n - 2], xa = st.s[st.n - 1], xb = st.im[st.n - 1];
+    bool coherent = pow10_exact(y.f) && pow10_exact(x.f) && !y.off && !x.off;
+    static const signed char z[7] = {0};
+    if (!memcmp(d, z, 7) || coherent) {            // in SI
+        st.s[st.n - 2] *= y.f; st.im[st.n - 2] *= y.f;
+        st.s[st.n - 1] *= x.f; st.im[st.n - 1] *= x.f;
+        if (!arith(op)) return false;
+        if (si_named(&st.s[st.n - 1], &st.im[st.n - 1], d, nu)) return setu(nu);
+                                                   // no unit of its own: back as they were, written together below
+        st.s[st.n - 1] = ya; st.im[st.n - 1] = yb;
+        st.s[st.n] = xa; st.im[st.n] = xb;
+        memcpy(st.u[st.n - 1], uy, UL); memcpy(st.u[st.n], ux, UL);
+        st.n++;
+    }
+    // the units written together
+    nu[0] = '\0';
+    Dim t;
+    if (op == '*' && !strcmp(uy, ux) && power_name(uy, 2, nu)) {}
+    else if (op == '*' && strlen(uy) + strlen(ux) < UL && !strpbrk(uy, "*/^") && !strpbrk(ux, "*/^")) {
+        int ly = (int)strlen(uy);                  // A h: Ah, W h: Wh
+        memcpy(nu, uy, ly);
+        memcpy(nu + ly, ux, strlen(ux) + 1);
+        double f;
+        if (token(nu, (int)strlen(nu), &f) < 0 || !unit_of(nu, &t) || memcmp(t.d, d, 7) || fabs(f / (y.f * x.f) - 1) > 1e-12) nu[0] = '\0';
+    }
+    if (!nu[0] && !uy[0] && power_name(ux, -1, nu)) {}   // 2 3_in /: 0.666666666667_in^-1
+    else if (!nu[0] && strlen(uy) + strlen(ux) + 3 < UL) {
+        char fx[UL];                               // a/(b*c) is a/b/c: the operators of x turned
+        int k = 0;
+        for (const char *p = ux; *p; p++) fx[k++] = *p == '*' ? '/' : *p == '/' ? '*' : *p;
+        fx[k] = '\0';
+        snprintf(nu, UL, "%s%c%s", uy[0] ? uy : "1", op, op == '/' ? fx : ux);
+    }
+    if (nu[0]) return arith(op) && setu(nu);
+    st.s[st.n - 2] *= y.f; st.im[st.n - 2] *= y.f; // too long: in base units
+    st.s[st.n - 1] *= x.f; st.im[st.n - 1] *= x.f;
+    if (!base_name(d, nu)) { werrstr("%c: the unit would be too long (at most %d characters)", op, UL - 1); return false; }
+    return arith(op) && setu(nu);
+}
+
+static bool two(char op)
+{
+    if (!need(2)) return false;
+    if (op == '%' && !real(2)) return false;
+    if (op == '+' || op == '-') {
+        if (!alike()) return false;
+        char u[UL];
+        memcpy(u, st.u[st.n - 2], UL);
+        return arith(op) && setu(u);
+    }
+    if (st.u[st.n - 2][0] || st.u[st.n - 1][0]) return two_units(op);
+    return arith(op);
 }
 
 static bool lookup(const char *name, int *i)
@@ -753,6 +1131,32 @@ static int number(const char *w, double *v, double *im, char *kind = 0)
     return 1;
 }
 
+// A number with a unit after '_' (step 4b): 5_V, 4k7_ohm, 3+4j_ohm,
+// 9.81_m/s^2; *u: the unit ("" without one). Not for 0x and 0b (their _
+// is a separator). As number(): 1, 0, or -1 with errstr.
+static int numu(const char *w, double *v, double *im, char *u, char *kind = 0)
+{
+    u[0] = '\0';
+    const char *us = strchr(w, '_');
+    const char *p = w + (*w == '-' || *w == '+');
+    if (!us || (p[0] == '0' && p[1] && strchr("xXbB", p[1]))) return number(w, v, im, kind);
+    char nb[48];
+    if (us - w >= (int)sizeof(nb)) return 0;
+    snprintf(nb, sizeof(nb), "%.*s", (int)(us - w), w);
+    int r = number(nb, v, im, kind);
+    if (r != 1) return r;
+    Dim d;
+    if (strlen(us + 1) >= UL) { werrstr("%s: the unit is too long (at most %d characters)", w, UL - 1); return -1; }
+    if (!us[1] || !unit_of(us + 1, &d)) {
+        static char why[80];
+        snprintf(why, sizeof(why), "%s", us[1] ? errstr() : "a unit after _ (5_V)");
+        werrstr("%s: %s (calc help: units)", w, why);
+        return -1;
+    }
+    memcpy(u, us + 1, strlen(us + 1) + 1);
+    return 1;
+}
+
 // A word as calc takes it: lower case (DUP, IF), but a number as typed
 // (m and M, milli and mega).
 static void lower(char *p)
@@ -776,6 +1180,8 @@ static const char *const builtins[] = {
     "step", "dec", "eng", "hex", "bin", "ws", "band", "bor", "bxor", "bnot", "shl", "shr",
     // step 3b
     "rect", "polar", "re", "im", "conj", "arg", "r2c", "c2r", "p2c",
+    // step 4b
+    "to", "base", "uval",
 };
 
 static bool builtin(const char *w)
@@ -816,6 +1222,11 @@ static const char help[] =
     "complex     3+4j 4j 1k-1.6kj, polar 5@53.13; + - * / ^ sq sqrt inv ln exp\n"
     "            abs arg re im conj; r2c (3 4: 3+4j) c2r p2c (5 53.13: 5@53.13)\n"
     "            shown as rect (3+4j) or polar (5@53.1301023542); -4 sqrt is 2j\n"
+    "units       5_V 2k2_ohm / gives 2.27272727273_mA; 1_in to mm gives 25.4_mm;\n"
+    "            98.6_degF to degC; base: in SI base units; uval: the number alone\n"
+    "            V A ohm W J C F H S Hz N Pa T Wb  s min h d  m in ft mil L  g lb\n"
+    "            bar psi eV Wh Ah  K degC degF mol cd; p n u m k M G c in front\n"
+    "            (mA kHz uF cm); joined: m/s^2 kg*m^2; + - need the same kind\n"
     "\n"
     "memory: 8 numbers, each under a name you choose (a letter, then letters\n"
     "or digits, at most 11). sto <name> takes the top number and keeps it,\n"
@@ -845,7 +1256,15 @@ static bool step(const char *in, const char *arg, bool *used, int depth);
 // ---- if and loops (step 2b) ----
 
 static bool is(const char *w, const char *a) { return !strcmp(w, a); }
-static bool named(const char *w) { return is(w, "sto") || is(w, "rcl") || is(w, "purge") || is(w, "for") || is(w, "ws"); }
+static bool named(const char *w) { return is(w, "sto") || is(w, "rcl") || is(w, "purge") || is(w, "for") || is(w, "ws") || is(w, "to"); }
+
+// The words of a line or a program in lower case (DUP: dup), but a
+// number as typed, and the unit after `to` (to mV).
+static void lower_words(char **w, int nw)
+{
+    for (int i = 0; i < nw; i++)
+        if (!(i > 0 && is(w[i - 1], "to"))) lower(w[i]);
+}
 static const char *after(const char *p) { return p + strlen(p) + 1; }
 
 // The word that ends the structure opened before p (if/while/do: end, for:
@@ -915,10 +1334,21 @@ static bool check(char **w, int nw, const char *prog_name)
             for (const char *p = wants; *p; p += strlen(p) + 1)
                 if (*p == top) { werrstr("'%s' where '%s' was expected (after '%s')", x, p + 2, open[n - 1].word); return false; }
         }
-        if (is(x, "sto") || is(x, "rcl") || is(x, "purge") || is(x, "ws")) { k++; continue; }
+        if (is(x, "to") && k + 1 < nw) {
+            Dim d;
+            if (strlen(w[k + 1]) >= UL) { werrstr("to %s: the unit is too long (at most %d characters)", w[k + 1], UL - 1); return false; }
+            if (!unit_of(w[k + 1], &d)) {
+                static char why[80];
+                snprintf(why, sizeof(why), "%s", errstr());
+                werrstr("to %s: %s (calc help: units)", w[k + 1], why);
+                return false;
+            }
+        }
+        if (is(x, "sto") || is(x, "rcl") || is(x, "purge") || is(x, "ws") || is(x, "to")) { k++; continue; }
         if (!prog_name) continue;                  // a line: its words are tried as they come
         double v, vi;
-        int r = number(x, &v, &vi);
+        char u[UL];
+        int r = numu(x, &v, &vi, u);
         if (r < 0) return false;
         if (r || builtin(x)) continue;
         bool loopname = false;
@@ -1061,12 +1491,77 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     word = w;
     *used = false;
     double x, xi;
-    char kind = 0;
-    int r = number(in, &x, &xi, &kind);            // as typed: 2.2M, 3+4J
+    char kind = 0, nu[UL];
+    int r = numu(in, &x, &xi, nu, &kind);          // as typed: 2.2M, 3+4J, 5_mV
     if (r < 0) return false;
     if (r) {
         if (kind && depth == 0) st.disp = kind;   // 0xff38 typed: shown in hex (a program's: not)
-        return pushz(x, xi);
+        return pushu(x, xi, nu);
+    }
+    // words for plain numbers only (step 4b): a unit is dropped with uval first
+    static const char plainonly[] = "1sin 1cos 1tan 1asin 1acos 1atan 1ln 1log 1exp 2and 2or 1not "
+                                    "2band 2bor 2bxor 1bnot 2shl 2shr ";
+    for (const char *p = plainonly; *p; p = strchr(p, ' ') + 1) {
+        int l = (int)(strchr(p, ' ') - p) - 1;
+        if ((int)strlen(w) == l && !strncmp(p + 1, w, l)) {
+            if (!need(p[0] - '0') || !nounit(p[0] - '0')) return false;
+            break;
+        }
+    }
+    const char *u1 = st.n ? st.u[st.n - 1] : "";  // the top's unit, for the words that keep it
+    memcpy(nu, u1, strlen(u1) + 1);
+    if (!strcmp(w, "to")) {                        // 1_in to mm: 25.4_mm
+        if (!arg) { werrstr("to: needs a unit after it (1_in to mm)"); return false; }
+        *used = true;
+        if (!need(1)) return false;
+        Dim a, b;
+        if (strlen(arg) >= UL) { werrstr("to %s: the unit is too long (at most %d characters)", arg, UL - 1); return false; }
+        if (!unit_of(arg, &b)) {
+            static char why[80];
+            snprintf(why, sizeof(why), "%s", errstr());
+            werrstr("to %s: %s (calc help: units)", arg, why);
+            return false;
+        }
+        if (!nu[0]) { werrstr("to %s: %s has no unit (%s_%s: with one)", arg, stru(st.n - 1), stru(st.n - 1), arg); return false; }
+        if (!unit_of(nu, &a)) return false;
+        if (!same_kind(&a, &b)) { werrstr("to %s: %s and %s aren't the same kind of unit", arg, nu, arg); return false; }
+        popz(&x, &xi);
+        return pushu((x * a.f + a.off - b.off) / b.f, xi * a.f / b.f, arg);   // degC and degF: with their offsets
+    }
+    if (!strcmp(w, "base") || !strcmp(w, "uval")) {   // 25.4_mm: 0.0254_m, or 25.4
+        if (!need(1)) return false;
+        Dim a;
+        if (!unit_of(nu, &a)) return false;
+        popz(&x, &xi);
+        if (w[0] == 'u') return pushz(x, xi);
+        char b[UL];
+        base_name(a.d, b);                         // fits: the longest is kg*m^2/s^3/A
+        return pushu(x * a.f + a.off, xi * a.f, b);
+    }
+    if (nu[0] && (!strcmp(w, "inv") || !strcmp(w, "sq"))) {   // as 1 x / and x x *
+        if (st.n == DEPTH) { werrstr("%s: the stack is full (%d levels)", w, DEPTH); return false; }
+        if (w[1] == 'n') { swapl(st.n - 1, st.n); st.s[st.n - 1] = 1; st.im[st.n - 1] = 0; st.u[st.n - 1][0] = '\0'; }
+        else { st.s[st.n] = st.s[st.n - 1]; st.im[st.n] = st.im[st.n - 1]; memcpy(st.u[st.n], nu, UL); }
+        st.n++;
+        return two(w[1] == 'n' ? '/' : '*');
+    }
+    if (nu[0] && !strcmp(w, "sqrt")) {             // 4_m^2: 2_m; 9_V^2: 3_V
+        char su[UL];
+        Dim a;
+        signed char d[7];
+        bool si = !power_name(nu, 0.5, su);
+        if (si) {
+            if (!unit_of(nu, &a)) return false;
+            for (int k = 0; k < 7; k++) {
+                if (a.d[k] % 2) { werrstr("sqrt: %s has no square root as a unit", nu); return false; }
+                d[k] = (signed char)(a.d[k] / 2);
+            }
+            st.s[st.n - 1] *= a.f; st.im[st.n - 1] *= a.f;
+        }
+        st.u[st.n - 1][0] = '\0';
+        if (!step("sqrt", 0, used, depth)) return false;
+        if (si && !si_named(&st.s[st.n - 1], &st.im[st.n - 1], d, su) && !base_name(d, su)) { werrstr("sqrt: the unit would be too long"); return false; }
+        return setu(su);
     }
     // words with no complex meaning: their numbers must be plain
     static const char realonly[] = "1sin 1cos 1tan 1asin 1acos 1atan 2lt 2le 2gt 2ge 2< 2<= 2> 2>= "
@@ -1079,7 +1574,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         }
     }
     if (!w[1] && strchr("+-*/^%", w[0])) return two(w[0]);
-    if (!strcmp(w, "neg")) { if (!need(1)) return false; popz(&x, &xi); return pushz(-x, -xi); }
+    if (!strcmp(w, "neg")) { if (!need(1)) return false; popz(&x, &xi); return pushu(-x, -xi, nu); }
     if (!strcmp(w, "inv")) {
         if (!need(1)) return false;
         if (st.s[st.n - 1] == 0 && st.im[st.n - 1] == 0) { werrstr("inv: 1/0, division by zero"); return false; }
@@ -1114,23 +1609,26 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     if (!strcmp(w, "re") || !strcmp(w, "im") || !strcmp(w, "conj") || !strcmp(w, "arg")) {
         if (!need(1)) return false;
         popz(&x, &xi);
-        if (w[0] == 'c') return pushz(x, -xi);
+        if (w[0] == 'c') return pushu(x, -xi, nu);
         if (w[0] == 'a') { double a = atan2(xi, x); return push(st.rad ? a : a * 180 / PI); }
-        return push(w[0] == 'r' ? x : xi);
+        return pushu(w[0] == 'r' ? x : xi, 0, nu);
     }
     if (!strcmp(w, "r2c") || !strcmp(w, "p2c")) {  // 3 4 r2c: 3+4j; 5 53.13 p2c: 5@53.13
         if (!need(2) || !real(2)) return false;
+        if (w[0] == 'r' ? !alike() : !nounit(1)) return false;   // 3_V 4_V r2c: 3+4j_V; the angle plain
+        char yu[UL];
+        memcpy(yu, st.u[st.n - 2], UL);
         double y;
         x = pop(); y = pop();
-        if (w[0] == 'r') return pushz(y, x);
+        if (w[0] == 'r') return pushu(y, x, yu);
         double c, s;
         cis(x, &c, &s);
-        return pushc(y * c, y * s);
+        return pushc(y * c, y * s) && setu(yu);
     }
     if (!strcmp(w, "c2r")) {                       // 3+4j c2r: 3 4
         if (!need(1)) return false;
         popz(&x, &xi);
-        return push(x) && push(xi);
+        return pushu(x, 0, nu) && pushu(xi, 0, nu);
     }
     if (!strcmp(w, "pi")) return push(PI);
     if (!strcmp(w, "sin") || !strcmp(w, "cos") || !strcmp(w, "tan")) {
@@ -1156,21 +1654,19 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     }
     if (!strcmp(w, "deg")) { st.rad = false; return true; }
     if (!strcmp(w, "rad")) { st.rad = true; return true; }
-    if (!strcmp(w, "dup")) { if (!need(1)) return false; return pushz(st.s[st.n - 1], st.im[st.n - 1]); }
+    if (!strcmp(w, "dup")) { if (!need(1)) return false; return pushu(st.s[st.n - 1], st.im[st.n - 1], nu); }
     if (!strcmp(w, "drop")) { if (!need(1)) return false; pop(); return true; }
-    if (!strcmp(w, "swap")) {
+    if (!strcmp(w, "swap")) { if (!need(2)) return false; swapl(st.n - 1, st.n - 2); return true; }
+    if (!strcmp(w, "over")) {
         if (!need(2)) return false;
-        x = st.s[st.n - 1]; st.s[st.n - 1] = st.s[st.n - 2]; st.s[st.n - 2] = x;
-        x = st.im[st.n - 1]; st.im[st.n - 1] = st.im[st.n - 2]; st.im[st.n - 2] = x;
-        return true;
+        char ou[UL];
+        memcpy(ou, st.u[st.n - 2], UL);
+        return pushu(st.s[st.n - 2], st.im[st.n - 2], ou);
     }
-    if (!strcmp(w, "over")) { if (!need(2)) return false; return pushz(st.s[st.n - 2], st.im[st.n - 2]); }
     if (!strcmp(w, "rot")) {                       // level 3 to level 1, as the HP48
         if (!need(3)) return false;
-        x = st.s[st.n - 3];
-        st.s[st.n - 3] = st.s[st.n - 2]; st.s[st.n - 2] = st.s[st.n - 1]; st.s[st.n - 1] = x;
-        x = st.im[st.n - 3];
-        st.im[st.n - 3] = st.im[st.n - 2]; st.im[st.n - 2] = st.im[st.n - 1]; st.im[st.n - 1] = x;
+        swapl(st.n - 3, st.n - 2);
+        swapl(st.n - 2, st.n - 1);
         return true;
     }
     if (!strcmp(w, "clear")) { st.n = 0; return true; }
@@ -1211,11 +1707,13 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     static const char *const tests[] = {"lt", "le", "gt", "ge", "eq", "ne", "<", "<=", ">", ">=", "==", "!="};
     for (int t = 0; t < 12; t++)
         if (!strcmp(w, tests[t])) {
-            if (!need(2)) return false;
+            if (!need(2) || !alike()) return false;   // 1_in 25.4_mm eq: 1
             double y, yi;
             popz(&x, &xi);
             popz(&y, &yi);
             bool same = y == x && yi == xi;
+            if (converted && !same)                // 25.4_mm in inches: 1 within the last bits
+                same = hypot(y - x, yi - xi) <= 1e-12 * fmax(hypot(x, xi), hypot(y, yi));
             bool r[6] = {y < x, y <= x, y > x, y >= x, same, !same};
             return push(r[t % 6]);
         }
@@ -1225,17 +1723,18 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         return push(w[0] == 'a' ? (a && b) : (a || b));
     }
     if (!strcmp(w, "not")) { if (!need(1)) return false; return push(pop() == 0); }
-    if (!strcmp(w, "abs")) { if (!need(1)) return false; popz(&x, &xi); return push(xi == 0 ? fabs(x) : hypot(x, xi)); }
-    if (!strcmp(w, "ip")) { if (!need(1)) return false; return push(trunc(pop())); }
-    if (!strcmp(w, "fp")) { if (!need(1)) return false; x = pop(); return push(x - trunc(x)); }
+    if (!strcmp(w, "abs")) { if (!need(1)) return false; popz(&x, &xi); return pushu(xi == 0 ? fabs(x) : hypot(x, xi), 0, nu); }
+    if (!strcmp(w, "ip")) { if (!need(1)) return false; return pushu(trunc(pop()), 0, nu); }
+    if (!strcmp(w, "fp")) { if (!need(1)) return false; x = pop(); return pushu(x - trunc(x), 0, nu); }
     if (!strcmp(w, "mod") || !strcmp(w, "min") || !strcmp(w, "max")) {
-        if (!need(2)) return false;
+        if (!need(2) || !alike()) return false;    // in level 2's unit
+        memcpy(nu, st.u[st.n - 2], UL);
         x = pop();
         double y = pop();
-        if (w[1] == 'i') return push(y < x ? y : x);
-        if (w[1] == 'a') return push(y > x ? y : x);
+        if (w[1] == 'i') return pushu(y < x ? y : x, 0, nu);
+        if (w[1] == 'a') return pushu(y > x ? y : x, 0, nu);
         if (x == 0) { werrstr("mod: division by zero"); return false; }
-        return push(y - x * floor(y / x));        // as the HP48: the sign of x
+        return pushu(y - x * floor(y / x), 0, nu); // as the HP48: the sign of x
     }
     if (!strcmp(w, "sto") || !strcmp(w, "rcl") || !strcmp(w, "purge")) {
         if (!arg) { werrstr("%s: needs a name after it (%s x)", w, w); return false; }
@@ -1253,13 +1752,16 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
                 return true;
             }
             if (!lookup(name, &i)) { werrstr("purge %s: no such name or program (calc help lists them)", name); return false; }
-            for (; i + 1 < st.nvars; i++) { memcpy(st.name[i], st.name[i + 1], NAME_LEN); st.val[i] = st.val[i + 1]; st.vim[i] = st.vim[i + 1]; }
+            for (; i + 1 < st.nvars; i++) {
+                memcpy(st.name[i], st.name[i + 1], NAME_LEN); memcpy(st.vu[i], st.vu[i + 1], UL);
+                st.val[i] = st.val[i + 1]; st.vim[i] = st.vim[i + 1];
+            }
             st.nvars--;
             return true;
         }
         if (w[0] == 'r') {
             if (!lookup(name, &i)) { werrstr("rcl %s: no such name%s", name, st.nvars ? " (calc help lists them)" : ""); return false; }
-            return pushz(st.val[i], st.vim[i]);
+            return pushu(st.val[i], st.vim[i], st.vu[i]);
         }
         if (!valid_name(name)) { werrstr("sto %s: a name is a letter, then letters or digits, at most %d", arg, NAME_LEN - 1); return false; }
         if (find_prog(name) >= 0) { werrstr("sto %s: that's a program's name (purge %s first)", name, name); return false; }
@@ -1270,6 +1772,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
             i = st.nvars++;
             memcpy(st.name[i], name, strlen(name) + 1);  // valid_name: it fits
         }
+        memcpy(st.vu[i], nu, UL);
         popz(&st.val[i], &st.vim[i]);
         return true;
     }
@@ -1297,7 +1800,7 @@ static int show_prog(char *out, int len, int p)
 // def <name> <words...>   make (or replace) it, and keep it in /fram/calc.prog
 static int def(char **w, int nw, char *out, int outlen)
 {
-    for (int i = 1; i < nw; i++) lower(w[i]);
+    lower_words(w + 1, nw - 1);
     if (nw == 1) {
         if (!nprogs) return snprintf(out, outlen, "no programs yet: def <name> <words...> (calc help)\n");
         int n = 0;
@@ -1374,7 +1877,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     char *w[64];
     int nw = 0;
     for (char *p = strtok(words, " \t\r\n"); p && nw < 64; p = strtok(0, " \t\r\n")) w[nw++] = p;
-    for (int i = 0; i < nw; i++) lower(w[i]);      // DUP, IF: as dup, if; 2.2M stays
+    lower_words(w, nw);                            // DUP, IF: as dup, if; 2.2M and to mV stay
 
     if (nw == 0 && !session) return show(out, outlen, DEPTH);
     if (nw >= 1 && !strcmp(w[0], "def")) {
@@ -1386,9 +1889,9 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
                          st.rad ? "radians" : "degrees", disp_name(), st.ws, st.nvars ? "" : "none yet");
         int col = n - (int)(strrchr(out, '\n') - out) - 1;
         for (int i = 0; i < st.nvars; i++) {               // "g = 9.81, r2 = 1.41421356237", wrapped
-            char one[NAME_LEN + 40];
+            char one[NAME_LEN + 80];
             int k = snprintf(one, sizeof(one), "%s = ", st.name[i]);
-            k += fmtz(one + k, sizeof(one) - k, st.val[i], st.vim[i]);
+            k += fmtu(one + k, sizeof(one) - k, st.val[i], st.vim[i], st.vu[i]);
             if (i > 0) { out[n++] = ','; col++; }
             if (col + 1 + k > 79) { n += snprintf(out + n, outlen - n, "\n      "); col = 6; }
             else if (i > 0) { out[n++] = ' '; col++; }
@@ -1421,11 +1924,14 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     if (session) n = show(out, outlen, 4);
     else if (st.n == 0) n = snprintf(out, outlen, "(stack empty)\n");
     else {
-        n = fmtz(out, outlen, st.s[st.n - 1], st.im[st.n - 1]);
+        n = fmtu(out, outlen, st.s[st.n - 1], st.im[st.n - 1], st.u[st.n - 1]);
         out[n++] = '\n';
     }
     if (!kept) n += snprintf(out + n, outlen - n, "(the stack isn't kept: no /fram)\n");
-    else if (!save()) n += snprintf(out + n, outlen - n, "(the stack isn't kept: %s can't be written)\n", FILE_PATH);
+    else if (!save()) {
+        if (strstr(errstr(), "1 KB")) n += snprintf(out + n, outlen - n, "(the stack isn't kept: %s)\n", errstr());
+        else n += snprintf(out + n, outlen - n, "(the stack isn't kept: %s can't be written)\n", FILE_PATH);
+    }
     return n;
 }
 

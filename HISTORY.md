@@ -145,7 +145,10 @@ King James and the Canisius 2026-12-06, search (`bible -s`) 2026-12-09.
 **help and man** 2026-12-05 (13 man pages by 2026-12-10). **calc**
 (plan2040_ideas `IDEAS.md` 8.3): step 1 2026-12-05, programs (step 2)
 2026-12-06, if and loops (2b) 2026-12-07, at the bench (3a) and complex
-numbers (3b) 2026-12-10. **readings** (`IDEAS.md` 8.6) and the lectionary
+numbers (3b) 2026-12-10, units (4b) 2026-12-19: units before lists and
+vectors, which follow as 4a (Leon: the bench first); `degC` and `degF`
+typed, not `°C` (awkward in minicom); units on numbers only, not on
+vectors; plotting waits for a talk about screens. **readings** (`IDEAS.md` 8.6) and the lectionary
 references in `bible` 2026-12-10; the word search matching inside words
 was Leon's choice on 2026-12-10. **cpu** 2026-12-02, `cpu alpha` alone
 (part 2) the same day.
@@ -1632,3 +1635,13 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `rosary 6` | ok: `'6': a mystery is 1-5` |
 | `rosary glorierijke 4` | ok: the title, `(geen Bijbeltekst: de overlevering van de Kerk)` |
 | `rosary gebeden` | ok: the whole file (2.5 KB, three 9P reads of 1 KB), without its `#` lines |
+
+**2026-12-19, `calc` step 4b: units** (branch `calc4b`, build "calc4b 1" on beta):
+
+| Test | Result |
+|---|---|
+| `calc clear 5_V 2k2_ohm /` | ok: `2.27272727273_mA` |
+| `calc 1_in to mm`, `calc 98.6_degF to degC`, `calc 3_A 2_h *` | ok: `25.4_mm`, `37_degC`, `6_Ah` |
+| `calc 1_m 2_s +` | ok: `+: m and s aren't the same kind of unit (1_m, 2_s)` |
+| `calc help` | ok: the units lines, within 80 columns |
+| power off and on, `calc` | ok: the four levels with their units still there |

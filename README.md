@@ -1387,6 +1387,33 @@ calc> q                         # or exit, or Ctrl-D
   1.8796354942k@-57.8580923647
   ```
 
+- **Units**, after `_`, as the HP48's: `5_V`, `4k7_ohm`, `25.4_mm`,
+  `9.81_m/s^2`, `100+50j_ohm`. About 35 units (`V A ohm W J C F H S Hz N
+  Pa T Wb`, `s min h d`, `m in ft mil L`, `g lb`, `bar psi eV Wh Ah`, `K
+  degC degF mol cd`), the SI letters `p n u m k M G` and `c` in front
+  (`mA`, `kHz`, `uF`, `cm`), joined with `*`, `/` and `^n`. `*` and `/`
+  work the unit out: SI units get a unit of their own with an SI letter
+  (`5_V 2k2_ohm /` is `2.27272727273_mA`), others are written together
+  (`3_A 2_h *` is `6_Ah`, `2_in sq` is `4_in^2`). `+`, `-`, the tests,
+  `min max mod` need the same kind (`1_in 1_mm +` is in inches; `1_m
+  2_s +`: `m and s aren't the same kind of unit`). `to <unit>` converts
+  (temperatures with their offsets; `+` and `-` take them as
+  differences), `base` gives SI base units, `uval` drops the unit. The
+  words with no meaning for a unit say so (`sin: 5_V has a unit (uval
+  drops it)`). The unit is a third part of each level, kept as text
+  (`5=4014000000000000_V` in `/fram/calc`). +12.4 KB flash, +1.1 KB RAM.
+
+  ```
+  beta% calc 5_V 2k2_ohm /
+  2.27272727273_mA
+  beta% calc 1_in to mm
+  25.4_mm
+  beta% calc 98.6_degF to degC
+  37_degC
+  beta% calc 1_mH 1_uF * sqrt 2 pi * * inv        LC resonance
+  5.03292121045_kHz
+  ```
+
   **How the examples work**, word by word (the stack after each word, its
   top at the right; also in `man calc`):
 

@@ -151,6 +151,40 @@ COMPLEX NUMBERS
           calc polar eng                           1.8796354942k@-57.858...
      1.88 kilo-ohm, the current 57.9 degrees ahead of the voltage.
 
+UNITS
+     A number may carry a unit after _, as on the HP48:
+          5_V  4k7_ohm  25.4_mm  9.81_m/s^2  100+50j_ohm  37_degC
+     The units: V A ohm W J C F H S Hz N Pa T Wb, s min h d, m in ft
+     mil L, g lb, bar psi eV Wh Ah, K degC degF mol cd. The SI letters
+     p n u m k M G (and c) go in front: mA kHz uF kohm cm kg mAh kWh.
+     Joined with * and /, a power with ^: m/s^2 kg*m^2 (a/b/c is a/(b c)).
+
+          * /           work the unit out: SI units get a unit of their
+                        own, with an SI letter: 5_V 2k2_ohm / is
+                        2.27272727273_mA, 5_V 2_A * is 10_W; others are
+                        written together: 3_A 2_h * is 6_Ah, 2_in sq is
+                        4_in^2, 1_m 1_s / is 1_m/s; in/mm is a number
+          + -           need the same kind: 1_in 1_mm + is 1.03937007874_in
+                        (in the unit of the first), 1_m 2_s + an error
+          lt ... ne min max mod    the same: 1_in 25.4_mm eq is 1
+          ^ sq sqrt inv 2_m 3 ^ is 8_m^3; 4_m^2 sqrt is 2_m; 2_ms inv
+                        is 500_Hz
+          neg abs re im conj ip fp % sto rcl    keep the unit
+          to <unit>     converts: 1_in to mm is 25.4_mm, 98.6_degF to
+                        degC is 37_degC (the unit after to keeps its case)
+          base          in SI base units: 37_degC base is 310.15_K
+          uval          the number alone: 5_V uval is 5
+
+     degC and degF have an offset: to and base use it, + and - take
+     temperatures as differences (10_degC 5_degC + is 15_degC). The
+     words with no meaning for a unit say so, the stack untouched:
+          calc: sin: 5_V has a unit (uval drops it)
+          calc: to s: m and s aren't the same kind of unit
+          calc: 5_xyz: 'xyz' isn't a unit calc knows (calc help: units)
+     (sin cos tan and their inverses, ln log exp, and or not, the bit
+     words.) At the bench, an LC circuit's resonance:
+          calc 1_mH 1_uF * sqrt 2 pi * * inv      5.03292121045_kHz
+
 PROGRAMS
      Def makes a new word of your own: a program. The words after its
      name are kept, and from then on the name works like sqrt: it takes
@@ -334,7 +368,8 @@ FILES
      /fram/calc.prog  the programs, one per line: name, then its words
      /fram/calc     the angle mode and rect or polar, the word size and
                     display (ws 16 dec), the stack and the names, plain
-                    text (a complex number as its two parts, re,im):
+                    text (a complex number as its two parts, re,im;
+                    a unit after _):
                     each number readable, then '=' and its 64 bits in hex,
                     so it reads back exact. A number typed in by hand,
                     without '=...', works too.
@@ -348,8 +383,9 @@ SOURCE
      prog/calc.cpp, kernel/shell.cpp (calc -i)
 
 BUGS
-     16 levels, 8 names, 32 programs; 8 if/for/while/do open at once;
-     0.5 s a line. Words of 64 bits only up to 53 significant bits (a
+     Units on numbers only, not on hex or bin words; a unit at most 15
+     characters. 16 levels, 8 names, 32 programs; 8 if/for/while/do
+     open at once; 0.5 s a line. Words of 64 bits only up to 53 significant bits (a
      double); word sizes 8, 16, 32, 64 only. The 12th digit shown
      can be 1 off for a number right at a halfway point (about 1 in
      20,000).
