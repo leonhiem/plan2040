@@ -35,6 +35,10 @@ add_compile_options(-Wall
 # The config's sizes, for every file (a header's default applies otherwise).
 add_compile_definitions(${PLAN2040_SIZES})
 
+# calc is the largest program, and only does a word at a time: built for
+# size (44 KB) instead of the release build's speed (-O3: 66 KB).
+set_source_files_properties(prog/calc.cpp PROPERTIES COMPILE_OPTIONS -Os)
+
 # Every file includes from the repo root ("kernel/fs.h", "drivers/...")
 # and gets the board's own "board.h".
 include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${PLAN2040_BOARD_DIR})

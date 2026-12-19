@@ -1907,11 +1907,26 @@ units, else written together: `6_Ah`, `4_in^2`); `+ -`, tests, `min max
 mod` need the same kind; `to <unit>`, `base`, `uval`. The unit is text,
 a third part per level and per name. Also: `/fram/calc` over 1 KB is
 refused in words (a full stack of complex numbers wrote past the
-buffer before). Tests: calctest (75 more checks). +12.4 KB flash
+buffer before). Tests: calctest (72 more checks). +12.4 KB flash
 (estimated 6-8: the -O3 build no longer folds `step()` into `run()`),
 +1.1 KB RAM.
 
-**Open (IDEAS.md 8.3, steps 3-4):** lists and vectors (4a, decided above); plotting on `term`'s screen; a 64-bit integer type if the 53-bit limit is missed. Smaller: the 12th digit is 1 off for a number right at a
+**Step 4a, vectors — built 2026-12-19 (branch `calc4a`):** `[1 2 3]` or
+`[1,2,3]` (the shell takes 15 arguments), the words of numbers on each
+number, `size get put sum mean sdev sort cat dot cross abs pack unpack`.
+A pool of 64 numbers, shared by copies; `/fram/calc.vec`, with a checksum
+per vector in `/fram/calc`. Fixed with it: `calc 0x10` on a board without
+`/fram/calc` (word size 0), `sto stack` (it landed on the stack), a piped
+line over 510 characters was cut without a word. Tests: calctest (86 more
+checks); 72,000 random lines against a model in Python. `calc.cpp` is
+built with `-Os`: the firmware is 4.0 KB smaller than before vectors
+(with `-O3` it would be 18.5 KB larger). +2.6 KB RAM. Build 1 on beta
+stopped the loop of 10,000 turns at 0.5 s: the cost of a word had grown
+with every step, to about 5 times 2b's. Build 2 looks up the word lists
+only when there is a vector, a unit or a complex number: on the PC that
+loop is then within 15% of 2b's, and it passes on beta (2026-12-20).
+
+**Open (IDEAS.md 8.3, steps 3-4):** plotting on `term`'s screen; a 64-bit integer type if the 53-bit limit is missed. Smaller: the 12th digit is 1 off for a number right at a
 halfway point (1 in 20,000), as it scales by a power of 10.
 
 ### 7i. `help <name>` and `man` — built 2026-12-05 (branch `help`)

@@ -110,36 +110,36 @@ ok   % man calc 2   (3698 bytes)
      1.88 kilo-ohm, the current 57.9 degrees ahead of the voltage.
 
 (more: man calc 3)
-ok   % man calc 3   (4046 bytes)
+ok   % man calc 3   (3971 bytes)
 UNITS
      A number may carry a unit after _, as on the HP48:
           5_V  4k7_ohm  25.4_mm  9.81_m/s^2  100+50j_ohm  37_degC
      ...
-     As on the HP48, in a program or on a line (since 2026-12-07):
+     How par works on 1000 470, word by word:
 
 (more: man calc 4)
-ok   % man calc 4   (3085 bytes)
-          if <test> then <words> [else <words>] end
-          <from> <to> for <name> <words> next
-          <from> <to> for <name> <words> <n> step
+ok   % man calc 4   (3534 bytes)
+          word        the stack after it
+          (start)     1000 470
+          over over   1000 470 1000 470
      ...
-     calc 5 fact runs it:
+     calc clear -5 if dup 0 lt then neg end: a number without its sign.
 
 (more: man calc 5)
-ok   % man calc 5   (3829 bytes)
+ok   % man calc 5   (3776 bytes)
           word      what it does                              stack after
-          5         a number                                  5
-          1         the product so far starts at 1            5 1
+          clear     empty the stack                           (empty)
+          -5        a number                                  -5
      ...
-     "(the stack isn't kept: ...)".
+     the top (dup, as the HP48's ENTER key). Q, exit or Ctrl-D: back.
 
 (more: man calc 6)
-ok   % man calc 6   (1141 bytes)
-FILES
-     /fram/calc.prog  the programs, one per line: name, then its words
-     /fram/calc     the angle mode and rect or polar, the word size and
+ok   % man calc 6   (2579 bytes)
+EXAMPLES
+     calc 37.5 36.8 -            0.7: a temperature difference
+     calc 230 0.5 *              115: watts from volts and amps
      ...
-     double); word sizes 8, 16, 32, 64 only. The 12th digit shown
+     sizes 8, 16, 32, 64 only. The 12th digit shown
      can be 1 off for a number right at a halfway point (about 1 in
      20,000).
 ok   % man calc 7   (22 bytes)

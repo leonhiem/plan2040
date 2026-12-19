@@ -20,11 +20,13 @@ void prog_calc_register(void);
 // Two files: "calc" (the stack) and "calc.prog" (the programs, step 2).
 static char file[1100]; static int file_len = -1;      // -1: not there yet
 static char pfile[1100]; static int pfile_len = -1;
+static char vfile[1100]; static int vfile_len = -1;    // the vectors, step 4a
 static bool fram_full;
 static bool which(const char *name, char **f, int **len)
 {
     if (!strcmp(name, "calc")) { *f = file; *len = &file_len; return true; }
     if (!strcmp(name, "calc.prog")) { *f = pfile; *len = &pfile_len; return true; }
+    if (!strcmp(name, "calc.vec")) { *f = vfile; *len = &vfile_len; return true; }
     return false;
 }
 static int f_read(const char *name, char *b, int len)
@@ -547,6 +549,100 @@ int main()
     run("dup dup dup dup dup dup dup dup dup dup dup dup dup", "1.23456789012+1.23456789012j_kg*m^2/s^3\n(the stack isn't kept: /fram/calc would be over 1 KB (drop or clear some levels))\n",
         "clear 1.23456789012+1.23456789012j_kg*m^2/s^3");       // 14 levels: over 1 KB
     run("clear", "(stack empty)\n");
+    printf("-- step 4a (2026-12-19): vectors\n");
+    run("clear", "(stack empty)\n");
+    run("clear [36.8 37.0 37.4] mean", "37.0666666667\n");
+    run("clear [1,2,3] 10 *", "[10 20 30]\n");
+    run("clear [1 2 3] [4 5 6] +", "[5 7 9]\n");
+    run("clear [1 2 3] [4 5 6] dot", "32\n");
+    run("clear [3 4] abs", "5\n");
+    run("clear [1 4 9] sqrt", "[1 2 3]\n");
+    run("clear [1 2] [3] cat", "[1 2 3]\n");
+    run("clear 10 [1 2 4] /", "[10 5 2.5]\n");
+    run("clear [1 2 3] 2 ^", "[1 4 9]\n");
+    run("clear [-4 4] sqrt", "[2j 2]\n");
+    run("clear [1+2j 3] 1j *", "[-2+1j 3j]\n");
+    run("clear [1 2 3] [3 4] +", "calc: +: vectors of 3 and 2 numbers: must be the same\n");
+    run("clear [1 2 3] size", "3\n");
+    run("clear [1 2 3] 2 get", "2\n");
+    run("clear [1 2 3] 4 get", "calc: get: 4: the vector's numbers are 1 to 3\n");
+    run("clear [1 2 3] 2 9 put", "[1 9 3]\n");
+    run("clear [3 1 2] dup sort -", "[2 -1 -1]\n");
+    run("clear [1 2 3 4] sdev", "1.29099444874\n");
+    run("clear [1] sdev", "calc: sdev: needs two numbers or more\n");
+    run("clear [1 0 0] [0 1 0] cross", "[0 0 1]\n");
+    run("clear [1 2 3] [4 5 6] cross", "[-3 6 -3]\n");
+    run("clear [1 2] [4 5 6] cross", "calc: cross: vectors of 3 numbers, not 2 and 3\n");
+    run("clear 1 2 3 3 pack", "[1 2 3]\n");
+    run("unpack", "3\n");
+    run("pack", "[1 2 3]\n");
+    run("clear 1 2 5 pack", "calc: pack: 5 numbers, the stack has 2 under it\n");
+    run("clear 5 size", "calc: size: needs a vector ([1 2 3]), not 5\n");
+    run("clear [1 2] sto v 3 rcl v rcl v *", "[1 4]\n");
+    printf("%.*s--\n%.*s", file_len, file, vfile_len < 0 ? 0 : vfile_len, vfile);
+    run("", "2:  3\n1:  [1 4]\n");
+    run("rcl v + 0.1 *", "[0.2 0.6]\n");
+    run("", "2:  3\n1:  [0.2 0.6]\n");
+    printf("%.*s--\n%.*s", file_len, file, vfile_len < 0 ? 0 : vfile_len, vfile);
+    run("purge v clear", "(stack empty)\n");
+    printf("%.*s--\n%.*s", file_len, file, vfile_len < 0 ? 0 : vfile_len, vfile);
+    run("clear [1 2] 5_V *", "calc: *: 5_V: units go on numbers, not on vectors (uval drops it)\n");
+    run("clear [1_V 2]", "calc: [: 1_V: units go on numbers, not in a vector\n");
+    run("clear [1 2]_V", "calc: ]_v: units go on numbers, not on a vector\n");
+    run("clear [1 dup]", "calc: [: 'dup' isn't a number (3 pack: a vector of the top 3)\n");
+    run("clear [[1 2] 3]", "calc: [: a vector holds numbers, not vectors (no matrices)\n");
+    run("clear [1 2", "calc: '[' without ']'\n");
+    run("clear 1 ]", "calc: ']' without '[' before it\n");
+    run("clear []", "calc: []: a vector has at least one number\n");
+    run("clear [1 2] if 1 then 2 end", "2\n");
+    run("clear [1 2] 3 lt", "calc: lt: not for a vector (of 2 numbers)\n");
+    run("clear [1 2] [1 2] eq", "1\n");
+    run("clear [1 2] 3 ne", "1\n");
+    run("clear [1 2] to mm", "calc: to: not for a vector (of 2 numbers)\n");
+    run("clear [1 2] 3 swap 4 rot over", "4\n");
+    run("clear [0 30 90] sin", "[0 0.5 1]\n");
+    run("clear [1 0] inv", "calc: inv: 1/0, division by zero\n");
+    run("clear [3 4] [0 1] r2c", "[3 4+1j]\n");
+    run("clear [1.5 -2.5] neg ip", "[-1 2]\n");
+    run("clear hex [0x10 200 -1]", "[0x10 0xc8 0xffff]\n");
+    run("dec clear [4k7 2M] eng", "[4.7k 2M]\n");
+    run("dec clear 1 [2 3] cat 4 cat", "[1 2 3 4]\n");
+    run("def avg dup sum swap size /", "avg      dup sum swap size /\n");
+    run("clear [1 2 6] avg", "3\n");
+    run("def w [1 2.2M 3] sum", "w        [ 1 2.2M 3 ] sum\n");
+    run("w", "2200004\n");
+    run("def x [1 2", "calc: def x: '[' without ']'\n");
+    run("clear [1] 2 64 for i i cat next", "[1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29\n 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55\n 56 57 58 59 60 61 62 63 64]\n");
+    run("clear [1 2] [3 4] 1 5 for i over cat next size", "12\n");
+    run("clear [1 2 3] 3 / dup", "[0.333333333333 0.666666666667 1]\n");
+    printf("%.*s--\n%.*s", file_len, file, vfile_len < 0 ? 0 : vfile_len, vfile);
+    vfile[0] = '7';   // calc.vec isn't the one /fram/calc names: said, not used
+    run("", "(stack empty)\n(2 vectors lost: /fram/calc.vec doesn't match /fram/calc)\n");
+    run("1", "1\n(2 vectors lost: /fram/calc.vec doesn't match /fram/calc)\n");
+    printf("%.*s--\n%.*s", file_len, file, vfile_len < 0 ? 0 : vfile_len, vfile);
+    run("clear [1 2 3] sum", "6\n");
+    run("clear 1 2 cat -1 cat", "[1 2 -1]\n");
+    run("-s|[1 2 3] 2 *", "2:  [1 2 -1]\n1:  [2 4 6]\n");
+    run("-s|", "3:  [1 2 -1]\n2:  [2 4 6]\n1:  [2 4 6]\n");
+    run("1 +", "[3 5 7]\n");
+    run("size", "3\n", "[5 6 7]");
+    run("clear [1 2 3] 2 min", "[1 2 2]\n");
+    run("clear 5_V [1 2] 1 get", "1\n");
+    run("clear 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 size", "calc: size: needs a vector ([1 2 3]), not 16\n");
+    run("[1 2] clear 0 pack", "calc: pack: 0: how many numbers? 1 or more\n");
+    run("clear [1e999]", "calc: [: 1e999 is too large\n");
+    run("clear [0 1 0.1+0.2j] neg", "[0 -1 -0.1-0.2j]\n");
+    run("", "1:  [0 -1 -0.1-0.2j]\n");
+    run("clear [1] 2 64 for i i cat next 7 /", "[0.142857142857 0.285714285714 0.428571428571 0.571428571429 0.714285714286\n 0.857142857143 1 1.14285714286 1.28571428571 1.42857142857 1.57142857143\n 1.71428571429 1.85714285714 2 2.14285714286 2.28571428571 2.42857142857\n 2.57142857143 2.71428571429 2.85714285714 3 3.14285714286 3.28571428571\n 3.42857142857 3.57142857143 3.71428571429 3.85714285714 4 4.14285714286\n 4.28571428571 4.42857142857 4.57142857143 4.71428571429 4.85714285714 5\n 5.14285714286 5.28571428571 5.42857142857 5.57142857143 5.71428571429\n 5.85714285714 6 6.14285714286 6.28571428571 6.42857142857 6.57142857143\n 6.71428571429 6.85714285714 7 7.14285714286 7.28571428571 7.42857142857\n 7.57142857143 7.71428571429 7.85714285714 8 8.14285714286 8.28571428571\n 8.42857142857 8.57142857143 8.71428571429 8.85714285714 9 9.14285714286]\n");
+    run("sum", "297.142857143\n");
+    run("clear [1] 2 64 for i i cat next dup * sum", "89440\n");
+    run("clear [1] 2 64 for i i cat next dup sq", "calc: sq: no room for 64 numbers more: 64 of 64 in use (all vectors together)\n");
+    run("clear [1] 2 65 for i i cat next", "calc: cat: no room for 1 numbers more: 64 of 64 in use (all vectors together)\n");
+    run("5 sto stack", "calc: sto stack: that's a word of calc's own\n");
+    run("purge avg purge w clear", "(stack empty)\n");
+    file_len = -1;
+    run("0x10", "0x10   16\n");                    // a new board: ws 16
+    run("dec clear", "(stack empty)\n");
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails != 0;
 }

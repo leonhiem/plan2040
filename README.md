@@ -1414,6 +1414,30 @@ calc> q                         # or exit, or Ctrl-D
   5.03292121045_kHz
   ```
 
+- **Vectors**, `[1 2 3]`: one type for lists and vectors, worked number
+  by number. `+ - * / ^ %`, `mod min max` take two of the same length or
+  one and a plain number (`[1 2 3] 10 *`); `sqrt`, `sin`, `neg` and the
+  other words of one number go over each. `size sum mean sdev sort`,
+  `cat` (joins), `dot cross`, `abs` (the length: `[3 4] abs` is 5), `2
+  get`, `2 9 put` (the second becomes 9), `1 2 3 3 pack` and `unpack`.
+  `eq` and `ne` compare whole vectors. Complex numbers may be in them,
+  units not, nor vectors (no matrices). The shell takes 15 arguments, so
+  `[1,2,3]` works too. At most 64 numbers in all vectors together, kept
+  in `/fram/calc.vec`; `/fram/calc` names them by line, length and a
+  checksum (`[1:3:5f2a]`), so after a power cut between the two writes a
+  vector is reported lost, never wrong. +2.6 KB RAM.
+
+  ```
+  beta% calc [36.8 37.0 37.4] mean
+  37.0666666667
+  beta% calc [1,4,9] sqrt
+  [1 2 3]
+  beta% calc def avg dup sum swap size /
+  ```
+
+`prog/calc.cpp` is built for size (`-Os`, `CMakeLists.txt`): 44 KB of
+flash, 66 KB with the release build's `-O3`.
+
   **How the examples work**, word by word (the stack after each word, its
   top at the right; also in `man calc`):
 

@@ -148,7 +148,10 @@ King James and the Canisius 2026-12-06, search (`bible -s`) 2026-12-09.
 numbers (3b) 2026-12-10, units (4b) 2026-12-19: units before lists and
 vectors, which follow as 4a (Leon: the bench first); `degC` and `degF`
 typed, not `°C` (awkward in minicom); units on numbers only, not on
-vectors; plotting waits for a talk about screens. **readings** (`IDEAS.md` 8.6) and the lectionary
+vectors; plotting waits for a talk about screens. Vectors (4a) 2026-12-19:
+one type, `cat` joins (the HP48's `+` joins lists but adds vectors), no
+matrices; `calc.cpp` built with `-Os` from then on, which saved 22.7 KB,
+more than units or vectors cost. **readings** (`IDEAS.md` 8.6) and the lectionary
 references in `bible` 2026-12-10; the word search matching inside words
 was Leon's choice on 2026-12-10. **cpu** 2026-12-02, `cpu alpha` alone
 (part 2) the same day.
@@ -1645,3 +1648,16 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `calc 1_m 2_s +` | ok: `+: m and s aren't the same kind of unit (1_m, 2_s)` |
 | `calc help` | ok: the units lines, within 80 columns |
 | power off and on, `calc` | ok: the four levels with their units still there |
+
+**2026-12-20, `calc` step 4a: vectors** (branch `calc4a`, builds "calc4a 1" and "calc4a 2" on beta):
+
+| Test | Result |
+|---|---|
+| `calc clear [36.8 37.0 37.4] mean` | ok: `37.0666666667` (build 1) |
+| `calc [1,2,3] 7 /` | ok: `[0.142857142857 0.285714285714 0.428571428571]` (build 1) |
+| `calc [1 2] [3] cat sto v`, `calc rcl v [4 5 6] dot` | ok: 32 (build 1) |
+| `calc [1 2] [1 2 3] +` | ok: `+: vectors of 2 and 3 numbers: must be the same` (build 1) |
+| `cat /fram/calc.vec` | ok: the three sevenths as `:` and 11 characters each, `1 2 3` as typed (build 1) |
+| `calc 0 1 10000 for n n + next` | build 1: stopped after 0.5 s (the word lists were searched for every word); build 2 ok: 50005000 |
+| `calc 0 1 10000 for n n sq + next` | stopped after 0.5 s, the stack unchanged: 40,000 words are too many for a line (build 2) |
+| power off and on, `calc`, `calc rcl v` | ok: the six levels, vectors and all, and `[1 2 3]` (build 2) |

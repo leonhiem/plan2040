@@ -61,6 +61,10 @@
  * is A), + - and the tests need the same kind (1_in 1_mm + is in inches),
  * `to <unit>` converts, `base` gives SI base units, `uval` drops it.
  *
+ * Vectors (step 4a, 2026-12-19): [1 2 3], at most 64 numbers in all of
+ * them, in a pool of their own; /fram/calc names them ([1:3:5f2a]), the
+ * numbers are in /fram/calc.vec.
+ *
  * double (IEEE 754, ~16 digits; the RP2040 in software, fast enough by
  * far), shown with 12 significant digits as the HP48 shows them. Not
  * with printf: the Pico SDK's own printf (pico_printf) gives at most 9
@@ -81,12 +85,15 @@
 
 #define FILE_PATH "/fram/calc"
 #define PROG_PATH "/fram/calc.prog"
+#define VEC_PATH  "/fram/calc.vec"
 #define NPROGS    32             // programs (the file: at most 1 KB)
 #define DEEP      8              // a program using a program using ...: levels
 #define LIMIT_US  500000         // a line runs at most 0.5 s (Leon, 2026-12-07)
 #define NCTL      8              // if/for/while/do open at once, all programs together
 #define DEPTH     16             // stack levels
 #define NVARS     8              // sto names
+#define POOL      64             // numbers in all vectors together
+#define NWORDS    128            // words on a line, [ and ] counted
 #define NAME_LEN  12
 #define UL        16             // a unit as text, at most 15 characters (kg*m^2/s^3/A)
 
@@ -104,9 +111,17 @@ typedef struct {
     int ws;                      // the word size for hex and bin: 8, 16, 32 or 64
     char u[DEPTH][UL];           // each level's unit (step 4b): "" for a plain number
     char vu[NVARS][UL];          // the stored numbers' units
+    // Vectors (step 4a): their numbers in one pool. A level with vl other
+    // than 0 is a vector of vl numbers, s[] then where it starts in the
+    // pool; dup and rcl share the numbers, gc() closes the holes.
+    unsigned char vl[DEPTH], vvl[NVARS];
+    double pre[POOL], pim[POOL];
+    int npool;
 } State;
 
-static State st, saved;          // static: ~1 KB, off the task's stack
+static State st, saved;          // static: ~2 KB, off the task's stack
+static bool had_vec;             // /fram/calc.vec is there
+static int lost;                 // vectors /fram/calc names that calc.vec doesn't have
 static bool kept;                // the file could be read (or didn't exist yet)
 static char buf[1024];           // /fram/calc's text, read or written (at most 1 KB a file)
 
@@ -530,6 +545,32 @@ static int fmtu(char *out, int len, double re, double im, const char *u)
     return n + snprintf(out + n, len - n, "_%s", u);
 }
 
+// A number or a vector ([1 2 3]; hex and bin: the bits only). A long one
+// goes on on a next line, ind + 1 spaces in; one that doesn't fit in len
+// ends in "...]".
+static int fmtl(char *out, int len, double re, double im, const char *u, int vl, int ind)
+{
+    if (!vl) return fmtu(out, len, re, im, u);
+    int n = 0, col = ind + 1;
+    out[n++] = '[';
+    for (int i = 0; i < vl; i++) {
+        char t[160];
+        int k = fmtz(t, sizeof(t), st.pre[(int)re + i], st.pim[(int)re + i]);
+        char *more = strstr(t, "   ");             // hex: "0xff38   65336   -200"
+        if (more) { *more = '\0'; k = (int)(more - t); }
+        if (n + k + ind + 10 > len) { n += snprintf(out + n, len - n, " ..."); break; }
+        if (i > 0) {
+            if (col + 2 + k > 79) { n += snprintf(out + n, len - n, "\n%*s", ind + 1, ""); col = ind + 1; }
+            else { out[n++] = ' '; col++; }
+        }
+        memcpy(out + n, t, k);
+        n += k; col += k;
+    }
+    out[n++] = ']';
+    out[n] = '\0';
+    return n;
+}
+
 // A level, unit and all, for an error text (two at a time).
 static const char *stru(int i)
 {
@@ -587,10 +628,95 @@ static char *get_unit(char *e, char *u)
     return e;
 }
 
+static unsigned vsum(int off, int len);
+
+// "[1:3:5f2a]" in /fram/calc: the vector of calc.vec's line 1, if it is
+// the one that was meant; *s: past it.
+static bool get_vec(char **s, double *off, unsigned char *vl, const int *at, const int *vn, int nvec)
+{
+    int line = 0, len = 0;
+    unsigned sum = 0;
+    sscanf(*s, "[%d:%d:%x]", &line, &len, &sum);
+    char *e = strchr(*s, ' ');
+    *s = e ? e : *s + strlen(*s);
+    if (line < 1 || line > nvec || len < 1 || vn[line - 1] != len || vsum(at[line - 1], len) != sum) { lost++; return false; }
+    *off = at[line - 1];
+    *vl = (unsigned char)len;
+    return true;
+}
+
+// The other way; *s: past it. False if there is none.
+static bool get_short(char **s, double *v)
+{
+    char *e;
+    if (**s != ':') {
+        *v = strtod(*s, &e);
+        if (e == *s) return false;
+        *s = e;
+        return true;
+    }
+    uint64_t b = 0;
+    e = *s + 1;
+    for (int i = 0; i < 11; i++, e++) {
+        if (*e < '0' || *e >= '0' + 64) return false;
+        b = b << 6 | (uint64_t)(*e - '0');
+    }
+    memcpy(v, &b, sizeof(b));
+    *s = e;
+    return true;
+}
+
+// A vector's numbers as 16 bits: /fram/calc names a vector by its line in
+// calc.vec, its length and this, so a power cut between writing the two
+// files can't give it other numbers.
+static unsigned vsum(int off, int len)
+{
+    unsigned h = 0;
+    for (int i = 0; i < len; i++) {
+        double v[2] = {st.pre[off + i] + 0.0, st.pim[off + i] + 0.0};   // -0: as 0, as it's written
+        unsigned char b[sizeof(v)];
+        memcpy(b, v, sizeof(v));
+        for (unsigned char c : b) h = (h * 31 + c) & 0xffff;
+    }
+    return h;
+}
+
+// /fram/calc.vec: a vector per line, "36.8 37 :3j0TO5VMnN_ 1,2" (put_short());
+// re,im. Into the pool; at[], n[]: where each line's vector is. The lines returned.
+static int load_vecs(int *at, int *n)
+{
+    had_vec = false;
+    int fd = fs_open(VEC_PATH);
+    if (fd < 0) return 0;
+    had_vec = true;
+    int len = fs_read(fd, buf, sizeof(buf) - 1);
+    fs_close(fd);
+    if (len < 0) return 0;
+    buf[len] = '\0';
+    int k = 0;
+    for (char *line = strtok(buf, "\n"); line && k < DEPTH + NVARS; line = strtok(0, "\n"), k++) {
+        at[k] = st.npool;
+        while (st.npool < POOL) {
+            while (*line == ' ') line++;
+            if (!get_short(&line, &st.pre[st.npool])) break;
+            st.pim[st.npool] = 0;
+            if (*line == ',' && (line++, !get_short(&line, &st.pim[st.npool]))) break;
+            st.npool++;
+        }
+        n[k] = st.npool - at[k];
+    }
+    return k;
+}
+
 static void load(void)
 {
     memset(&st, 0, sizeof(st));
+    st.ws = 16;                                    // Leon, 2026-12-10: most registers
+    st.disp = 'd';
     kept = true;
+    lost = 0;
+    int at[DEPTH + NVARS], vn[DEPTH + NVARS];
+    int nvec = load_vecs(at, vn);
     int fd = fs_open(FILE_PATH);
     if (fd < 0) {                                  // not there yet: fine, if /fram is
         int fr, total;
@@ -615,7 +741,13 @@ static void load(void)
         }
         else if (!strcmp(key, "stack")) {
             char *e;
-            while (st.n < DEPTH && get(rest, &st.s[st.n], &e)) {   // 3=..,4=..: 3+4j
+            while (st.n < DEPTH) {                 // 3=..,4=..: 3+4j; [1:3:5f2a]: calc.vec's line 1
+                while (*rest == ' ') rest++;
+                if (*rest == '[') {
+                    if (get_vec(&rest, &st.s[st.n], &st.vl[st.n], at, vn, nvec)) st.n++;
+                    continue;
+                }
+                if (!get(rest, &st.s[st.n], &e)) break;
                 st.im[st.n] = 0;
                 if (*e == ',' && !get(e + 1, &st.im[st.n], &e)) st.im[st.n] = 0;
                 e = get_unit(e, st.u[st.n]);
@@ -625,7 +757,9 @@ static void load(void)
         } else if (st.nvars < NVARS) {
             char *e;
             memcpy(st.name[st.nvars], key, sizeof(key));
-            if (get(rest, &st.val[st.nvars], &e)) {
+            if (*rest == '[') {
+                if (get_vec(&rest, &st.val[st.nvars], &st.vvl[st.nvars], at, vn, nvec)) st.nvars++;
+            } else if (get(rest, &st.val[st.nvars], &e)) {
                 st.vim[st.nvars] = 0;
                 if (*e == ',' && !get(e + 1, &st.vim[st.nvars], &e)) st.vim[st.nvars] = 0;
                 get_unit(e, st.vu[st.nvars]);
@@ -633,8 +767,6 @@ static void load(void)
             }
         }
     }
-    if (!st.ws) st.ws = 16;                        // Leon, 2026-12-10: most registers
-    if (!st.disp) st.disp = 'd';
 }
 
 static const char *disp_name(void)
@@ -709,32 +841,106 @@ static int find_prog(const char *name)
     return -1;
 }
 
-// Writes the file; false (errstr says why) if it can't.
-static bool save(void)
+// The vectors for calc.vec, each once (levels may share one): off[] where
+// each is in the pool, len[]; a line per vector. How many.
+static int vec_list(int *off, int *len)
+{
+    int k = 0;
+    for (int i = 0; i < st.n + st.nvars; i++) {
+        int vl = i < st.n ? st.vl[i] : st.vvl[i - st.n];
+        if (!vl) continue;
+        int o = (int)(i < st.n ? st.s[i] : st.val[i - st.n]), j = 0;
+        while (j < k && off[j] != o) j++;
+        if (j == k) { off[k] = o; len[k++] = vl; }
+    }
+    return k;
+}
+
+// A number, or a vector by its line, into buf at n; the new n.
+static int put_level(int n, double re, double im, const char *u, int vl, const int *off, int nvec)
+{
+    if (vl) {
+        int j = 0;
+        while (j < nvec && off[j] != (int)re) j++;
+        return n + snprintf(buf + n, sizeof(buf) - n, "[%d:%d:%x]", j + 1, vl, vsum((int)re, vl));
+    }
+    n += put(buf + n, sizeof(buf) - n, re);
+    if (im != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, im); }
+    if (u[0]) n += snprintf(buf + n, sizeof(buf) - n, "_%s", u);
+    return n;
+}
+
+// /fram/calc's text into buf; its length, -1 (errstr) if it's over 1 KB.
+static int stack_text(const int *off, int nvec)
 {
     int n = snprintf(buf, sizeof(buf), "angle %s %s\nws %d %s\nstack", st.rad ? "rad" : "deg",
                      st.polar ? "polar" : "rect", st.ws, disp_name());
     for (int i = 0; i < st.n; i++) {               // a level: at most ~90 characters
-        if (n > (int)sizeof(buf) - 100) { werrstr("%s would be over 1 KB (drop or clear some levels)", FILE_PATH); return false; }
+        if (n > (int)sizeof(buf) - 100) { werrstr("%s would be over 1 KB (drop or clear some levels)", FILE_PATH); return -1; }
         buf[n++] = ' ';
-        n += put(buf + n, sizeof(buf) - n, st.s[i]);
-        if (st.im[i] != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, st.im[i]); }
-        if (st.u[i][0]) n += snprintf(buf + n, sizeof(buf) - n, "_%s", st.u[i]);
+        n = put_level(n, st.s[i], st.im[i], st.u[i], st.vl[i], off, nvec);
     }
     buf[n++] = '\n';
     for (int i = 0; i < st.nvars; i++) {
-        if (n > (int)sizeof(buf) - 100) { werrstr("%s would be over 1 KB (purge a name)", FILE_PATH); return false; }
+        if (n > (int)sizeof(buf) - 112) { werrstr("%s would be over 1 KB (purge a name)", FILE_PATH); return -1; }
         n += snprintf(buf + n, sizeof(buf) - n, "%s ", st.name[i]);
-        n += put(buf + n, sizeof(buf) - n, st.val[i]);
-        if (st.vim[i] != 0) { buf[n++] = ','; n += put(buf + n, sizeof(buf) - n, st.vim[i]); }
-        if (st.vu[i][0]) n += snprintf(buf + n, sizeof(buf) - n, "_%s", st.vu[i]);
+        n = put_level(n, st.val[i], st.vim[i], st.vu[i], st.vvl[i], off, nvec);
         buf[n++] = '\n';
     }
-    int fd = fs_open(FILE_PATH, FS_CREATE);
+    return n;
+}
+
+// One part of a vector's number: as it reads if that's exact and at most
+// 12 characters, else ':' and its 64 bits, 6 in each of 11 characters
+// ('0' + 6 bits). So 64 numbers always fit in the file.
+static int put_short(char *out, int len, double v)
+{
+    char t[32];
+    if (num(t, sizeof(t), v) <= 12 && strtod(t, 0) == v) return snprintf(out, len, "%s", t);
+    uint64_t b;
+    memcpy(&b, &v, sizeof(b));
+    t[0] = ':';
+    for (int i = 11; i > 0; i--, b >>= 6) t[i] = (char)('0' + (b & 63));
+    t[12] = '\0';
+    return snprintf(out, len, "%s", t);
+}
+
+// calc.vec's text into buf, as stack_text().
+static int vec_text(const int *off, const int *len, int nvec)
+{
+    int n = 0;
+    for (int j = 0; j < nvec; j++)
+        for (int i = 0; i < len[j]; i++) {
+            if (n > (int)sizeof(buf) - 50) { werrstr("%s would be over 1 KB (drop a vector)", VEC_PATH); return -1; }
+            n += put_short(buf + n, sizeof(buf) - n, st.pre[off[j] + i]);
+            if (st.pim[off[j] + i] != 0) { buf[n++] = ','; n += put_short(buf + n, sizeof(buf) - n, st.pim[off[j] + i]); }
+            buf[n++] = i + 1 < len[j] ? ' ' : '\n';
+        }
+    return n;
+}
+
+static bool write_file(const char *path, int n)
+{
+    int fd = fs_open(path, FS_CREATE);
     if (fd < 0) return false;
     int w = fs_write(fd, buf, n);
     fs_close(fd);
     return w == n;
+}
+
+// Writes the files; false (errstr says why) if it can't. Both must fit
+// before one is written.
+static bool save(void)
+{
+    int off[DEPTH + NVARS], len[DEPTH + NVARS], n;
+    int nvec = vec_list(off, len);
+    if (nvec) {
+        if (stack_text(off, nvec) < 0 || (n = vec_text(off, len, nvec)) < 0) return false;
+        if (!write_file(VEC_PATH, n)) return false;
+    }
+    if ((n = stack_text(off, nvec)) < 0 || !write_file(FILE_PATH, n)) return false;
+    if (!nvec && had_vec) fs_remove(VEC_PATH);     // left over: harmless
+    return true;
 }
 
 // ---- showing the stack ----
@@ -746,7 +952,7 @@ static int show(char *out, int len, int levels)
     int n = 0, from = st.n > levels ? st.n - levels : 0;
     for (int i = from; i < st.n && n < len - 140; i++) {
         n += snprintf(out + n, len - n, "%d:  ", st.n - i);
-        n += fmtu(out + n, len - n, st.s[i], st.im[i], st.u[i]);
+        n += fmtl(out + n, len - n - 100 * (st.n - i), st.s[i], st.im[i], st.u[i], st.vl[i], 4);   // room for the levels after it
         out[n++] = '\n';
     }
     return n;
@@ -769,6 +975,7 @@ static bool pushz(double re, double im)
     if (!std::isfinite(re) || !std::isfinite(im)) { werrstr("%s: no result (too large, or not a number)", word); return false; }
     st.s[st.n] = re;
     st.im[st.n] = im;
+    st.vl[st.n] = 0;
     st.u[st.n++][0] = '\0';
     return true;
 }
@@ -776,8 +983,33 @@ static bool pushz(double re, double im)
 static bool push(double v) { return pushz(v, 0); }
 
 // The top level's unit (step 4b): the result just pushed gets it.
-static bool setu(const char *u) { snprintf(st.u[st.n - 1], UL, "%s", u); return true; }
+// (By hand: snprintf for every number, mostly without one, slowed loops.)
+static bool setu(const char *u)
+{
+    char *to = st.u[st.n - 1];
+    int i = 0;
+    for (; u[i] && i < UL - 1; i++) to[i] = u[i];
+    to[i] = '\0';
+    return true;
+}
 static bool pushu(double re, double im, const char *u) { return pushz(re, im) && setu(u); }
+
+// A vector of len numbers, from off in the pool on.
+static bool pushv(int off, int len)
+{
+    if (!pushz(off, 0)) return false;
+    st.vl[st.n - 1] = (unsigned char)len;
+    return true;
+}
+
+// A copy of level index i on top: unit, vector and all.
+static bool pushl(int i)
+{
+    if (!pushz(st.s[i], st.im[i])) return false;
+    memcpy(st.u[st.n - 1], st.u[i], UL);
+    st.vl[st.n - 1] = st.vl[i];
+    return true;
+}
 
 // Two levels change places, unit and all.
 static void swapl(int i, int j)
@@ -786,6 +1018,7 @@ static void swapl(int i, int j)
     t = st.im[i]; st.im[i] = st.im[j]; st.im[j] = t;
     char u[UL];
     memcpy(u, st.u[i], UL); memcpy(st.u[i], st.u[j], UL); memcpy(st.u[j], u, UL);
+    unsigned char l = st.vl[i]; st.vl[i] = st.vl[j]; st.vl[j] = l;
 }
 
 // The words that take plain numbers only: false (errstr) if one of the
@@ -1182,6 +1415,8 @@ static const char *const builtins[] = {
     "rect", "polar", "re", "im", "conj", "arg", "r2c", "c2r", "p2c",
     // step 4b
     "to", "base", "uval",
+    // step 4a
+    "[", "]", "size", "get", "put", "sum", "mean", "sdev", "sort", "cat", "dot", "cross", "pack", "unpack",
 };
 
 static bool builtin(const char *w)
@@ -1227,6 +1462,9 @@ static const char help[] =
     "            V A ohm W J C F H S Hz N Pa T Wb  s min h d  m in ft mil L  g lb\n"
     "            bar psi eV Wh Ah  K degC degF mol cd; p n u m k M G c in front\n"
     "            (mA kHz uF cm); joined: m/s^2 kg*m^2; + - need the same kind\n"
+    "vectors     [1 2 3] or [1,2,3]: + sqrt ... on each number ([1 2 3] 10 *);\n"
+    "            size sum mean sdev sort cat (joins) dot cross abs (the length);\n"
+    "            2 get; 2 9 put (the 2nd: 9); 1 2 3 3 pack, unpack: back\n"
     "\n"
     "memory: 8 numbers, each under a name you choose (a letter, then letters\n"
     "or digits, at most 11). sto <name> takes the top number and keeps it,\n"
@@ -1246,7 +1484,6 @@ static const char help[] =
     "  calc def par over over * rot rot + /     two resistors in parallel\n"
     "  calc 1000 470 par                        319.727891156\n"
     "  calc def fact 1 swap 1 swap for i i * next   5 fact: 120 (i: the counter)\n"
-    "  calc def gcd while dup 0 ne repeat swap over mod end drop   12 18 gcd: 6\n"
     "\n"
     "calc -i: a session; lines as above, the stack shown after each one;\n"
     "an empty line copies the top (dup); q or Ctrl-D: back to the prompt.\n";
@@ -1255,7 +1492,8 @@ static bool step(const char *in, const char *arg, bool *used, int depth);
 
 // ---- if and loops (step 2b) ----
 
-static bool is(const char *w, const char *a) { return !strcmp(w, a); }
+// (the first letter first: a loop asks this dozens of times a word)
+static bool is(const char *w, const char *a) { return *w == *a && !strcmp(w, a); }
 static bool named(const char *w) { return is(w, "sto") || is(w, "rcl") || is(w, "purge") || is(w, "for") || is(w, "ws") || is(w, "to"); }
 
 // The words of a line or a program in lower case (DUP: dup), but a
@@ -1281,6 +1519,25 @@ static const char *skip(const char *p, const char *lim, const char *a, const cha
         if (named(p)) p = after(p);                // its name isn't a word
     }
     return lim;
+}
+
+// A vector's words from w[k], its "[", on: where its "]" is, 0 (errstr)
+// if something other than numbers is inside.
+static int check_vec(char **w, int nw, int k)
+{
+    int from = k;
+    for (k++; k < nw && !is(w[k], "]"); k++) {
+        double v, vi;
+        char u[UL];
+        if (is(w[k], "[")) { werrstr("[: a vector holds numbers, not vectors (no matrices)"); return 0; }
+        int r = numu(w[k], &v, &vi, u);            // -1: run() says why (ws may change before it)
+        if (r == 0) { werrstr("[: '%s' isn't a number (3 pack: a vector of the top 3)", w[k]); return 0; }
+        if (r > 0 && u[0]) { werrstr("[: %s: units go on numbers, not in a vector", w[k]); return 0; }
+    }
+    if (k == nw) { werrstr("'[' without ']'"); return 0; }
+    if (k == from + 1) { werrstr("[]: a vector has at least one number"); return 0; }
+    if (k + 1 < nw && w[k + 1][0] == '_') { werrstr("]%s: units go on numbers, not on a vector", w[k + 1]); return 0; }
+    return k;
 }
 
 // The structure of a line's or a program's words, before any is done:
@@ -1324,6 +1581,8 @@ static bool check(char **w, int nw, const char *prog_name)
         else if (is(x, "until"))  { if (top == 'd') { open[n - 1].type = 'u'; continue; } misplaced = "until"; }
         else if (is(x, "end"))    { if (top == 't' || top == 'e' || top == 'r' || top == 'u') { n--; continue; } misplaced = "end"; }
         else if (is(x, "next") || is(x, "step")) { if (top == 'f') { n--; continue; } misplaced = x[0] == 'n' ? "next" : "step"; }
+        if (is(x, "[")) { if (!(k = check_vec(w, nw, k))) return false; continue; }
+        if (is(x, "]")) { werrstr("']' without '[' before it"); return false; }
         if (misplaced) {
             if (!top) {
                 static const char *const opener[][2] = {{"then", "if"}, {"else", "if ... then"}, {"repeat", "while"},
@@ -1375,6 +1634,308 @@ static bool in_time(void)
 
 static bool step(const char *in, const char *arg, bool *used, int depth);
 
+// ---- step 4a: vectors (2026-12-19) ----
+// [1 2 3]: one type for lists and vectors, worked number by number (Leon:
+// the HP48's + joins two lists but adds two vectors; here cat joins).
+
+// The top k levels are numbers; false (errstr) if one is a vector.
+static bool novec(int k)
+{
+    for (int i = st.n - k; i < st.n; i++)
+        if (i >= 0 && st.vl[i]) { werrstr("%s: not for a vector (of %d numbers)", word, st.vl[i]); return false; }
+    return true;
+}
+
+static bool needvec(int i)
+{
+    if (st.vl[i]) return true;
+    werrstr("%s: needs a vector ([1 2 3]), not %s", word, stru(i));
+    return false;
+}
+
+// The vectors still on the stack or under a name to the front of the pool.
+static void gc(void)
+{
+    int to = 0;
+    for (int from = 0;;) {
+        int off = POOL, len = 0;                   // the next one in use
+        for (int i = 0; i < st.n + st.nvars; i++) {
+            int l = i < st.n ? st.vl[i] : st.vvl[i - st.n];
+            double o = i < st.n ? st.s[i] : st.val[i - st.n];
+            if (l && o >= from && o < off) { off = (int)o; len = l; }
+        }
+        if (!len) break;
+        memmove(&st.pre[to], &st.pre[off], len * sizeof(double));
+        memmove(&st.pim[to], &st.pim[off], len * sizeof(double));
+        for (int i = 0; i < st.n; i++) if (st.vl[i] && st.s[i] == off) st.s[i] = to;
+        for (int i = 0; i < st.nvars; i++) if (st.vvl[i] && st.val[i] == off) st.val[i] = to;
+        to += len;
+        from = off + len;
+    }
+    st.npool = to;
+}
+
+// Room for len numbers: where, or -1 (errstr). It may move the others.
+static int alloc(int len)
+{
+    if (st.npool + len > POOL) gc();
+    if (st.npool + len > POOL) {
+        werrstr("%s: no room for %d numbers more: %d of %d in use (all vectors together)", word, len, st.npool, POOL);
+        return -1;
+    }
+    st.npool += len;
+    return st.npool - len;
+}
+
+// Is level i, one of the top k, the only one with its numbers (the other
+// k not counted)? Then the result may go over them.
+static bool own(int i, int k)
+{
+    for (int j = 0; j < st.n - k; j++) if (st.vl[j] && st.s[j] == st.s[i]) return false;
+    for (int j = 0; j < st.nvars; j++) if (st.vvl[j] && st.val[j] == st.s[i]) return false;
+    return true;
+}
+
+// Room for a result of len numbers made from the top k levels.
+static int room(int k, int len)
+{
+    for (int i = st.n - k; i < st.n; i++) if (st.vl[i] == len && own(i, k)) return (int)st.s[i];
+    return alloc(len);
+}
+
+// "[" 1 2 3 "]": *p from the first number to past the "]" (check() saw
+// that they are numbers).
+static bool literal(const char **p, int depth)
+{
+    int n = 0;
+    const char *q = *p;
+    for (; !is(q, "]"); q = after(q)) n++;
+    int off = alloc(n);
+    if (off < 0) return false;
+    q = *p;
+    for (int i = 0; i < n; i++, q = after(q)) {
+        char kind = 0;
+        if (number(q, &st.pre[off + i], &st.pim[off + i], &kind) < 0) return false;
+        if (!std::isfinite(st.pre[off + i]) || !std::isfinite(st.pim[off + i])) { werrstr("[: %s is too large", q); return false; }
+        if (kind && depth == 0) st.disp = kind;
+    }
+    *p = after(q);
+    return pushv(off, n);
+}
+
+// The word w (of k numbers) for every number of the vectors it stands
+// on; a plain number goes with each ([1 2 3] 10 *).
+static bool map(const char *w, int k, int depth)
+{
+    if (!need(k)) return false;
+    for (int i = st.n - k; i < st.n; i++)
+        if (st.u[i][0]) { werrstr("%s: %s: units go on numbers, not on vectors (uval drops it)", w, stru(i)); return false; }
+    int l[2] = {k == 2 ? st.vl[st.n - 2] : 0, st.vl[st.n - 1]};
+    if (l[0] && l[1] && l[0] != l[1]) { werrstr("%s: vectors of %d and %d numbers: must be the same", w, l[0], l[1]); return false; }
+    int len = l[0] ? l[0] : l[1];
+    int to = room(k, len);
+    if (to < 0) return false;
+    double re[2], im[2];                           // a number, or where the vector is
+    for (int j = 2 - k; j < 2; j++) { re[j] = st.s[st.n - 2 + j]; im[j] = st.im[st.n - 2 + j]; }
+    st.n -= k;
+    for (int i = 0; i < len; i++) {
+        for (int j = 2 - k; j < 2; j++)
+            if (!(l[j] ? pushz(st.pre[(int)re[j] + i], st.pim[(int)re[j] + i]) : pushz(re[j], im[j]))) return false;
+        bool used;
+        if (!step(w, 0, &used, depth) || !in_time()) return false;
+        word = w;
+        popz(&st.pre[to + i], &st.pim[to + i]);
+    }
+    return pushv(to, len);
+}
+
+// A number for get and put: which one of len, from 1.
+static bool which_one(int lev, int len, int *i)
+{
+    double x = st.s[lev];
+    if (st.vl[lev] || st.u[lev][0] || st.im[lev] != 0 || x != floor(x) || x < 1 || x > len) {
+        if (st.vl[lev]) werrstr("%s: which one? a number from 1 to %d, not a vector", word, len);
+        else werrstr("%s: %s: the vector's numbers are 1 to %d", word, stru(lev), len);
+        return false;
+    }
+    *i = (int)x - 1;
+    return true;
+}
+
+// Two vectors, or a number and a vector, one after the other.
+static bool cat(void)
+{
+    int a = st.n - 2, b = st.n - 1;
+    for (int i = a; i <= b; i++)
+        if (st.u[i][0]) { werrstr("cat: %s: units go on numbers, not in a vector (uval drops it)", stru(i)); return false; }
+    int la = st.vl[a] ? st.vl[a] : 1, lb = st.vl[b] ? st.vl[b] : 1;
+    gc();
+    int off;
+    bool mine = st.vl[a] && own(a, 2);
+    if (mine && st.vl[b] && own(b, 2) && st.s[b] == st.s[a] + la) off = (int)st.s[a];   // already so in the pool
+    else {
+        bool grow = mine && !st.vl[b] && st.s[a] + la == st.npool;   // the last one: one more behind it
+        int got = alloc(grow ? 1 : la + lb);
+        if (got < 0) return false;
+        off = grow ? (int)st.s[a] : got;
+        for (int i = grow ? la : 0; i < la + lb; i++) {
+            int lev = i < la ? a : b, j = i < la ? i : i - la;
+            st.pre[off + i] = st.vl[lev] ? st.pre[(int)st.s[lev] + j] : st.s[lev];
+            st.pim[off + i] = st.vl[lev] ? st.pim[(int)st.s[lev] + j] : st.im[lev];
+        }
+    }
+    st.n -= 2;
+    return pushv(off, la + lb);
+}
+
+// The k in a list like "1neg 2+ ": how many numbers w takes; 0: not in it.
+// By hand, in one pass: every word of a loop comes here.
+static int takes(const char *list, const char *w)
+{
+    for (const char *p = list; *p;) {
+        int k = *p++ - '0';
+        const char *q = w;
+        while (*q && *q == *p) { q++; p++; }
+        if (!*q && *p == ' ') return k;
+        while (*p++ != ' ') { }
+    }
+    return 0;
+}
+
+// w if a vector is in it: the vector words, and the others on a vector.
+// *done: it was one of those (the result says if it went well).
+static bool vec_step(const char *w, int depth, bool *done)
+{
+    *done = true;
+    int top = st.n - 1;
+    int k = !w[1] ? 0 : takes("1size 1sum 1mean 1sdev 1sort 1unpack 2get 2dot 2cross 2cat 3put 1pack ", w);
+    if (k) {
+        if (!need(k)) return false;
+        if (is(w, "cat")) return cat();
+        if (is(w, "pack")) {                       // 1 2 3 3 pack: [1 2 3]
+            double c = st.s[top];
+            if (!novec(1) || !nounit(1) || !real(1)) return false;
+            if (c != floor(c) || c < 1) { werrstr("pack: %s: how many numbers? 1 or more", str(c)); return false; }
+            if (c > top) { werrstr("pack: %s numbers, the stack has %d under it", str(c), top); return false; }
+            int n = (int)c;
+            for (int i = top - n; i < top; i++) {
+                if (st.vl[i]) { werrstr("pack: a vector holds numbers, not vectors (cat joins two)"); return false; }
+                if (st.u[i][0]) { werrstr("pack: %s: units go on numbers, not in a vector (uval drops it)", stru(i)); return false; }
+            }
+            int off = alloc(n);
+            if (off < 0) return false;
+            for (int i = 0; i < n; i++) { st.pre[off + i] = st.s[top - n + i]; st.pim[off + i] = st.im[top - n + i]; }
+            st.n -= n + 1;
+            return pushv(off, n);
+        }
+        int v = st.n - k, len = st.vl[v], i;
+        if (!needvec(v)) return false;
+        int off = (int)st.s[v];
+        if (is(w, "size")) { st.n--; return push(len); }
+        if (is(w, "get")) {
+            if (!which_one(top, len, &i)) return false;
+            st.n -= 2;
+            return pushz(st.pre[off + i], st.pim[off + i]);
+        }
+        if (is(w, "put")) {                        // [1 2 3] 2 9 put: [1 9 3]
+            if (!which_one(top - 1, len, &i) || !novec(1) || !nounit(1)) return false;
+            int to = room(3, len);
+            if (to < 0) return false;
+            off = (int)st.s[v];                    // room() may have moved it
+            memmove(&st.pre[to], &st.pre[off], len * sizeof(double));
+            memmove(&st.pim[to], &st.pim[off], len * sizeof(double));
+            st.pre[to + i] = st.s[top];
+            st.pim[to + i] = st.im[top];
+            st.n -= 3;
+            return pushv(to, len);
+        }
+        if (is(w, "unpack")) {                     // [1 2 3] unpack: 1 2 3 3 (pack: back again)
+            if (st.n + len > DEPTH) { werrstr("unpack: %d numbers and how many: the stack has room for %d", len, DEPTH - st.n + 1); return false; }
+            st.n--;
+            for (i = 0; i < len; i++) if (!pushz(st.pre[off + i], st.pim[off + i])) return false;
+            return push(len);
+        }
+        if (is(w, "dot") || is(w, "cross")) {
+            if (!needvec(top)) return false;
+            int lx = st.vl[top], b = (int)st.s[top];
+            if (w[0] == 'c' && (len != 3 || lx != 3)) { werrstr("cross: vectors of 3 numbers, not %d and %d", len, lx); return false; }
+            if (len != lx) { werrstr("dot: vectors of %d and %d numbers: must be the same", len, lx); return false; }
+            double re[3] = {0}, im[3] = {0};
+            for (i = 0; i < (w[0] == 'c' ? 6 : len); i++) {   // cross: each of 3 is two products
+                int r = w[0] == 'd' ? 0 : i % 3;
+                int p = w[0] == 'd' ? i : i < 3 ? (r + 1) % 3 : (r + 2) % 3;
+                int q = w[0] == 'd' ? i : i < 3 ? (r + 2) % 3 : (r + 1) % 3;
+                double sg = w[0] == 'c' && i >= 3 ? -1 : 1;
+                const double *x = st.pre, *y = st.pim;
+                re[r] += sg * (x[off + p] * x[b + q] - y[off + p] * y[b + q]);
+                im[r] += sg * (x[off + p] * y[b + q] + y[off + p] * x[b + q]);
+            }
+            if (w[0] == 'd') { st.n -= 2; return pushz(re[0], im[0]); }
+            int to = room(2, 3);
+            if (to < 0) return false;
+            for (i = 0; i < 3; i++) {
+                if (!std::isfinite(re[i]) || !std::isfinite(im[i])) { werrstr("cross: no result (too large)"); return false; }
+                st.pre[to + i] = re[i]; st.pim[to + i] = im[i];
+            }
+            st.n -= 2;
+            return pushv(to, 3);
+        }
+        if (is(w, "sdev") || is(w, "sort"))        // an order, a spread: plain numbers only
+            for (i = 0; i < len; i++)
+                if (st.pim[off + i] != 0) { werrstr("%s: not for complex numbers (%s): abs, re or im first", w, strz(st.pre[off + i], st.pim[off + i])); return false; }
+        if (is(w, "sort")) {                       // the smallest first
+            int to = room(1, len);
+            if (to < 0) return false;
+            off = (int)st.s[v];
+            for (i = 0; i < len; i++) {            // one by one into its place
+                double x = st.pre[off + i];
+                int j = i;
+                for (; j > 0 && st.pre[to + j - 1] > x; j--) st.pre[to + j] = st.pre[to + j - 1];
+                st.pre[to + j] = x;
+                st.pim[to + i] = 0;
+            }
+            st.n--;
+            return pushv(to, len);
+        }
+        double re = 0, im = 0;                     // sum, mean, sdev
+        for (i = 0; i < len; i++) { re += st.pre[off + i]; im += st.pim[off + i]; }
+        if (is(w, "sdev")) {                       // of a sample (n - 1), as the HP48
+            if (len < 2) { werrstr("sdev: needs two numbers or more"); return false; }
+            double m = re / len, q = 0;
+            for (i = 0; i < len; i++) q += (st.pre[off + i] - m) * (st.pre[off + i] - m);
+            st.n--;
+            return push(sqrt(q / (len - 1)));
+        }
+        st.n--;
+        return is(w, "sum") ? pushz(re, im) : pushz(re / len, im / len);
+    }
+    bool v1 = st.n >= 1 && st.vl[top], v2 = st.n >= 2 && st.vl[top - 1];
+    if (!v1 && !v2) { *done = false; return true; }   // plain numbers, mostly: no more lists
+    if (v1 && is(w, "abs")) {                      // [3 4] abs: 5, the length
+        double h = 0;
+        for (int i = 0; i < st.vl[top]; i++) h = hypot(h, hypot(st.pre[(int)st.s[top] + i], st.pim[(int)st.s[top] + i]));
+        st.n--;
+        return push(h);
+    }
+    if ((v1 || v2) && (is(w, "eq") || is(w, "ne") || is(w, "==") || is(w, "!="))) {   // all the same?
+        if (!need(2)) return false;
+        bool same = st.vl[top] == st.vl[top - 1];
+        for (int i = 0; same && i < st.vl[top]; i++) {
+            int a = (int)st.s[top - 1] + i, b = (int)st.s[top] + i;
+            same = st.pre[a] == st.pre[b] && st.pim[a] == st.pim[b];
+        }
+        st.n -= 2;
+        return push(same == (w[0] == 'e' || w[0] == '='));
+    }
+    k = takes("2+ 2- 2* 2/ 2^ 2% 2mod 2min 2max 1neg 1inv 1sq 1sqrt 1ln 1log 1exp 1sin 1cos 1tan 1asin 1acos 1atan "
+              "1ip 1fp 1re 1im 1conj 1arg 2r2c 2p2c 2band 2bor 2bxor 1bnot 2shl 2shr ", w);
+    if (k && (v1 || (k == 2 && v2))) return map(w, k, depth);
+    k = takes("2lt 2le 2gt 2ge 2< 2<= 2> 2>= 2and 2or 1not 1to 1base 1uval 1c2r ", w);
+    if (k && (v1 || v2)) { if (!novec(k)) return false; }
+    *done = false;
+    return true;
+}
+
 // Words packed one after the other ("over\0over\0*\0"), from p up to lim,
 // as if typed, if and loops included. depth: inside how many programs.
 static bool run(const char *p, const char *lim, int depth)
@@ -1393,7 +1954,7 @@ static bool run(const char *p, const char *lim, int depth)
             ctl[nctl].start = next;                // while/do: back to here
             ctl[nctl++].name = 0;
         } else if (is(x, "then") || is(x, "repeat")) {
-            if (!(ok = need(1))) break;
+            if (!(ok = need(1)) || !(ok = novec(1))) break;
             double tr, ti;
             popz(&tr, &ti);
             if (tr == 0 && ti == 0) {              // false: on after else, or after end
@@ -1407,13 +1968,13 @@ static bool run(const char *p, const char *lim, int depth)
         } else if (is(x, "end")) {
             if (top->type == 'w') next = top->start;
             else if (top->type == 'd') {
-                if (!(ok = need(1))) break;
+                if (!(ok = need(1)) || !(ok = novec(1))) break;
                 double tr, ti;
                 popz(&tr, &ti);
                 if (tr == 0 && ti == 0) next = top->start; else nctl--;
             } else nctl--;
         } else if (is(x, "for")) {
-            if (!(ok = need(2)) || !(ok = real(2))) break;
+            if (!(ok = need(2)) || !(ok = novec(2)) || !(ok = real(2))) break;
             double to = pop(), from = pop();
             next = after(arg);                     // past the name
             const char *close = skip(next, lim, "next", "step");
@@ -1426,13 +1987,15 @@ static bool run(const char *p, const char *lim, int depth)
         } else if (is(x, "next")) {
             if (++top->i <= top->to) next = top->start; else nctl--;
         } else if (is(x, "step")) {               // <n> step: the counter n further
-            if (!(ok = need(1)) || !(ok = real(1))) break;
+            if (!(ok = need(1)) || !(ok = novec(1)) || !(ok = real(1))) break;
             double inc = pop();
             if (inc == 0) { werrstr("step: 0 (the loop would never end)"); ok = false; break; }
             top->i = top->from + ++top->k * inc;   // counted, not added up: 0.1 ten times is 1
             double slack = fabs(inc) * 1e-9;
             if (inc > 0 ? top->i <= top->to + slack : top->i >= top->to - slack) next = top->start;
             else nctl--;
+        } else if (is(x, "[")) {
+            ok = literal(&next, depth);
         } else if (!is(x, "until")) {
             const Ctl *loop = 0;                   // a for's name: its counter
             for (int j = nctl - 1; j >= base && !loop; j--)
@@ -1492,25 +2055,28 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     *used = false;
     double x, xi;
     char kind = 0, nu[UL];
-    int r = numu(in, &x, &xi, nu, &kind);          // as typed: 2.2M, 3+4J, 5_mV
+    bool op = !w[1] && strchr("+-*/^%", w[0]);
+    nu[0] = '\0';
+    int r = op || (w[0] >= 'a' && w[0] <= 'z') ? 0 // sq, +: no number starts so
+            : numu(in, &x, &xi, nu, &kind);        // as typed: 2.2M, 3+4J, 5_mV
     if (r < 0) return false;
     if (r) {
         if (kind && depth == 0) st.disp = kind;   // 0xff38 typed: shown in hex (a program's: not)
         return pushu(x, xi, nu);
     }
+    bool done;                                     // vectors (step 4a)
+    bool fine = vec_step(w, depth, &done);
+    if (done || !fine) return fine;
     // words for plain numbers only (step 4b): a unit is dropped with uval first
     static const char plainonly[] = "1sin 1cos 1tan 1asin 1acos 1atan 1ln 1log 1exp 2and 2or 1not "
                                     "2band 2bor 2bxor 1bnot 2shl 2shr ";
-    for (const char *p = plainonly; *p; p = strchr(p, ' ') + 1) {
-        int l = (int)(strchr(p, ' ') - p) - 1;
-        if ((int)strlen(w) == l && !strncmp(p + 1, w, l)) {
-            if (!need(p[0] - '0') || !nounit(p[0] - '0')) return false;
-            break;
-        }
-    }
+    // (the lists only if the top two have one: a loop's words are mostly plain)
+    int t = st.n - 1;
+    int k = (t >= 0 && st.u[t][0]) || (t > 0 && st.u[t - 1][0]) ? takes(plainonly, w) : 0;
+    if (k && (!need(k) || !nounit(k))) return false;
     const char *u1 = st.n ? st.u[st.n - 1] : "";  // the top's unit, for the words that keep it
     memcpy(nu, u1, strlen(u1) + 1);
-    if (!strcmp(w, "to")) {                        // 1_in to mm: 25.4_mm
+    if (is(w, "to")) {                        // 1_in to mm: 25.4_mm
         if (!arg) { werrstr("to: needs a unit after it (1_in to mm)"); return false; }
         *used = true;
         if (!need(1)) return false;
@@ -1528,7 +2094,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         popz(&x, &xi);
         return pushu((x * a.f + a.off - b.off) / b.f, xi * a.f / b.f, arg);   // degC and degF: with their offsets
     }
-    if (!strcmp(w, "base") || !strcmp(w, "uval")) {   // 25.4_mm: 0.0254_m, or 25.4
+    if (is(w, "base") || is(w, "uval")) {   // 25.4_mm: 0.0254_m, or 25.4
         if (!need(1)) return false;
         Dim a;
         if (!unit_of(nu, &a)) return false;
@@ -1538,14 +2104,14 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         base_name(a.d, b);                         // fits: the longest is kg*m^2/s^3/A
         return pushu(x * a.f + a.off, xi * a.f, b);
     }
-    if (nu[0] && (!strcmp(w, "inv") || !strcmp(w, "sq"))) {   // as 1 x / and x x *
+    if (nu[0] && (is(w, "inv") || is(w, "sq"))) {   // as 1 x / and x x *
         if (st.n == DEPTH) { werrstr("%s: the stack is full (%d levels)", w, DEPTH); return false; }
         if (w[1] == 'n') { swapl(st.n - 1, st.n); st.s[st.n - 1] = 1; st.im[st.n - 1] = 0; st.u[st.n - 1][0] = '\0'; }
         else { st.s[st.n] = st.s[st.n - 1]; st.im[st.n] = st.im[st.n - 1]; memcpy(st.u[st.n], nu, UL); }
         st.n++;
         return two(w[1] == 'n' ? '/' : '*');
     }
-    if (nu[0] && !strcmp(w, "sqrt")) {             // 4_m^2: 2_m; 9_V^2: 3_V
+    if (nu[0] && is(w, "sqrt")) {             // 4_m^2: 2_m; 9_V^2: 3_V
         char su[UL];
         Dim a;
         signed char d[7];
@@ -1566,31 +2132,26 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     // words with no complex meaning: their numbers must be plain
     static const char realonly[] = "1sin 1cos 1tan 1asin 1acos 1atan 2lt 2le 2gt 2ge 2< 2<= 2> 2>= "
                                    "2and 2or 1not 2mod 1ip 1fp 2min 2max 2band 2bor 2bxor 1bnot 2shl 2shr ";
-    for (const char *p = realonly; *p; p = strchr(p, ' ') + 1) {
-        int l = (int)(strchr(p, ' ') - p) - 1;
-        if ((int)strlen(w) == l && !strncmp(p + 1, w, l)) {
-            if (!need(p[0] - '0') || !real(p[0] - '0')) return false;
-            break;
-        }
-    }
-    if (!w[1] && strchr("+-*/^%", w[0])) return two(w[0]);
-    if (!strcmp(w, "neg")) { if (!need(1)) return false; popz(&x, &xi); return pushu(-x, -xi, nu); }
-    if (!strcmp(w, "inv")) {
+    k = (t >= 0 && st.im[t] != 0) || (t > 0 && st.im[t - 1] != 0) ? takes(realonly, w) : 0;
+    if (k && (!need(k) || !real(k))) return false;
+    if (op) return two(w[0]);
+    if (is(w, "neg")) { if (!need(1)) return false; popz(&x, &xi); return pushu(-x, -xi, nu); }
+    if (is(w, "inv")) {
         if (!need(1)) return false;
         if (st.s[st.n - 1] == 0 && st.im[st.n - 1] == 0) { werrstr("inv: 1/0, division by zero"); return false; }
         popz(&x, &xi);
         double m = x * x + xi * xi;
         return xi == 0 ? push(1 / x) : pushz(x / m, -xi / m);
     }
-    if (!strcmp(w, "sq")) { if (!need(1)) return false; popz(&x, &xi); return pushz(x * x - xi * xi, 2 * x * xi); }
-    if (!strcmp(w, "sqrt")) {                      // -4 sqrt: 2j, as the HP48
+    if (is(w, "sq")) { if (!need(1)) return false; popz(&x, &xi); return pushz(x * x - xi * xi, 2 * x * xi); }
+    if (is(w, "sqrt")) {                      // -4 sqrt: 2j, as the HP48
         if (!need(1)) return false;
         popz(&x, &xi);
         if (xi == 0) return x >= 0 ? push(sqrt(x)) : pushz(0, sqrt(-x));
         double m = hypot(x, xi);
         return pushz(sqrt((m + x) / 2), (xi < 0 ? -1 : 1) * sqrt((m - x) / 2));
     }
-    if (!strcmp(w, "ln") || !strcmp(w, "log")) {   // of a negative or complex number: complex
+    if (is(w, "ln") || is(w, "log")) {   // of a negative or complex number: complex
         if (!need(1)) return false;
         if (st.s[st.n - 1] == 0 && st.im[st.n - 1] == 0) { werrstr("%s: 0 has no logarithm", w); return false; }
         popz(&x, &xi);
@@ -1598,22 +2159,22 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         if (xi == 0 && x > 0) return push(w[1] == 'n' ? log(x) : log10(x));
         return pushc(log(hypot(x, xi)) * k, atan2(xi, x) * k);   // the angle in radians, always
     }
-    if (!strcmp(w, "exp")) {
+    if (is(w, "exp")) {
         if (!need(1)) return false;
         popz(&x, &xi);
         if (xi == 0) return push(exp(x));
         double m = exp(x);
         return pushc(m * cos(xi), m * sin(xi));
     }
-    if (!strcmp(w, "rect") || !strcmp(w, "polar")) { st.polar = w[0] == 'p'; return true; }
-    if (!strcmp(w, "re") || !strcmp(w, "im") || !strcmp(w, "conj") || !strcmp(w, "arg")) {
+    if (is(w, "rect") || is(w, "polar")) { st.polar = w[0] == 'p'; return true; }
+    if (is(w, "re") || is(w, "im") || is(w, "conj") || is(w, "arg")) {
         if (!need(1)) return false;
         popz(&x, &xi);
         if (w[0] == 'c') return pushu(x, -xi, nu);
         if (w[0] == 'a') { double a = atan2(xi, x); return push(st.rad ? a : a * 180 / PI); }
         return pushu(w[0] == 'r' ? x : xi, 0, nu);
     }
-    if (!strcmp(w, "r2c") || !strcmp(w, "p2c")) {  // 3 4 r2c: 3+4j; 5 53.13 p2c: 5@53.13
+    if (is(w, "r2c") || is(w, "p2c")) {  // 3 4 r2c: 3+4j; 5 53.13 p2c: 5@53.13
         if (!need(2) || !real(2)) return false;
         if (w[0] == 'r' ? !alike() : !nounit(1)) return false;   // 3_V 4_V r2c: 3+4j_V; the angle plain
         char yu[UL];
@@ -1625,13 +2186,13 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         cis(x, &c, &s);
         return pushc(y * c, y * s) && setu(yu);
     }
-    if (!strcmp(w, "c2r")) {                       // 3+4j c2r: 3 4
+    if (is(w, "c2r")) {                       // 3+4j c2r: 3 4
         if (!need(1)) return false;
         popz(&x, &xi);
         return pushu(x, 0, nu) && pushu(xi, 0, nu);
     }
-    if (!strcmp(w, "pi")) return push(PI);
-    if (!strcmp(w, "sin") || !strcmp(w, "cos") || !strcmp(w, "tan")) {
+    if (is(w, "pi")) return push(PI);
+    if (is(w, "sin") || is(w, "cos") || is(w, "tan")) {
         if (!need(1)) return false;
         x = pop();
         int q;
@@ -1645,36 +2206,31 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         double r = to_rad(x);
         return push(w[0] == 's' ? sin(r) : w[0] == 'c' ? cos(r) : tan(r));
     }
-    if (!strcmp(w, "asin") || !strcmp(w, "acos") || !strcmp(w, "atan")) {
+    if (is(w, "asin") || is(w, "acos") || is(w, "atan")) {
         if (!need(1)) return false;
         x = st.s[st.n - 1];
         if (w[1] != 't' && (x < -1 || x > 1)) { werrstr("%s: needs a number from -1 to 1 (%s)", w, str(x)); return false; }
         pop();
         return push(from_rad(w[1] == 's' ? asin(x) : w[1] == 'c' ? acos(x) : atan(x)));
     }
-    if (!strcmp(w, "deg")) { st.rad = false; return true; }
-    if (!strcmp(w, "rad")) { st.rad = true; return true; }
-    if (!strcmp(w, "dup")) { if (!need(1)) return false; return pushu(st.s[st.n - 1], st.im[st.n - 1], nu); }
-    if (!strcmp(w, "drop")) { if (!need(1)) return false; pop(); return true; }
-    if (!strcmp(w, "swap")) { if (!need(2)) return false; swapl(st.n - 1, st.n - 2); return true; }
-    if (!strcmp(w, "over")) {
-        if (!need(2)) return false;
-        char ou[UL];
-        memcpy(ou, st.u[st.n - 2], UL);
-        return pushu(st.s[st.n - 2], st.im[st.n - 2], ou);
-    }
-    if (!strcmp(w, "rot")) {                       // level 3 to level 1, as the HP48
+    if (is(w, "deg")) { st.rad = false; return true; }
+    if (is(w, "rad")) { st.rad = true; return true; }
+    if (is(w, "dup")) { if (!need(1)) return false; return pushl(st.n - 1); }
+    if (is(w, "drop")) { if (!need(1)) return false; pop(); return true; }
+    if (is(w, "swap")) { if (!need(2)) return false; swapl(st.n - 1, st.n - 2); return true; }
+    if (is(w, "over")) { if (!need(2)) return false; return pushl(st.n - 2); }
+    if (is(w, "rot")) {                       // level 3 to level 1, as the HP48
         if (!need(3)) return false;
         swapl(st.n - 3, st.n - 2);
         swapl(st.n - 2, st.n - 1);
         return true;
     }
-    if (!strcmp(w, "clear")) { st.n = 0; return true; }
-    if (!strcmp(w, "dec") || !strcmp(w, "eng") || !strcmp(w, "hex") || !strcmp(w, "bin")) {
+    if (is(w, "clear")) { st.n = 0; return true; }
+    if (is(w, "dec") || is(w, "eng") || is(w, "hex") || is(w, "bin")) {
         st.disp = w[0] == 'd' ? 'd' : w[0] == 'e' ? 'e' : w[0] == 'h' ? 'h' : 'b';
         return true;
     }
-    if (!strcmp(w, "ws")) {
+    if (is(w, "ws")) {
         if (!arg) { werrstr("ws: needs 8, 16, 32 or 64 after it (ws 32); now %d", st.ws); return false; }
         if (strcmp(arg, "8") && strcmp(arg, "16") && strcmp(arg, "32") && strcmp(arg, "64")) {
             werrstr("ws %s: the word size is 8, 16, 32 or 64 bits", arg);
@@ -1684,8 +2240,8 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         st.ws = atoi(arg);
         return true;
     }
-    if (!strcmp(w, "band") || !strcmp(w, "bor") || !strcmp(w, "bxor") || !strcmp(w, "bnot")
-        || !strcmp(w, "shl") || !strcmp(w, "shr")) {
+    if (is(w, "band") || is(w, "bor") || is(w, "bxor") || is(w, "bnot")
+        || is(w, "shl") || is(w, "shr")) {
         bool one = w[1] == 'n';
         if (!need(one ? 1 : 2)) return false;
         uint64_t a, b = 0;
@@ -1706,7 +2262,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
     }
     static const char *const tests[] = {"lt", "le", "gt", "ge", "eq", "ne", "<", "<=", ">", ">=", "==", "!="};
     for (int t = 0; t < 12; t++)
-        if (!strcmp(w, tests[t])) {
+        if (is(w, tests[t])) {
             if (!need(2) || !alike()) return false;   // 1_in 25.4_mm eq: 1
             double y, yi;
             popz(&x, &xi);
@@ -1717,16 +2273,16 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
             bool r[6] = {y < x, y <= x, y > x, y >= x, same, !same};
             return push(r[t % 6]);
         }
-    if (!strcmp(w, "and") || !strcmp(w, "or")) {
+    if (is(w, "and") || is(w, "or")) {
         if (!need(2)) return false;
         bool a = pop() != 0, b = pop() != 0;
         return push(w[0] == 'a' ? (a && b) : (a || b));
     }
-    if (!strcmp(w, "not")) { if (!need(1)) return false; return push(pop() == 0); }
-    if (!strcmp(w, "abs")) { if (!need(1)) return false; popz(&x, &xi); return pushu(xi == 0 ? fabs(x) : hypot(x, xi), 0, nu); }
-    if (!strcmp(w, "ip")) { if (!need(1)) return false; return pushu(trunc(pop()), 0, nu); }
-    if (!strcmp(w, "fp")) { if (!need(1)) return false; x = pop(); return pushu(x - trunc(x), 0, nu); }
-    if (!strcmp(w, "mod") || !strcmp(w, "min") || !strcmp(w, "max")) {
+    if (is(w, "not")) { if (!need(1)) return false; return push(pop() == 0); }
+    if (is(w, "abs")) { if (!need(1)) return false; popz(&x, &xi); return pushu(xi == 0 ? fabs(x) : hypot(x, xi), 0, nu); }
+    if (is(w, "ip")) { if (!need(1)) return false; return pushu(trunc(pop()), 0, nu); }
+    if (is(w, "fp")) { if (!need(1)) return false; x = pop(); return pushu(x - trunc(x), 0, nu); }
+    if (is(w, "mod") || is(w, "min") || is(w, "max")) {
         if (!need(2) || !alike()) return false;    // in level 2's unit
         memcpy(nu, st.u[st.n - 2], UL);
         x = pop();
@@ -1736,7 +2292,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
         if (x == 0) { werrstr("mod: division by zero"); return false; }
         return pushu(y - x * floor(y / x), 0, nu); // as the HP48: the sign of x
     }
-    if (!strcmp(w, "sto") || !strcmp(w, "rcl") || !strcmp(w, "purge")) {
+    if (is(w, "sto") || is(w, "rcl") || is(w, "purge")) {
         if (!arg) { werrstr("%s: needs a name after it (%s x)", w, w); return false; }
         static char name[NAME_LEN + 4];
         snprintf(name, sizeof(name), "%s", arg);
@@ -1754,18 +2310,20 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
             if (!lookup(name, &i)) { werrstr("purge %s: no such name or program (calc help lists them)", name); return false; }
             for (; i + 1 < st.nvars; i++) {
                 memcpy(st.name[i], st.name[i + 1], NAME_LEN); memcpy(st.vu[i], st.vu[i + 1], UL);
-                st.val[i] = st.val[i + 1]; st.vim[i] = st.vim[i + 1];
+                st.val[i] = st.val[i + 1]; st.vim[i] = st.vim[i + 1]; st.vvl[i] = st.vvl[i + 1];
             }
             st.nvars--;
             return true;
         }
         if (w[0] == 'r') {
             if (!lookup(name, &i)) { werrstr("rcl %s: no such name%s", name, st.nvars ? " (calc help lists them)" : ""); return false; }
-            return pushu(st.val[i], st.vim[i], st.vu[i]);
+            if (!pushu(st.val[i], st.vim[i], st.vu[i])) return false;
+            st.vl[st.n - 1] = st.vvl[i];
+            return true;
         }
         if (!valid_name(name)) { werrstr("sto %s: a name is a letter, then letters or digits, at most %d", arg, NAME_LEN - 1); return false; }
         if (find_prog(name) >= 0) { werrstr("sto %s: that's a program's name (purge %s first)", name, name); return false; }
-        if (builtin(name)) { werrstr("sto %s: that's a word of calc's own", name); return false; }
+        if (builtin(name) || is(name, "stack") || is(name, "angle")) { werrstr("sto %s: that's a word of calc's own", name); return false; }
         if (!need(1)) return false;
         if (!lookup(name, &i)) {
             if (st.nvars == NVARS) { werrstr("sto %s: all %d names are used (purge <name> frees one)", name, NVARS); return false; }
@@ -1773,6 +2331,7 @@ static bool step(const char *in, const char *arg, bool *used, int depth)
             memcpy(st.name[i], name, strlen(name) + 1);  // valid_name: it fits
         }
         memcpy(st.vu[i], nu, UL);
+        st.vvl[i] = st.vl[st.n - 1];
         popz(&st.val[i], &st.vim[i]);
         return true;
     }
@@ -1842,6 +2401,28 @@ static int def(char **w, int nw, char *out, int outlen)
     return n + show_prog(out + n, outlen - n, p);
 }
 
+static int note_lost(char *out, int len, int n)
+{
+    if (lost) n += snprintf(out + n, len - n, "(%d vector%s lost: %s doesn't match %s)\n", lost, lost > 1 ? "s" : "", VEC_PATH, FILE_PATH);
+    return n;
+}
+
+// Text onto the words buffer, "[" and "]" as words of their own; inside
+// them a comma is a space too ([1,2,3]: one argument for the shell, which
+// takes 15). False if it doesn't fit.
+static bool add_words(char *words, int size, int *len, const char *p, int n, bool *in_vec)
+{
+    for (; n > 0; n--, p++) {
+        if (*len + 5 > size) return false;
+        bool br = *p == '[' || *p == ']';
+        if (br) { words[(*len)++] = ' '; *in_vec = *p == '['; }
+        words[(*len)++] = *p == ',' && *in_vec ? ' ' : *p;
+        if (br) words[(*len)++] = ' ';
+    }
+    words[(*len)++] = ' ';
+    return true;
+}
+
 static int calc_run(const char *in, int inlen, int argc, char **argv, char *out, int outlen)
 {
     // -s: from the shell's session (calc -i): one line in argv[1], and the
@@ -1855,31 +2436,25 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     load();
     load_progs();
     steps = 0;
-    if (session && argc == 1) return show(out, outlen, 4);
+    if (session && argc == 1) return note_lost(out, outlen, show(out, outlen, 4));
 
     // The words: piped ones first, then the line's (a session's line is one
     // argument, split here).
     static char words[512];
-    int len = 0;
-    if (inlen > 0) {
-        len = inlen < (int)sizeof(words) - 2 ? inlen : (int)sizeof(words) - 2;
-        memcpy(words, in, len);
-        words[len++] = ' ';
-    }
-    for (int i = session ? 1 : 0; i < argc; i++) {
-        int k = strlen(argv[i]);
-        if (len + k + 2 > (int)sizeof(words)) { werrstr("calc: the line is too long"); return -1; }
-        memcpy(words + len, argv[i], k);
-        len += k;
-        words[len++] = ' ';
-    }
+    int len = 0, nw = 0;
+    bool in_vec = false, fits = inlen <= 0 || add_words(words, sizeof(words), &len, in, inlen, &in_vec);
+    for (int i = session ? 1 : 0; fits && i < argc; i++)
+        fits = add_words(words, sizeof(words), &len, argv[i], strlen(argv[i]), &in_vec);
+    if (!fits) { werrstr("calc: the line is too long (at most %d characters, piped ones too)", (int)sizeof(words) - 5); return -1; }
     words[len] = '\0';
-    char *w[64];
-    int nw = 0;
-    for (char *p = strtok(words, " \t\r\n"); p && nw < 64; p = strtok(0, " \t\r\n")) w[nw++] = p;
+    static char *w[NWORDS];
+    for (char *p = strtok(words, " \t\r\n"); p; p = strtok(0, " \t\r\n")) {
+        if (nw == NWORDS) { werrstr("calc: more than %d words on a line", NWORDS); return -1; }
+        w[nw++] = p;
+    }
     lower_words(w, nw);                            // DUP, IF: as dup, if; 2.2M and to mV stay
 
-    if (nw == 0 && !session) return show(out, outlen, DEPTH);
+    if (nw == 0 && !session) return note_lost(out, outlen, show(out, outlen, DEPTH));
     if (nw >= 1 && !strcmp(w[0], "def")) {
         if (!kept) { werrstr("def: no /fram, so a program can't be kept"); return -1; }
         return def(w, nw, out, outlen);
@@ -1891,7 +2466,9 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
         for (int i = 0; i < st.nvars; i++) {               // "g = 9.81, r2 = 1.41421356237", wrapped
             char one[NAME_LEN + 80];
             int k = snprintf(one, sizeof(one), "%s = ", st.name[i]);
-            k += fmtu(one + k, sizeof(one) - k, st.val[i], st.vim[i], st.vu[i]);
+            if (st.vvl[i]) k += snprintf(one + k, sizeof(one) - k, "[%d numbers]", st.vvl[i]);
+            else k += fmtu(one + k, sizeof(one) - k, st.val[i], st.vim[i], st.vu[i]);
+            if (n + k > outlen - 200) { n += snprintf(out + n, outlen - n, " ..."); break; }
             if (i > 0) { out[n++] = ','; col++; }
             if (col + 1 + k > 79) { n += snprintf(out + n, outlen - n, "\n      "); col = 6; }
             else if (i > 0) { out[n++] = ' '; col++; }
@@ -1902,6 +2479,7 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
         col = 9;
         for (int i = 0; i < nprogs; i++) {                 // the names; calc def shows their words
             int k = strlen(prog[i].name);
+            if (n + k > outlen - 40) { n += snprintf(out + n, outlen - n, " ..."); break; }   // calc def has them all
             if (col + 1 + k > 79) { n += snprintf(out + n, outlen - n, "\n         "); col = 9; }
             n += snprintf(out + n, outlen - n, " %s", prog[i].name);
             col += k + 1;
@@ -1924,9 +2502,10 @@ static int calc_run(const char *in, int inlen, int argc, char **argv, char *out,
     if (session) n = show(out, outlen, 4);
     else if (st.n == 0) n = snprintf(out, outlen, "(stack empty)\n");
     else {
-        n = fmtu(out, outlen, st.s[st.n - 1], st.im[st.n - 1], st.u[st.n - 1]);
+        n = fmtl(out, outlen - 300, st.s[st.n - 1], st.im[st.n - 1], st.u[st.n - 1], st.vl[st.n - 1], 0);
         out[n++] = '\n';
     }
+    n = note_lost(out, outlen, n);
     if (!kept) n += snprintf(out + n, outlen - n, "(the stack isn't kept: no /fram)\n");
     else if (!save()) {
         if (strstr(errstr(), "1 KB")) n += snprintf(out + n, outlen - n, "(the stack isn't kept: %s)\n", errstr());
