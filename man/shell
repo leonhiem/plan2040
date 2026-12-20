@@ -54,6 +54,7 @@ MODES
      cpu <board>        lines typed run on another board (man cpu)
      calc -i            lines typed go to calc (man calc)
      vi <file>          the keys go to the editor (man vi)
+     ... | more         a page at a time: Space, q (man more)
 
 KEYS
      Backspace          delete the last character typed

@@ -27,6 +27,9 @@ static bool fail(bool foreground, const char *who, const char *why)
     return false;
 }
 
+static bool at_end;
+bool pipeline_at_end(void) { return at_end; }
+
 bool pipeline_run_once(pipeline_t *p, bool print_if_no_redirect, char *keep, int *keep_len)
 {
     bool fg = print_if_no_redirect;   // foreground: the shell, watch
@@ -64,6 +67,7 @@ bool pipeline_run_once(pipeline_t *p, bool print_if_no_redirect, char *keep, int
         for (int a = 1; a < st->argc; a++) argv_rest[a - 1] = (char *)pipeline_arg(p, i, a);
 
         errstr_clear();
+        at_end = i == p->nstages - 1;
         int n = prog->run(cur, cur_len, st->argc - 1, argv_rest, other, STAGE_BUF);
         if (n < 0) return fail(fg, name, errstr());
 

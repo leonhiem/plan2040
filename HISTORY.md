@@ -166,6 +166,9 @@ file, `/dev/history`, not a builtin, so it can be piped.
 cyberdeck): a second output of the SDK's stdio, so the shell and the
 programs don't know about it; the 4" panel has 80 columns with xterm's
 6x10 font. Black on white, which reads better (Leon).
+**more** 2026-12-21: what scrolls off the TFT is gone, so a pager;
+`more`, the Unix name (Leon), not Plan 9's `p`. A program can take the
+console as the last one in a pipe now, not only alone on its line.
 **cal** (TODO.md 10) 2026-12-12: Sunday first and ISO week numbers
 (Leon); the appointments in `/fram/calendar` in `cal` itself, not a
 separate `calendar` (Leon), reminders by `cal -r` from cron, with
@@ -1687,3 +1690,5 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `/dev/screen/ctl`: `light`, `dark`, `on`, `off` | ok; light reads better than dark |
 | the console on the TFT, `vi` (build 2) | ok: "feels much faster than the minicom display" |
 | longest redraw | 104 ms at 31.25 MHz (`slow`), 91 ms at 62.5 MHz (`fast`), both without wrong pixels |
+
+**2026-12-21, `more`** (branch `more`, config `cpu_rp2040_tft`, build "more 1" on alpha): the pager works correctly, `man more` too (Leon).

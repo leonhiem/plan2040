@@ -98,6 +98,10 @@ typedef struct {
 static inline const char *pipeline_word(const pipeline_t *p, uint8_t off) { return p->text + off; }
 static inline const char *pipeline_arg(const pipeline_t *p, int stage, int i) { return p->text + p->stages[stage].argv[i]; }
 
+// Is the program running now the last of its pipeline? (For programs
+// that take the console: shell_take_console().)
+bool pipeline_at_end(void);
+
 // Runs a pipeline once. False if it failed; then pipeline_error() says
 // why, in words ("cat: /dev/skintemp: ..."), and in the foreground it has
 // been printed already. keep (STAGE_BUF bytes): the output goes there

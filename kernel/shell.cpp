@@ -191,15 +191,16 @@ static char remote[16];
 // calc's, in /fram/calc: the shell only passes the lines on.
 static bool calc_session;
 // A program that has the console (kernel/prog.h, 2026-12-12: vi), and
-// whether a line typed at the prompt, alone (no pipe, no redirect, no
-// &), is being run: only then can a program take it.
+// whether a line typed at the prompt is being run: only then can a program
+// take it, the last one in a pipe (more), without a > or &.
 static bool (*console_owner)(int c);
 static bool at_prompt;
+static bool on_screen;          // ...and what its last program prints goes to the screen
 
 bool shell_take_console(bool (*key)(int c))
 {
-    if (!at_prompt || running) {
-        werrstr("needs the console: type it at the prompt (not in a script, a pipe, cron or from another board)");
+    if (!on_screen || !pipeline_at_end()) {
+        werrstr("needs the console: only at the prompt, last on the line (no script, cron, other board)");
         return false;
     }
     console_owner = key;
@@ -766,7 +767,9 @@ static void dispatch(char *line)
         if (id < 0) printf("no free job slots (max %d)\n", MAX_JOBS);
         else printf("[%d]\n", id);
     } else {
+        on_screen = at_prompt && !running && !p.has_redirect_out;
         pipeline_run_once(&p, true); // foreground: always show the result
+        on_screen = false;
     }
 }
 
@@ -917,7 +920,7 @@ void task_shell(void)
             else if (remote[0]) cpu_line(line);
             else if (calc_session) calc_line(line);
             else {
-                at_prompt = !strpbrk(line, "|<>&");   // a pipe or a redirect: no one at the keys
+                at_prompt = true;
                 dispatch(line);
                 at_prompt = false;
             }

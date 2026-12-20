@@ -445,7 +445,7 @@ half typed
 echo x | vi /fram/a
 vi: edits a file, not text piped in
 % vi /fram/a > /fram/x
-vi: needs the console: type it at the prompt (not in a script, a pipe, cron or from another board)
+vi: needs the console: only at the prompt, last on the line (no script, cron, other board)
 % cat /fram/x
 cat: /fram/x: no such file
 % vi a
@@ -455,6 +455,6 @@ vi: usage: vi <file>
 % echo vi /fram/a > /fram/s
 % run /fram/s
 % vi /fram/a
-vi: needs the console: type it at the prompt (not in a script, a pipe, cron or from another board)
+vi: needs the console: only at the prompt, last on the line (no script, cron, other board)
 % 
 exit 0

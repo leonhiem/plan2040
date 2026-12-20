@@ -45,8 +45,8 @@ const char *prog_name(int index);
 // key(c), then key(-1) once a tick after them (the time to draw: all the
 // keys that came are in). key() returns false when it is done: the
 // console is the shell's again, and its prompt comes back. False if not
-// taken (errstr says why: not typed at the prompt, in a script, a pipe,
-// cron or from another board).
+// taken (errstr says why: not typed at the prompt, not the last on its
+// line, in a script, cron or from another board).
 bool shell_take_console(bool (*key)(int c));
 
 // A program used wrong: errstr says "usage: <its help's first line>"

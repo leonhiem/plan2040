@@ -2127,7 +2127,9 @@ RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7 and 10.
 **Step 1, the screen — built 2026-12-21 (branch `tft80`):** the
 babywarmer's 4" TFT as a second console, 80 x 32, on alpha: config
 `cpu_rp2040_tft`, `dev/screen.cpp`, `/dev/screen`. Tests: `screentest`.
-Next: `more`, a pager; then the keyboard's layout and the schematic.
+**Step 2, `more` — built 2026-12-21 (branch `more`):** a text a screen at
+a time, also in a pipe (`man vi | more`). Tests: `moresim`.
+Next: the keyboard's layout, then the schematic.
 
 ## Known open items
 

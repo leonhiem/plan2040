@@ -21,7 +21,7 @@ pr  = $(foreach n,$(1),$(P)/prog/$(n).cpp)
 # filesystem and hour-counter tests (warnings on: these are clean)
 UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest calctest mantest
 # whole-shell simulations (-w: the fakes are quick and dirty)
-SIMS = histsim sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim visim
+SIMS = moresim histsim sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim visim
 # babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
 APP  = outtest bwsim bwsim7735 tfttest adctest eetest drvtest btntest sptest resumetest alarmtest
 ALL  = $(UNIT) bibletest caltest screentest $(SIMS) bootsim $(APP)
@@ -111,6 +111,7 @@ fscksim:  fscksim.cpp  $(SIM) $(call pr,cat echo ls mkfs fsck df)
 helpsim:  helpsim.cpp  $(SIM) $(call pr,wc cpmv)
 procsim:  procsim.cpp  $(SIM) $(P)/dev/proc.cpp $(call pr,cat echo ls mkfs toggle df rm)
 calcsim:  calcsim.cpp  $(SIM) $(call pr,cat echo mkfs calc)
+moresim:  moresim.cpp  $(SIM) $(call pr,cat echo mkfs more vi wc)
 histsim:  histsim.cpp  $(SIM) $(P)/dev/history.cpp $(call pr,cat echo mkfs calc grep)
 visim:    visim.cpp    $(SIM) $(call pr,cat echo mkfs vi wc)
 cpusim:   cpusim.cpp   $(SIM) $(P)/dev/proc.cpp $(call pr,cat echo ls mkfs toggle grep wc cpu)

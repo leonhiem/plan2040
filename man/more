@@ -1,0 +1,40 @@
+MORE(1)                          plan2040                          MORE(1)
+
+NAME
+     more - a text a screen at a time
+
+SYNOPSIS
+     more [file]
+     <command> | more
+
+DESCRIPTION
+     More shows a text a page at a time and waits for a key at the end
+     of each one. A text that fits on the screen is just printed.
+
+          Space         the next page
+          Enter         one line more
+          b             the page before
+          q             stop (Ctrl-C too)
+
+     After the last line it stops by itself. The size of the screen is
+     asked of the terminal; with two of them, the USB terminal and the
+     4" TFT, the smaller one counts.
+
+EXAMPLES
+     man vi | more
+     bible ps 118 | more
+     more /fram/calendar
+     more /n/pc/files/notes
+
+     Only the last program on a line typed at the prompt can wait for
+     a key. Elsewhere (a script, cron, cpu <board>, more | wc) more
+     passes the text on, as cat does.
+
+BUGS
+     Piped text is at most 4 KB, the size of a pipe; a file can be
+     longer. b goes back 64 pages at most.
+
+SEE ALSO
+     cat, man, vi, shell
+
+     After Daniel Halbert's more (Berkeley, 1978).

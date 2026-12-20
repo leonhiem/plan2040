@@ -1,0 +1,236 @@
+fram: no filesystem, run: mkfs /fram
+
+plan2040 on cpu_rp2040
+  ls            list /dev and bin/
+  help          builtins, grammar, often needed (reboot, bootsel, ...)
+running built-in 'boot' automatically...
+% date
+date: not found (try 'ls')
+% toggle /dev/buttons/lamp /dev/lamp &
+[1]
+[1] toggle: not found (try 'ls')
+% mkfs /fram
+/fram: formatted, 7104 bytes free
+% 
+--- 25 lines on 10 rows: Space, Space, the end ---
+cat /n/pc/t | more
+^[7^[[999;999H^[[6n^[8^[[Kline 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+% 
+--- Enter twice, b, b, q; the prompt is back ---
+more /n/pc/t
+^[7^[[999;999H^[[6n^[8^[[Kline 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 10
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 11
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[H^[[2J^[[Kline 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[H^[[2J^[[Kline 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[K% echo prompt
+prompt
+% 
+--- a text that fits; an empty one; no answer from the terminal (24 rows) ---
+more /n/pc/t
+^[7^[[999;999H^[[6n^[8^[[Kline 1
+line 2
+line 3
+% more /n/pc/t
+% more < /n/pc/t
+^[7^[[999;999H^[[6n^[8^[[Kline 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[K% 
+--- two terminals: the smaller one; arrows do nothing ---
+more /n/pc/t
+^[7^[[999;999H^[[6n^[8^[[Kline 1
+line 2
+line 3
+line 4
+line 5
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[K% 
+--- long lines, tabs, an escape code in the text ---
+more /n/pc/t
+^[7^[[999;999H^[[6n^[8^[[Kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxx
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+a       b.[2Jé
+end without a newline
+% 
+--- no one to press a key: the text passes on ---
+more /n/pc/t | wc
+12 24 87
+% cat /n/pc/t | more > /fram/x
+% cat /fram/x | wc
+12 24 87
+% echo 'cat /n/pc/t | more' > /fram/s
+% run /fram/s
+% cat /n/pc/t | more
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+% 
+--- mistakes; vi in a pipe as before ---
+more /fram/nothere
+more: /fram/nothere: no such file
+% more a b
+more: usage: more [file]
+% more
+% echo x | vi /fram/a
+vi: edits a file, not text piped in
+% vi /fram/a | wc
+vi: needs the console: only at the prompt, last on the line (no script, cron, other board)
+% vi /fram/a > /fram/b
+vi: needs the console: only at the prompt, last on the line (no script, cron, other board)
+% 
+--- the PC goes away halfway ---
+more /n/pc/t
+^[7^[[999;999H^[[6n^[8^[[Kline 1 of a long, long, long, long, long, long, long, long, long line
+line 2 of a long, long, long, long, long, long, long, long, long line
+line 3 of a long, long, long, long, long, long, long, long, long line
+line 4 of a long, long, long, long, long, long, long, long, long line
+line 5 of a long, long, long, long, long, long, long, long, long line
+line 6 of a long, long, long, long, long, long, long, long, long line
+line 7 of a long, long, long, long, long, long, long, long, long line
+line 8 of a long, long, long, long, long, long, long, long, long line
+line 9 of a long, long, long, long, long, long, long, long, long line
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 10 of a long, long, long, long, long, long, long, long, long line
+line 11 of a long, long, long, long, long, long, long, long, long line
+line 12 of a long, long, long, long, long, long, long, long, long line
+line 13 of a long, long, long, long, long, long, long, long, long line
+line 14 of a long, long, long, long, long, long, long, long, long line
+line 15 of a long, long, long, long, long, long, long, long, long line
+line 16 of a long, long, long, long, long, long, long, long, long line
+line 17 of a long, long, long, long, long, long, long, long, long line
+line 18 of a long, long, long, long, long, long, long, long, long line
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 19 of a long, long, long, long, long, long, long, long, long line
+line 20 of a long, long, long, long, long, long, long, long, long line
+line 21 of a long, long, long, long, long, long, long, long, long line
+line 22 of a long, long, long, long, long, long, long, long, long line
+line 23 of a long, long, long, long, long, long, long, long, long line
+line 24 of a long, long, long, long, long, long, long, long, long line
+line 25 of a long, long, long, long, long, long, long, long, long line
+line 26 of a long, long, long, long, long, long, long, long, long line
+line 27 of a long, long, long, long, long, long, long, long, long line
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 28 of a long, long, long, long, long, long, long, long, long line
+line 29 of a long, long, long, long, long, long, long, long, long line
+line 30 of a long, long, long, long, long, long, long, long, long line
+line 31 of a long, long, long, long, long, long, long, long, long line
+line 32 of a long, long, long, long, long, long, long, long, long line
+line 33 of a long, long, long, long, long, long, long, long, long line
+line 34 of a long, long, long, long, long, long, long, long, long line
+line 35 of a long, long, long, long, long, long, long, long, long line
+line 36 of a long, long, long, long, long, long, long, long, long line
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 37 of a long, long, long, long, long, long, long, long, long line
+line 38 of a long, long, long, long, long, long, long, long, long line
+line 39 of a long, long, long, long, long, long, long, long, long line
+line 40 of a long, long, long, long, long, long, long, long, long line
+line 41 of a long, long, long, long, long, long, long, long, long line
+line 42 of a long, long, long, long, long, long, long, long, long line
+line 43 of a long, long, long, long, long, long, long, long, long line
+line 44 of a long, long, long, long, long, long, long, long, long line
+line 45 of a long, long, long, long, long, long, long, long, long line
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 46 of a long, long, long, long, long, long, long, long, long line
+line 47 of a long, long, long, long, long, long, long, long, long line
+line 48 of a long, long, long, long, long, long, long, long, long line
+line 49 of a long, long, long, long, long, long, long, long, long line
+line 50 of a long, long, long, long, long, long, long, long, long line
+line 51 of a long, long, long, long, long, long, long, long, long line
+line 52 of a long, long, long, long, long, long, long, long, long line
+line 53 of a long, long, long, long, long, long, long, long, long line
+line 54 of a long, long, long, long, long, long, long, long, long line
+--more--  (Space: page, Enter: line, b: back, q: quit)^[[Kline 55 of a long, long, long, long, long, long, long, long, long line
+line 56 of a long, long, long, long, long, long, long, long, long line
+line 57 of a long, long, long, long, long, long, long, long, long line
+line 58 of a long, long, long, long, long, long, long, lon
+more: /n/pc/t: /n/pc: not answering
+%   echo prompt
+prompt
+% 
+--- 3000 lines ---
+page for page the same text: yes; 60 pages on and back: at line 1: yes
+reads of 1 KB for those: 290; for 10 x Enter: 0
+exit 0
