@@ -162,6 +162,10 @@ at the prompt, the answer to the prompt redraw (which stays manual).
 The shell's history 2026-12-20: Up and Down only, the easiest to build
 (Leon), no `set -o vi` keys and no moving within a line; in RAM only; a
 file, `/dev/history`, not a builtin, so it can be piped.
+**The TFT as a console** 2026-12-21 (TODO.md 18, a test for the
+cyberdeck): a second output of the SDK's stdio, so the shell and the
+programs don't know about it; the 4" panel has 80 columns with xterm's
+6x10 font. Black on white, which reads better (Leon).
 **cal** (TODO.md 10) 2026-12-12: Sunday first and ISO week numbers
 (Leon); the appointments in `/fram/calendar` in `cal` itself, not a
 separate `calendar` (Leon), reminders by `cal -r` from cron, with
@@ -1674,3 +1678,12 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `echo hal`, Up, Down, then `f` | ok: `half` |
 | `cat /dev/history`, and with `\| grep calc` | ok: every line typed, oldest first, the repeated ones once |
 | `calc -i`, `1 2 +`, Up, Enter | ok: the line again (calc's stack was full by then, and said so) |
+
+**2026-12-21, the 4" TFT as a console** (branch `tft80`, config `cpu_rp2040_tft`, builds "tft80 1" and "2" on alpha):
+
+| Test | Result |
+|---|---|
+| a test page at power-up (build 1) | ok: exactly 80 columns and 32 lines |
+| `/dev/screen/ctl`: `light`, `dark`, `on`, `off` | ok; light reads better than dark |
+| the console on the TFT, `vi` (build 2) | ok: "feels much faster than the minicom display" |
+| longest redraw | 104 ms at 31.25 MHz (`slow`), 91 ms at 62.5 MHz (`fast`), both without wrong pixels |

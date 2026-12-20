@@ -2122,7 +2122,12 @@ a driver and `/dev` files. plan2040_ideas `IDEAS.md` 9.6.
 ### 18. A Psion-like handheld: a cyberdeck on the RP2350 (idea, Leon, 2026-12-11)
 
 Remember the Psion organizers: re-use one or rebuild one, with the
-RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7.
+RP2350 (plan2350). plan2040_ideas `IDEAS.md` 9.7 and 10.
+
+**Step 1, the screen — built 2026-12-21 (branch `tft80`):** the
+babywarmer's 4" TFT as a second console, 80 x 32, on alpha: config
+`cpu_rp2040_tft`, `dev/screen.cpp`, `/dev/screen`. Tests: `screentest`.
+Next: `more`, a pager; then the keyboard's layout and the schematic.
 
 ## Known open items
 

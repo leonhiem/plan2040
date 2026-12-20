@@ -1,0 +1,55 @@
+ok   ndev == 2 && task && drv_on && panel_lit
+--- a prompt
+ 0|alpha% echo hello
+ 1|hello
+ 2|alpha% { }
+ 3|
+--- backspace, tab
+ 2|alpha% abd      x{ }
+--- the history's redraw
+ 2|alpha% cal{ }
+--- 80 characters: the cursor waits at the edge
+ 0|wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww{w}
+ 1|
+--- backspace there
+ 0|wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww{ }w
+ 1|
+--- 81: on the next line
+ 0|wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyz
+ 1|1{ }
+--- UTF-8
+ 0|koning Daniël "hier" - 25 °C ?{ }
+size answer: ESC[32;80R, then -3
+ok   cr == 0 && cc == 0
+--- cursor moves, erase, codes skipped
+ 0|
+ 1|one
+ 2|xxred?{ }
+ 3|
+ 4|         here
+ 5|
+--- erase below
+ 2|xxred?
+ 3|{ }
+ 4|
+ 5|
+--- scrolled
+ 0|line 70
+ 1|line 71
+ 2|line 72
+--- the end
+29|line 99
+30|line 100
+31|{ }
+ok   dev[1]->write("dark\n", 5) == 5
+ok   panel[0][479] == 0 && row(0) == "line 70"
+ok   dev[1]->write("off", 3) == 3 && !panel_lit
+ok   dev[1]->write("loud\n", 5) == -1
+/dev/screen/ctl: light, dark, on, off, fast or slow
+--- cost
+a character typed: 240 bytes to the panel
+a full page: 8 turns, 78 ms, the longest 9 ms
+ok   worst <= DRAW_US + 2600
+light on slow, longest redraw 78 ms
+0 failures
+exit 0

@@ -215,7 +215,7 @@ same-everywhere core outwards:
 | `boards/<board>/` | `board.h` (pin map, buses, each chip's bus and address, FRAM layout), `board.cpp` (`board_init()`, `board_pins_init()`) | one per board: `cpu_rp2040`, `babywarmer` |
 | `boards/bringup.cpp` | the board test, for every board (from its `board.h`) | yes |
 | `scripts/` | built-in scripts, plain files: `boot` | generic, picked per config |
-| `configs/<name>.cmake` | one firmware: board, devices, programs, sizes: `cpu_rp2040`, `babywarmer` | one per firmware |
+| `configs/<name>.cmake` | one firmware: board, devices, programs, sizes: `cpu_rp2040`, `cpu_rp2040_tft` (the same with a 4" TFT as a second console), `babywarmer` | one per firmware |
 | `apps/<app>/` | an application's own `dev/`, `prog/`, `scripts/` and other sources: babywarmer | per application |
 | `tests/host/` | PC tests | |
 | `tests/pc/` | PC tests of 9P with the PC: `p9pc`, mounts, `/n/pc`, hops (a fake board on pseudo-terminals) | |
@@ -625,6 +625,8 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/cron` | read/write | `on`/`off`: whether `/fram/crontab` lines run. `on` at power-up. See [cron](#cron-framcrontab). |
 | `/dev/cons` | write | The console as a file (Plan 9's name): `echo hello > /dev/cons` prints on the terminal. |
 | `/dev/history` | read | The lines typed at the prompt, in `calc -i` and in `cpu <board>`, oldest first: about the last 1 KB, in RAM (gone at a reboot). Up and Down at the prompt bring them back. Empty lines, a line the same as the one before, and text typed into `cat > file` aren't kept. `cat /dev/history \| grep calc`; `cp /dev/history /fram/h` keeps them. |
+| `/dev/screen` | write | Config `cpu_rp2040_tft` only: the 4" TFT (ST7796, the babywarmer's, GPIO 20-25) as a terminal of 80 x 32 characters in X11's 6x10 font. Everything the console prints shows there too, next to the USB terminal; a write shows on the TFT only. |
+| `/dev/screen/ctl` | read/write | `light` (black on white) or `dark`, `on`/`off` (the backlight), `slow`/`fast` (the panel's SPI at 31.25 or 62.5 MHz). Read: these, and the longest redraw since the last read (about 100 ms for a full page). |
 
 ### Programs (`bin/...`)
 

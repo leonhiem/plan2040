@@ -60,6 +60,7 @@ static int esc;             // 0, 1 ESC seen, 2 ESC [ (or ESC O) seen
 static int esc_ticks;       // ticks since a lone ESC: ESC alone after 2
 static int par[2], npar;    // ESC [ 24 ; 80 R: the numbers
 static bool asked;          // the terminal asked for its size
+static bool sized;          // ...and it answered
 static bool dirty;          // the screen needs drawing
 
 // ---- the text --------------------------------------------------------------
@@ -400,7 +401,12 @@ static bool vi_key(int c)
         case 'C': move('l'); break;
         case 'D': move('h'); break;
         case 'R':                      // the size answer: ESC [ rows ; cols R
-            if (npar == 2 && par[0] >= 3 && par[1] >= 10) { rows = par[0]; cols = par[1]; }
+            // Two screens (USB and the TFT) both answer: what fits both.
+            if (npar == 2 && par[0] >= 3 && par[1] >= 10) {
+                if (!sized || par[0] < rows) rows = par[0];
+                if (!sized || par[1] < cols) cols = par[1];
+                sized = true;
+            }
             break;
         case '~': if (par[0] == 3 && mode == NORMAL) return normal('x'); break;   // Delete
         }
@@ -428,7 +434,7 @@ static int vi_run(const char *in, int inlen, int argc, char **argv, char *out, i
     top = want = 0;
     pending_d = false;
     esc = 0;
-    asked = false;
+    asked = sized = false;
     rows = 24; cols = 80;          // until the terminal says
     dirty = true;
     on = 0;

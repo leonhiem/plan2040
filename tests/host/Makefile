@@ -24,7 +24,7 @@ UNIT = fstest hourstest fscktest mvcut luttest p9test srvtest imptest tasktest c
 SIMS = histsim sim quotesim cronsim catsim cpsim remsim hexsim rmsim fscksim helpsim progtest procsim cpusim calcsim visim
 # babywarmer app tests (the real babywarmer pin map, fake GPIO/PWM)
 APP  = outtest bwsim bwsim7735 tfttest adctest eetest drvtest btntest sptest resumetest alarmtest
-ALL  = $(UNIT) bibletest caltest $(SIMS) bootsim $(APP)
+ALL  = $(UNIT) bibletest caltest screentest $(SIMS) bootsim $(APP)
 
 all: $(ALL)
 
@@ -41,6 +41,9 @@ bibletest: bibletest.cpp $(P)/prog/bible.cpp $(P)/prog/readings.cpp $(P)/prog/ro
 tasktest:  tasktest.cpp  $(P)/kernel/task.cpp $(P)/dev/sysstat.cpp $(P)/kernel/fs.cpp $(P)/kernel/fsutil.cpp $(P)/kernel/errstr.cpp
 imptest:   imptest.cpp   $(P)/9p/mnt.cpp $(P)/9p/srv.cpp $(P)/9p/fcall.cpp $(P)/kernel/fs.cpp $(P)/dev/fram.cpp fakefram.cpp $(FS)
 luttest:   luttest.cpp   $(P)/apps/babywarmer/ntclut.cpp $(P)/kernel/errstr.cpp
+# screentest (2026-12-21): the TFT terminal, its panel in memory (fake_tft/)
+screentest: screentest.cpp $(P)/kernel/errstr.cpp
+	$(CXX) -Wall -I fake_tft -I fake -I $(P) -o $@ $^
 $(UNIT):
 	$(CXX) -Wall -I fake -I $(P) -I $(P)/apps/babywarmer -o $@ $^ $(LIBS_$@)
 LIBS_calctest = -pthread   # a thread moves the fake clock on: calc's 0.5 s limit
