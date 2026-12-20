@@ -32,6 +32,7 @@ TIME
 
 WHO AND HOW BUSY
      /dev/sysname      this board's name (/fram/sysname, else rp-<id>)
+     /dev/history      the lines typed at the prompt (Up and Down: man shell)
      /dev/version      the firmware: LH20261210-9453f3b
      /dev/version/release   the release: v1.0, v1.0+3, dev
      /dev/sysstat      jobs in use, busy %, the slowest task, the links

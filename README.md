@@ -624,6 +624,7 @@ the LAMP button to the lamp output, as on babywarmer
 | `/dev/hours/ctl` | write | `set H:MM`: deliberately set or reset the counter. |
 | `/dev/cron` | read/write | `on`/`off`: whether `/fram/crontab` lines run. `on` at power-up. See [cron](#cron-framcrontab). |
 | `/dev/cons` | write | The console as a file (Plan 9's name): `echo hello > /dev/cons` prints on the terminal. |
+| `/dev/history` | read | The lines typed at the prompt, in `calc -i` and in `cpu <board>`, oldest first: about the last 1 KB, in RAM (gone at a reboot). Up and Down at the prompt bring them back. Empty lines, a line the same as the one before, and text typed into `cat > file` aren't kept. `cat /dev/history \| grep calc`; `cp /dev/history /fram/h` keeps them. |
 
 ### Programs (`bin/...`)
 

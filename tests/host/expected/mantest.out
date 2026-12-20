@@ -45,7 +45,7 @@ BUGS
      A reading is one bible: a long one (the Passion) stops at 4 KB and
      says where to go on, as bible does. The lectionary's verse parts are
      whole verses, so a reading can begin a few words early.
-ok   % man dev   (2605 bytes)
+ok   % man dev   (2683 bytes)
 DEV(3)                           plan2040                             DEV(3)
 
 NAME

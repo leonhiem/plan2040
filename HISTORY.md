@@ -159,6 +159,9 @@ was Leon's choice on 2026-12-10. **cpu** 2026-12-02, `cpu alpha` alone
 **vi** (TODO.md 13) 2026-12-12: kept very small on purpose (Leon: "a very
 minimal simple vi first"); with it the shell's console hook and Ctrl-R
 at the prompt, the answer to the prompt redraw (which stays manual).
+The shell's history 2026-12-20: Up and Down only, the easiest to build
+(Leon), no `set -o vi` keys and no moving within a line; in RAM only; a
+file, `/dev/history`, not a builtin, so it can be piped.
 **cal** (TODO.md 10) 2026-12-12: Sunday first and ISO week numbers
 (Leon); the appointments in `/fram/calendar` in `cal` itself, not a
 separate `calendar` (Leon), reminders by `cal -r` from cron, with
@@ -1661,3 +1664,13 @@ alpha; `~/plan2040-pc/can` made by `tools/bible` from eBible.org `nld1939`):
 | `calc 0 1 10000 for n n + next` | build 1: stopped after 0.5 s (the word lists were searched for every word); build 2 ok: 50005000 |
 | `calc 0 1 10000 for n n sq + next` | stopped after 0.5 s, the stack unchanged: 40,000 words are too many for a line (build 2) |
 | power off and on, `calc`, `calc rcl v` | ok: the six levels, vectors and all, and `[1 2 3]` (build 2) |
+
+**2026-12-20, the shell's history** (branch `history`, build "history 1" on beta):
+
+| Test | Result |
+|---|---|
+| Up, Enter: an older line again (`date`, `cal`) | ok |
+| Up to `calc 3 4 +`, the `+` changed to `*` | ok: 12 |
+| `echo hal`, Up, Down, then `f` | ok: `half` |
+| `cat /dev/history`, and with `\| grep calc` | ok: every line typed, oldest first, the repeated ones once |
+| `calc -i`, `1 2 +`, Up, Enter | ok: the line again (calc's stack was full by then, and said so) |

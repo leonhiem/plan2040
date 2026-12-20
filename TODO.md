@@ -1911,7 +1911,7 @@ buffer before). Tests: calctest (72 more checks). +12.4 KB flash
 (estimated 6-8: the -O3 build no longer folds `step()` into `run()`),
 +1.1 KB RAM.
 
-**Step 4a, vectors — built 2026-12-19 (branch `calc4a`):** `[1 2 3]` or
+**Step 4a, vectors — done 2026-12-20 (71d15e3):** `[1 2 3]` or
 `[1,2,3]` (the shell takes 15 arguments), the words of numbers on each
 number, `size get put sum mean sdev sort cat dot cross abs pack unpack`.
 A pool of 64 numbers, shared by copies; `/fram/calc.vec`, with a checksum
@@ -2089,11 +2089,11 @@ typed at the prompt gets every key, and draws once a tick after them.
 Later, only if missed: counts, `yy p`, `/` search, one level of `u`,
 `J r`.
 
-**Later: the shell's history** (Leon, 2026-12-12). The Up key brings
-back the previous line at the prompt, as in bash; better still, as
-bash's `set -o vi`: ESC, then `k` and `j` go through the history and
-the vi keys change the line. A few lines kept in RAM (e.g. 8 x 128
-bytes, 1 KB).
+**The shell's history — built 2026-12-20 (branch `history`):** Up and
+Down at the prompt bring back the lines typed, 1 KB in RAM, also as
+`/dev/history`. The easiest version (Leon): the end of a line can be
+changed, there is no moving within it. Later, only if missed: Left and
+Right, or bash's `set -o vi` keys (ESC, then `k j h l x`).
 
 ### 14. LoRa (idea, Leon, 2026-12-11)
 

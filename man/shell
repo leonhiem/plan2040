@@ -57,6 +57,10 @@ MODES
 
 KEYS
      Backspace          delete the last character typed
+     Up, Down           the lines typed before: change the end, or just
+                        Enter. Down past the last: what you were typing.
+                        /dev/history has them all (about 1 KB, until a
+                        reboot): cat /dev/history | grep calc
      Ctrl-R             the line being typed again, on a fresh line: when
                         a message (cron, a background job) landed in it
      Ctrl-C             stop a loop or a watch

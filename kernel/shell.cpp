@@ -317,19 +317,88 @@ static void board_name(char *name, int len)
     name[n > 0 ? n : 0] = '\0';
 }
 
-static void print_name_prompt(void)
+static int print_name_prompt(void)
 {
     char name[24];
     board_name(name, sizeof(name));
-    printf("%s%% ", name);
+    return printf("%s%% ", name);
 }
+
+static int prompt_len;          // the last prompt's characters, for recall()
 
 static void print_prompt(void)
 {
-    if (capturing) printf("> ");
-    else if (remote[0]) printf("%s%% ", remote);
-    else if (calc_session) printf("calc> ");
-    else print_name_prompt();
+    if (capturing) prompt_len = printf("> ");
+    else if (remote[0]) prompt_len = printf("%s%% ", remote);
+    else if (calc_session) prompt_len = printf("calc> ");
+    else prompt_len = print_name_prompt();
+}
+
+// The history (2026-12-20, TODO.md 13): the lines typed at the prompt, in
+// `calc -i` and in `cpu alpha`, one after the other, each ending in '\n';
+// the oldest go when it's full. Up and Down bring one back, /dev/history
+// (dev/history.cpp) is the whole text. In RAM only. At most 1 KB, what one
+// 9P read takes. Not kept: empty lines, one the same as the one before,
+// and the text typed into `cat > file`.
+#define HIST_SIZE 1024
+static char hist[HIST_SIZE];
+static int hist_len;
+static int hist_at;             // where the line shown starts; hist_len: the one being typed
+static char draft[LINE_MAX];    // that one, while an older line is shown
+
+int shell_history(char *buf, int len)
+{
+    if (len > hist_len) len = hist_len;
+    memcpy(buf, hist, len);
+    return len;
+}
+
+// The start of the line that ends before `at` (at > 0).
+static int hist_before(int at)
+{
+    for (at--; at > 0 && hist[at - 1] != '\n'; at--) { }
+    return at;
+}
+
+static void hist_add(const char *line)
+{
+    int n = strlen(line);
+    if (n > 0) {
+        int last = hist_len ? hist_before(hist_len) : 0;
+        if (hist_len - last != n + 1 || memcmp(hist + last, line, n)) {
+            int drop = 0;
+            while (hist_len - drop + n + 1 > HIST_SIZE)
+                while (hist[drop++] != '\n') { }
+            hist_len -= drop;
+            memmove(hist, hist + drop, hist_len);
+            memcpy(hist + hist_len, line, n);
+            hist[hist_len + n] = '\n';
+            hist_len += n + 1;
+        }
+    }
+    hist_at = hist_len;
+}
+
+// Up or Down: the line being typed becomes the one before or after it in
+// the history. The whole line is drawn again in its place; over 80
+// columns on a fresh line, as the cursor can't go back over a wrapped one.
+static void recall(char *line, int *line_len, bool up)
+{
+    if (up ? hist_at == 0 : hist_at == hist_len) return;
+    if (hist_at == hist_len) {
+        memcpy(draft, line, *line_len);
+        draft[*line_len] = '\0';
+    }
+    if (up) hist_at = hist_before(hist_at);
+    else while (hist[hist_at++] != '\n') { }
+    printf(prompt_len + *line_len >= 80 ? "\n" : "\r\033[K");
+    const char *from = hist_at == hist_len ? draft : hist + hist_at;
+    int n = 0;
+    while (from[n] && from[n] != '\n') n++;
+    memcpy(line, from, n);
+    *line_len = n;
+    print_prompt();
+    printf("%.*s", n, line);
 }
 
 // `cpu alpha` alone: lines typed from now on run on alpha. Refused in
@@ -827,11 +896,23 @@ void task_shell(void)
         return;
     }
 
+    static int esc;             // an arrow key is ESC [ A: 1 after ESC, 2 after the [ (or O)
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+        if (esc == 2) {                            // up to its letter; the other keys do nothing
+            if (c >= 0x40 && c < 0x7f) {
+                esc = 0;
+                if ((c == 'A' || c == 'B') && !capturing) recall(line, &line_len, c == 'A');
+                continue;
+            }
+            if (c >= 0x20 && c < 0x40) continue;   // its numbers: ESC [ 3 ~
+        }
+        if (esc == 1 && (c == '[' || c == 'O')) { esc = 2; continue; }
+        esc = c == 27;
         if (c == '\r' || c == '\n') {
             printf("\n");
             line[line_len] = '\0';
+            if (!capturing) hist_add(line);
             if (capturing) capture_line(line);
             else if (remote[0]) cpu_line(line);
             else if (calc_session) calc_line(line);
