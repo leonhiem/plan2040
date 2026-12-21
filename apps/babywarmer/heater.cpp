@@ -3,6 +3,7 @@
  * the guard's say over it, and tpo_apply() switching the SSR
  */
 #include "heater.h"
+#include "warmup.h"
 #include "board.h"
 #include "hardware/pwm.h"
 #include "hardware/gpio.h"
@@ -15,6 +16,40 @@ bool heater_ssr(uint32_t *ms_in_state)
 {
     if (ms_in_state) *ms_in_state = (uint32_t)(absolute_time_diff_us(ssr_since, get_absolute_time()) / 1000);
     return ssr_on;
+}
+
+static bool     heated;                     // the SSR was on since boot (or the resume said when)
+static uint64_t heated_ms;                  // ... last, ms since boot (may lie before boot)
+
+bool heater_off_s(uint32_t *s)
+{
+    if (!heated) return false;
+    if (s) *s = (uint32_t)((to_ms_since_boot(get_absolute_time()) - heated_ms) / 1000);
+    return true;
+}
+
+static bool     rod_on;                     // a rod warm-up started ...
+static uint64_t rod_until_ms;               // ... and runs until then
+
+bool heater_rod(bool start, uint32_t *left_s)
+{
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (rod_on && now >= rod_until_ms) rod_on = false;
+    if (!rod_on && start) {
+        uint32_t off;
+        if (!heater_off_s(&off) || off >= ROD_COLD_S) {
+            rod_on = true;
+            rod_until_ms = now + ROD_S * 1000;
+        }
+    }
+    if (rod_on && left_s) *left_s = (uint32_t)((rod_until_ms - now + 999) / 1000);
+    return rod_on;
+}
+
+void heater_set_off_s(uint32_t s)
+{
+    heated_ms = to_ms_since_boot(get_absolute_time()) - (uint64_t)s * 1000;   // unsigned wrap is fine:
+    heated = true;                                                            // only differences are used
 }
 
 void heater_pwm_init(void)
@@ -93,6 +128,7 @@ void tpo_apply(void)
     int on_ticks = (int)((power / 100.0f) * TPO_TICKS + 0.5f);
     bool on = tick < on_ticks;
     if (on != ssr_on) { ssr_on = on; ssr_since = get_absolute_time(); }
+    if (on) { heated = true; heated_ms = to_ms_since_boot(get_absolute_time()); }
     gpio_put(PIN_SSR, on ? 1 : 0);
     if (++tick >= TPO_TICKS) tick = 0;
 

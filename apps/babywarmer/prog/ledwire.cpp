@@ -3,7 +3,7 @@
  * the big display's blink, in one job
  *
  *   aut   auto mode (/dev/heaterauto on)     man   manual mode
- *   warm  boost (/dev/state)                 chk   /dev/alarm/sensor or room (warn or on)
+ *   warm  rod or boost (/dev/state)          chk   /dev/alarm/sensor or room (warn or on)
  *   low   /dev/alarm/templow (warn or on)    high  /dev/alarm/temphigh (warn or on)
  *   fail  /dev/alarm/heater
  *
@@ -39,7 +39,7 @@ static int ledwire_run(const char *in, int inlen, int argc, char **argv, char *o
     fs_put_on("/dev/leds/aut", auto_mode);
     fs_put_on("/dev/leds/man", !auto_mode);
 
-    fs_put_on("/dev/leds/warm", fs_is("/dev/state", "boost"));
+    fs_put_on("/dev/leds/warm", fs_is("/dev/state", "boost") || fs_is("/dev/state", "rod"));
     // CHK for any sensor alarm: the guard doesn't trust the skin reading
     // (in auto and manual), or the room sensor is faulty (auto). Only the
     // first touches the big display: blinking in safe (the reading may be

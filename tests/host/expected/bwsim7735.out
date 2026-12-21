@@ -18,7 +18,7 @@ Sun Nov 22 10:00:00 2026
 [5]
 % cat /dev/skintemp > /dev/seg7big &
 [6]
-% select /dev/state idle=/dev/percent boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
+% select /dev/state idle=/dev/percent rod=/dev/setpoint boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
 [7]
 % alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh -1 /dev/alarm/sensor &
 [8]
@@ -260,7 +260,7 @@ jobs
 [5] follow /dev/heaterauto /dev/autopower /dev/percent /dev/heater &
 [6] cat /dev/skintemp > /dev/seg7big &
     failing: cat: /dev/skintemp: ADS1115 (0x48) not answering
-[7] select /dev/state idle=/dev/percent boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
+[7] select /dev/state idle=/dev/percent rod=/dev/setpoint boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
 [8] alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh -1 /dev/alarm/sensor &
 [9] ledwire &
 [10] tftwire &
@@ -355,5 +355,74 @@ guard: ok: skin sensor answers again
 164:00  auto on  pid   guard ok   set 33.0 skin 32.58  heater  22.5 ff 21.0 autopower 22.5   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
 165:00  auto on  pid   guard ok   set 33.0 skin 32.55  heater  22.8 ff 21.0 autopower 22.8   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
 166:00  auto on  pid   guard ok   set 33.0 skin 32.57  heater  23.1 ff 21.0 autopower 23.1   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
-big display bytes at the end: bedbf2
+167:00  auto on  pid   guard ok   set 33.0 skin 32.62  heater  23.5 ff 21.0 autopower 23.5   relay 1 buzzer 0  big 32.6  small 33.0 chk off alarms heater off high off low off face ok
+168:00  auto on  pid   guard ok   set 33.0 skin 32.69  heater  23.4 ff 21.0 autopower 23.4   relay 1 buzzer 0  big 32.7  small 33.0 chk off alarms heater off high off low off face ok
+--- 169:00 press MANUAL (-> manual 10 %)
+    169:00  /dev/state: pid (heater 23.4)
+169:00  auto on  pid   guard ok   set 33.0 skin 32.77  heater  23.4 ff 21.0 autopower 23.4   relay 1 buzzer 0  big 32.8  small 33.0 chk off alarms heater off high off low off face ok
+    169:01  /dev/state: idle (heater 10.0)
+--- 169:05 type `echo 0 > /dev/percent`
+echo 0 > /dev/percent
+% --- 169:30 type `echo 400 > /dev/heater/off` (the rod cold)
+echo 400 > /dev/heater/off
+% --- 169:35 press MANUAL (-> auto)
+    169:36  /dev/state: rod (heater 80.0)
+170:00  auto on  rod   guard ok   set 33.0 skin 32.81  heater  80.0 ff 21.0 autopower 80.0   relay 1 buzzer 0  big 32.8  small 33.0 chk off alarms heater off high off low off face warming
+    170:22  /dev/state: pid (heater 21.6)
+171:00  auto on  pid   guard ok   set 33.0 skin 32.99  heater  21.1 ff 21.0 autopower 21.1   relay 1 buzzer 0  big 33.0  small 33.0 chk off alarms heater off high off low off face ok
+172:00  auto on  pid   guard ok   set 33.0 skin 33.43  heater  19.7 ff 21.0 autopower 19.7   relay 1 buzzer 0  big 33.4  small 33.0 chk off alarms heater off high off low off face ok
+--- 173:00 press MANUAL (-> manual 10 %)
+173:00  auto on  pid   guard ok   set 33.0 skin 33.73  heater  18.3 ff 21.0 autopower 18.3   relay 1 buzzer 0  big 33.7~ small 33.0 chk off alarms heater off high off low off face ok
+    173:01  /dev/state: idle (heater 10.0)
+--- 173:05 type `echo 0 > /dev/percent`
+echo 0 > /dev/percent
+% --- 173:10 the skin sensor unplugged
+[6] cat: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?)
+guard: safe: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?) (manual: the heater as set)
+    173:11  /dev/guard: safe: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?) (heater cap 100.0)
+--- 173:30 type `echo 400 > /dev/heater/off` (the rod cold)
+echo 400 > /dev/heater/off
+% --- 173:35 press MANUAL (-> auto)
+    173:36  /dev/state: safe (heater 0.0)
+guard: the heater rod is cold: 80 % for 45 s first
+174:00  auto on  safe  guard safe set 33.0 skin 33.76  heater  80.0 ff 21.0 autopower 80.0   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+175:00  auto on  safe  guard safe set 33.0 skin 33.80  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+--- 176:00 the skin sensor plugged in again
+176:00  auto on  safe  guard safe set 33.0 skin 34.07  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+[6] ok again
+guard: ok: skin sensor answers again
+    176:05  /dev/state: pid (heater 17.7)
+    176:05  /dev/guard: ok (heater cap 100.0)
+177:00  auto on  pid   guard ok   set 33.0 skin 34.21  heater  17.4 ff 21.0 autopower 17.4   relay 1 buzzer 0  big 34.2~ small 33.0 chk off alarms heater off high off low off face ok
+178:00  auto on  pid   guard ok   set 33.0 skin 34.13  heater  17.7 ff 21.0 autopower 17.7   relay 1 buzzer 0  big 34.1~ small 33.0 chk off alarms heater off high off low off face ok
+179:00  auto on  pid   guard ok   set 33.0 skin 33.90  heater  18.2 ff 21.0 autopower 18.2   relay 1 buzzer 0  big 33.9~ small 33.0 chk off alarms heater off high off low off face ok
+180:00  auto on  pid   guard ok   set 33.0 skin 33.64  heater  18.5 ff 21.0 autopower 18.5   relay 1 buzzer 0  big 33.6~ small 33.0 chk off alarms heater off high off low off face ok
+181:00  auto on  pid   guard ok   set 33.0 skin 33.38  heater  18.6 ff 21.0 autopower 18.6   relay 1 buzzer 0  big 33.4~ small 33.0 chk off alarms heater off high off low off face ok
+--- 182:00 press MANUAL (-> manual 10 %)
+182:00  auto on  pid   guard ok   set 33.0 skin 33.15  heater  19.0 ff 21.0 autopower 19.0   relay 1 buzzer 0  big 33.2  small 33.0 chk off alarms heater off high off low off face ok
+    182:01  /dev/state: idle (heater 10.0)
+--- 182:05 type `echo 0 > /dev/percent`
+echo 0 > /dev/percent
+% --- 182:30 type `echo 400 > /dev/heater/off` (the rod cold)
+echo 400 > /dev/heater/off
+% --- 182:35 press MANUAL (-> auto)
+    182:36  /dev/state: rod (heater 80.0)
+--- 182:38 the skin sensor unplugged (3 s into the rod)
+[6] cat: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?)
+guard: safe: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?), heating 19 % from the room (27.0 C)
+guard: the heater rod is cold: 80 % for 42 s first
+    182:39  /dev/state: safe (heater 80.0)
+    182:39  /dev/guard: safe: /dev/skintemp: code 32767 is outside the calibrated range (open or shorted?) (heater set 80.0)
+183:00  auto on  safe  guard safe set 33.0 skin 32.95  heater  80.0 ff 21.0 autopower 80.0   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+184:00  auto on  safe  guard safe set 33.0 skin 32.96  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+185:00  auto on  safe  guard safe set 33.0 skin 33.29  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+--- 186:00 the skin sensor plugged in again
+186:00  auto on  safe  guard safe set 33.0 skin 33.52  heater  18.9 ff 21.0 autopower 18.9   relay 1 buzzer 0  big 5En~  small 33.0 chk on  alarms heater off high off low off face none
+[6] ok again
+guard: ok: skin sensor answers again
+    186:05  /dev/state: pid (heater 19.5)
+    186:05  /dev/guard: ok (heater cap 100.0)
+187:00  auto on  pid   guard ok   set 33.0 skin 33.55  heater  20.6 ff 21.0 autopower 20.6   relay 1 buzzer 0  big 33.5~ small 33.0 chk off alarms heater off high off low off face ok
+188:00  auto on  pid   guard ok   set 33.0 skin 33.45  heater  18.7 ff 21.0 autopower 18.7   relay 1 buzzer 0  big 33.5~ small 33.0 chk off alarms heater off high off low off face ok
+big display bytes at the end: 000000
 exit 0

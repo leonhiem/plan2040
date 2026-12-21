@@ -78,6 +78,11 @@ static char blind[16] = "none";
 static int blind_read(char *b, int len) { return snprintf(b, len, "%s\n", blind); }
 static int blind_write(const char *b, int len) { int n = len < 15 ? len : 15; memcpy(blind, b, n); blind[n] = 0; printf("  (resume -> /dev/guard/blind: %s)\n", blind); return len; }
 static const device_t dev_guard_blind = { "/dev/guard/blind", 0, 0, blind_read, blind_write };
+// /dev/heater/off, a stand-in too: seconds since the heater last heated.
+static char heater_off[16] = "none";
+static int heater_off_read(char *b, int len) { return snprintf(b, len, "%s\n", heater_off); }
+static int heater_off_write(const char *b, int len) { int n = len < 15 ? len : 15; memcpy(heater_off, b, n); heater_off[n] = 0; printf("  (resume -> /dev/heater/off: %s)\n", heater_off); return len; }
+static const device_t dev_heater_off = { "/dev/heater/off", 0, 0, heater_off_read, heater_off_write };
 
 // ---- the shell's view --------------------------------------------------------
 static void cat(const char *path)
@@ -130,6 +135,7 @@ static void boot(const char *title, void (*what)(void))
         dev_percent_register();
         fs_register(&dev_guard);
         fs_register(&dev_guard_blind);
+        fs_register(&dev_heater_off);
         dev_resume_register();
         run(2);                                     // the resume task's first run
         cat("/dev/resume");
@@ -177,8 +183,9 @@ static void guard_none(void)
 static void nothing(void) { run(70); }
 static void boosted(void)
 {
-    printf("  (the guard: a boost or safe ended 42 s ago)\n");
+    printf("  (the guard: a boost or safe ended 42 s ago; the heater last heated 20 s ago)\n");
     snprintf(blind, sizeof(blind), "42");
+    snprintf(heater_off, sizeof(heater_off), "20");
     echo("37", "/dev/setpoint");
     run(2);
     cat("/fram/resume");
@@ -220,9 +227,12 @@ int main()
     power_off(1);
     boot("1 min later: a boost or safe ended 42 s before the save", boosted);
     power_off(2);
-    boot("2 min later: the guard is told how long ago (42 s + the time off)", nothing);
+    boot("2 min later: the guard is told how long ago (42 s + the time off), the heater too (20 s + it: the rod still warm)", nothing);
     hw->rtc_dead = true;
     power_off(1);
-    boot("1 min later, the RTC not answering", nothing);
+    boot("1 min later, the RTC not answering: the blind heat and the heater's off-time as at the save", nothing);
+    hw->rtc_dead = false;
+    power_off(12);
+    boot("12 min later: the defaults; /dev/heater/off not written (the rod counts as cold)", nothing);
     return 0;
 }

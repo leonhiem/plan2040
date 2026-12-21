@@ -90,7 +90,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 | LED | Meaning |
 |---|---|
 | AUT / MAN | auto / manual mode |
-| WARM | warming up (auto, at full warm-up power) |
+| WARM | warming up (auto, at full warm-up power: the heater's own short warm-up, then the baby's) |
 | LOW | skin more than 1 °C below the setpoint (auto only; no sound) |
 | HIGH | skin more than 1 °C above the setpoint and above 35.5 °C (auto only) |
 | CHK | a sensor problem: with the buzzer, the skin reading is not trusted; without, the room sensor is faulty |
@@ -127,6 +127,10 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 
 The warmer keeps the baby's skin at the setpoint:
 
+- **Heater warm-up:** when the heater has been off for 5 minutes or more,
+  it first runs at 80 % for 45 seconds to warm itself up (WARM lit), also
+  when the skin is already close to the setpoint, and also in the
+  "sensor" fallback (section 8).
 - **Warm-up:** WARM lit, 80 % power until the skin is within 3 °C of the
   setpoint. Then the heater pauses for 45 seconds, so that the heat already
   in the mattress shows. After that the warmer controls the skin

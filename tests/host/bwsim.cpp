@@ -59,6 +59,15 @@
 //         over (36.0); 150:00 the lamp off -> HIGH off below 35.3
 // 160:00  the skin sensor unplugged (open: code 32767) -> safe, the big
 //         display blinks SEn (shown as 5En~); 163:00 plugged in again
+// 169:00  the rod warm-up (warmup.h): manual 0 %, /dev/heater/off set to
+//         400 s (as after 6+ min off, the rod cold), auto: rod 80 % for 45 s,
+//         then the PID (the skin within 3 C); 173:00 the same with the skin
+//         sensor unplugged: safe, the guard's 80 % for 45 s, then its safe
+//         power; 176:00 plugged in: a new warm-up, the rod warm now;
+//         182:00 the rod again (past the 5 min after 176:05), the sensor unplugged 3 s into it (as at a
+//         power-up without it): the guard carries on with the same warm-up,
+//         186:00 plugged in.
+//         /dev/state changes are logged from 169:00
 // Gap c, the deviation from the setpoint: 22:00-26:00 a phototherapy lamp
 // (HIGH warns at 1 C over, alarms at 2 C, the relay drops at 3 C);
 // 44:00-49:00 a draught (LOW warns at 1 C under, alarms at 2 C).
@@ -253,7 +262,7 @@ int main()
     const uint64_t STEP = 10000;  // 10 ms of simulated time per loop
     uint64_t next_sec = 1000000;
     int sec = 0;
-    while (sec < 166 * 60) {
+    while (sec < 188 * 60) {
         task_run();
         fake_now += STEP;
         {   // the APGAR pulses tftwire gives the display (short: 150 ms)
@@ -316,6 +325,19 @@ int main()
         if (sec == 150 * 60) { SAY("--- 150:00 the lamp off\n"); lamp = 0.0f; }
         if (sec == 160 * 60) { SAY("--- 160:00 the skin sensor unplugged (its connector)\n"); skin_open = true; }
         if (sec == 163 * 60) { SAY("--- 163:00 the skin sensor plugged in again\n"); skin_open = false; }
+        if (sec == 169 * 60 || sec == 173 * 60 || sec == 182 * 60) { SAY("--- %d:00 press MANUAL (-> manual 10 %%)\n", sec / 60); press(BUTTON_MANUAL); }
+        if (sec == 169 * 60 + 5 || sec == 173 * 60 + 5 || sec == 182 * 60 + 5) { SAY("--- %d:05 type `echo 0 > /dev/percent`\n", sec / 60); type("echo 0 > /dev/percent\n"); }
+        if (sec == 173 * 60 + 10) { SAY("--- 173:10 the skin sensor unplugged\n"); skin_open = true; }
+        if (sec == 169 * 60 + 30 || sec == 173 * 60 + 30 || sec == 182 * 60 + 30) { SAY("--- %d:30 type `echo 400 > /dev/heater/off` (the rod cold)\n", sec / 60); type("echo 400 > /dev/heater/off\n"); }
+        if (sec == 169 * 60 + 35 || sec == 173 * 60 + 35 || sec == 182 * 60 + 35) { SAY("--- %d:35 press MANUAL (-> auto)\n", sec / 60); press(BUTTON_MANUAL); }
+        if (sec == 176 * 60) { SAY("--- 176:00 the skin sensor plugged in again\n"); skin_open = false; }
+        if (sec == 182 * 60 + 38) { SAY("--- 182:38 the skin sensor unplugged (3 s into the rod)\n"); skin_open = true; }
+        if (sec == 186 * 60) { SAY("--- 186:00 the skin sensor plugged in again\n"); skin_open = false; }
+        if (sec >= 169 * 60) {   // the phase, logged as it changes (the rod warm-up)
+            static char lastst[16] = "";
+            char st[16]; rd("/dev/state", st, sizeof st);
+            if (strcmp(st, lastst)) { SAY("%7d:%02d  /dev/state: %s (heater %.1f)\n", sec / 60, sec % 60, st, heater_now()); strcpy(lastst, st); }
+        }
         {   // log every change of the heater alarm and of the guard, to the second
             static char last[120] = "off", lastg[120] = "ok";
             char now[120]; rd("/dev/alarm/heater", now, sizeof now);

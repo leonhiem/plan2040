@@ -237,6 +237,16 @@ ADS1115 leaving the heater at a stale power.)
 Size with everything (2026-11-23): ~200 KB flash (10 % of 2 MB, ~88 KB
 of it the TFT's bitmaps), ~33 KB RAM; 64 devices, 31 programs, 25 tasks.
 
+**The rod warm-up (2026-12-21, Leon).** Starting cold (off 5 minutes or
+more) the warm-up was slow in two cases: the skin sensor unplugged (safe:
+90 % of the feed-forward from a cold heater) and the skin within 3 °C (no
+boost: the PID from the feed-forward). Leon: keep the boost's 3 °C (tested
+well; a smaller difference gave more overshoot), but warm the heater rod
+itself first: 80 % for 45 s whenever heating starts after 5 minutes off,
+in auto (warmer's new `rod` state) and in safe (the guard's own power);
+not in manual; shown as the boost. "Off" is the SSR not switching on;
+the resume keeps the time across a power cut, as the blind heat.
+
 ### Babywarmer: alarms
 
 **The deviation alarms:** IEC 60601-2-21's alarm at 1 °C off the setpoint
@@ -378,6 +388,38 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | New: `#` comments (`date # hi` runs `date`) | ok: typed and inside `/fram/boot` |
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
+
+**2026-12-21, the rod warm-up** (`build-babywarmer/plan2040.uf2`): a
+heater that hasn't heated for 5 minutes (`/dev/heater/off`, new; kept
+across a power cut by the resume, `heater <s>` in `/fram/resume`) first
+gets 80 % for 45 s when heating starts: in auto warmer's `rod` state
+(then boost, or within 3 °C the PID), in safe the guard's own power (then
+its safe power, `guard: the heater rod is cold: 80 % for 45 s first`).
+WARM and WARMING UP as the boost; the small display the setpoint; monitor
+`rod`. Also: the guard's message in manual with the sensor unplugged said
+"heating 100 % from the room" (its cap), now "(manual: the heater as set)";
+the README said `/dev/heaterauto` starts `off`, it starts `on`. On the PC:
+43 tests ok; `bwsim` to 180 min: 169:36 rod 80 %, 170:21 the PID (45 s);
+173:36 safe with the sensor unplugged, the guard 80 %, at 175:00 18.9 %;
+176:05 plugged in: the PID, no rod (warm). In the model the rod's 45 s at
+80 % near the setpoint overshot 0.8 °C (32.8 -> 33.8 at 33.0); the model
+has no rod of its own, so the board will tell. `resumetest`: 143 s back
+after 2 min (20 + the time off), as saved without the RTC, nothing after
+12 min. First board try: powered up in auto with the sensor unplugged,
+no rod warm-up. warmer had started its `rod` at 0:03, the guard went safe
+at 0:06 and found the heater just on (`/dev/heater/off` 0): warm. Now one
+rod warm-up for both (`/dev/heater/rod`, in the heater module): the guard
+carries on with the seconds left (`bwsim` 182:38: 43 s; the same
+power-up, unplugged from the start, tried on the PC: 0:06 safe, 80 % for
+43 s). On the board (with the logger):
+
+| Test | Result |
+|---|---|
+| Off 5+ min, sensor on the baby/dummy more than 3 °C below: `rod` 45 s at 80 % (WARM, WARMING UP), then `boost` | pending |
+| Off 5+ min, skin within 3 °C: `rod` 45 s, then `pid`; how much overshoot? | pending |
+| Off 5+ min, skin sensor unplugged, auto: `guard: the heater rod is cold ...`, 80 % for 45 s, then the safe power | pending |
+| Power-up after 5+ min off, sensor unplugged from the start: `guard: the heater rod is cold: 80 % for 4x s first`, the bargraph at 80 % | first try failed (no rod); fixed: ok (off 9 min, resumed: `guard: the heater rod is cold: 80 % for 43 s first`) |
+| A short power cut (under 5 min) while heating: no rod warm-up after it (`cat /dev/heater/off`) | pending |
 
 **2026-12-14, the minus sign on the 7-segment displays** (`build-babywarmer/plan2040.uf2`):
 Leon's ice bath: the skin sensor read below 0 C, but `/dev/seg7big`

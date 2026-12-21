@@ -14,3 +14,11 @@
 #define WARMUP_COAST_S 45      // then 0 % this long, so the heat stored in the mattress
                                // shows; the guard judges no drop meanwhile (as the field
                                // warmer: its drop checks ran in the PID phase only)
+
+// The rod warm-up (Leon, 2026-12-21): a heater that hasn't heated for
+// ROD_COLD_S (the SSR not on; /dev/heater/off, kept across a power cut by
+// the resume) has a cold rod. When heating starts in auto (warmer's "rod"
+// state, before boost or the PID) or in safe (the guard's own power), it
+// first gets WARMUP_POWER for ROD_S: just to warm the rod itself.
+#define ROD_COLD_S     300
+#define ROD_S          45

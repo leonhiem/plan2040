@@ -11,7 +11,7 @@
  *              whether an alarm is on): cold more than 1 C
  *              below, hot more than 1 C above and the skin above 35.5 C
  *              (HOT_MIN_C, hot.h: not dangerous below; ok instead), 0.2 C
- *              hysteresis. In the warm-up's boost (/dev/state): warming
+ *              hysteresis. In the warm-up's rod and boost (/dev/state): warming
  *              (the ST7796: the neutral baby, WARMING UP); in its coast
  *              (heater 0 %): none, the neutral baby without the text, as
  *              WARMING UP next to 0 % looked confusing (Leon, 2026-12-10). No face (none) in manual (the sensor is often
@@ -66,7 +66,7 @@ static int tftwire_run(const char *in, int inlen, int argc, char **argv, char *o
         else if ((d > FACE_C || (face > 0 && d > FACE_C - FACE_HYST_C))
                  && skin_hot_enough(skin, face > 0))                     face = 1;
         else                                                             face = 0;
-        if (fs_is("/dev/state", "boost"))      fs_put("/dev/tft/face", "warming");
+        if (fs_is("/dev/state", "boost") || fs_is("/dev/state", "rod")) fs_put("/dev/tft/face", "warming");
         else if (fs_is("/dev/state", "coast")) fs_put("/dev/tft/face", "none");
         else fs_put("/dev/tft/face", face < 0 ? "cold" : face > 0 ? "hot" : "ok");
     }

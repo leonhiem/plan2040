@@ -97,13 +97,14 @@ resume: restored: auto, 35.0 C, manual 10 %; power was off 1 min
   % cat /dev/resume
   restored: auto, 35.0 C, manual 10 %; power was off 1 min
   -> heaterauto on setpoint 35.0 percent 10.0
-  (the guard: a boost or safe ended 42 s ago)
+  (the guard: a boost or safe ended 42 s ago; the heater last heated 20 s ago)
   % echo 37 > /dev/setpoint
   % cat /fram/resume
-  auto 37.0 10 2026-11-24 07:55:36 blind 42
+  auto 37.0 10 2026-11-24 07:55:36 blind 42 heater 20
 -- power off 2 min
 
-== 2 min later: the guard is told how long ago (42 s + the time off)
+== 2 min later: the guard is told how long ago (42 s + the time off), the heater too (20 s + it: the rod still warm)
+  (resume -> /dev/heater/off: 143)
   (resume -> /dev/guard/blind: 165)
 resume: restored: auto, 37.0 C, manual 10 %; power was off 2 min
   % cat /dev/resume
@@ -111,10 +112,18 @@ resume: restored: auto, 37.0 C, manual 10 %; power was off 2 min
   -> heaterauto on setpoint 37.0 percent 10.0
 -- power off 1 min
 
-== 1 min later, the RTC not answering
+== 1 min later, the RTC not answering: the blind heat and the heater's off-time as at the save
+  (resume -> /dev/heater/off: 143)
   (resume -> /dev/guard/blind: 165)
 resume: defaults: RTC (0x51, local bus) not answering; the last boost or safe counted as just now
   % cat /dev/resume
   defaults: RTC (0x51, local bus) not answering; the last boost or safe counted as just now
+  -> heaterauto on setpoint 35.0 percent 10.0
+-- power off 12 min
+
+== 12 min later: the defaults; /dev/heater/off not written (the rod counts as cold)
+resume: defaults: power was off 14 min (more than 10)
+  % cat /dev/resume
+  defaults: power was off 14 min (more than 10)
   -> heaterauto on setpoint 35.0 percent 10.0
 exit 0

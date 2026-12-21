@@ -2,7 +2,7 @@
  * apps/babywarmer/dev/warmer.cpp — the devices of the warmer's control
  * (prog/warmer.cpp)
  *
- *   /dev/state                 the phase: idle|boost|coast|pid|safe (written
+ *   /dev/state                 the phase: idle|rod|boost|coast|pid|safe (written
  *                              by warmer; other words are refused)
  *   /dev/autopower             the power auto mode asks for, 0-100 (warmer's
  *                              output; `follow` sends it to the heater)
@@ -24,7 +24,7 @@
 #include <cstdlib>
 #include <cstring>
 
-static const char *STATE_NAMES[] = { "idle", "boost", "coast", "pid", "safe" };
+static const char *STATE_NAMES[] = { "idle", "rod", "boost", "coast", "pid", "safe" };
 #define STATE_COUNT (int)(sizeof(STATE_NAMES) / sizeof(STATE_NAMES[0]))
 
 static char  state[8] = "idle";

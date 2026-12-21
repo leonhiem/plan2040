@@ -8,7 +8,14 @@
  * (its output). `follow` sends that or the manual power to the heater; the
  * guard (dev/guard.cpp, a kernel task) keeps the last word on safety.
  *
- *   idle   manual mode (/dev/heaterauto off): asks 0. Auto on: boost.
+ *   idle   manual mode (/dev/heaterauto off): asks 0. Auto on: a warm-up,
+ *          rod or boost.
+ *   rod    a cold heater rod (/dev/heater/off: not heated for ROD_COLD_S,
+ *          warmup.h) first: 80 % for ROD_S (45 s), just to warm the rod
+ *          (/dev/heater/rod: the guard's safe carries on with the same one);
+ *          then boost if the skin is more than 3 C below the setpoint, else
+ *          the PID (integral 0). At every warm-up's start: auto on, back
+ *          from safe, a raise (Leon, 2026-12-21).
  *   boost  80 % until the skin is within 3 C of the setpoint: coast.
  *   coast  0 % for 45 s, so the heat stored in the mattress shows: pid,
  *          the integral starting at 0 (the feed-forward carries the load).
@@ -55,8 +62,8 @@
 #define ROOM_FRESH_S      600       // the room sensor down: the last room seen this long ...
 #define ROOM_FALLBACK     24.0f     // ... then this
 
-enum { IDLE, BOOST, COAST, PID, SAFE };
-static const char *NAMES[] = { "idle", "boost", "coast", "pid", "safe" };
+enum { IDLE, ROD, BOOST, COAST, PID, SAFE };
+static const char *NAMES[] = { "idle", "rod", "boost", "coast", "pid", "safe" };
 
 static int   state = IDLE;
 static bool  started;
@@ -111,6 +118,29 @@ static float pid_step(float sp, float skin, float lo, float hi, float outmax)
     return p < 0.0f ? 0.0f : p > outmax ? outmax : p;
 }
 
+// ---- the rod warm-up ------------------------------------------------------------
+
+// A rod warm-up runs (/dev/heater/rod: the seconds to go, "off").
+static bool rod_running(void)
+{
+    char b[16];
+    return fs_get("/dev/heater/rod", b, sizeof(b)) > 0 && b[0] >= '0' && b[0] <= '9';
+}
+
+// The rod cold (the heater off ROD_COLD_S, or not since boot and no resume
+// said otherwise), or a warm-up of it running: rod.
+static bool rod_cold(void)
+{
+    fs_put("/dev/heater/rod", "start");
+    return rod_running();
+}
+
+static void start_rod(void)
+{
+    set_state(ROD);
+    power = WARMUP_POWER;
+}
+
 // ---- once a second ----------------------------------------------------------
 
 static void step(void)
@@ -138,8 +168,18 @@ static void step(void)
         power = get("/dev/heater", power);               // what the guard heats with
     } else switch (state) {
     case IDLE:
+        if (rod_cold()) { start_rod(); break; }
         set_state(BOOST);
         power = WARMUP_POWER;
+        break;
+    case ROD:                                            // then boost, or the PID fresh
+        power = WARMUP_POWER;
+        if (rod_running() || !skin_ok) break;
+        if (skin < sp - WARMUP_EXIT_C) { set_state(BOOST); break; }
+        integral = 0.0f;
+        prev_skin = skin;
+        set_state(PID);
+        power = pid_step(sp, skin, lo, hi, outmax);
         break;
     case BOOST:
         if (skin_ok && skin >= sp - WARMUP_EXIT_C) { set_state(COAST); coast_s = 0; power = 0.0f; }
@@ -155,6 +195,7 @@ static void step(void)
         break;
     case SAFE:                                           // the guard says ok again: a new warm-up
         if (!skin_ok) break;
+        if (rod_cold()) { start_rod(); break; }
         if (skin < sp - WARMUP_EXIT_C) { set_state(BOOST); power = WARMUP_POWER; break; }
         integral = 0.0f;                                 // the PID fresh from the feed-forward
         prev_skin = skin;
@@ -162,7 +203,10 @@ static void step(void)
         power = pid_step(sp, skin, lo, hi, outmax);
         break;
     case PID:
-        if (reboost && skin_ok && skin < sp - WARMUP_EXIT_C) { set_state(BOOST); power = WARMUP_POWER; }
+        if (reboost && skin_ok && skin < sp - WARMUP_EXIT_C) {
+            if (rod_cold()) start_rod();
+            else { set_state(BOOST); power = WARMUP_POWER; }
+        }
         else if (skin_ok) power = pid_step(sp, skin, lo, hi, outmax);
         break;                                           // skin unreadable: power held
     }

@@ -7,6 +7,10 @@
  *   cat /dev/heater/ssr        the SSR now and for how long: "on 1300"
  *   cat /dev/heater/limit      "cap 100.0" (the jobs' power, at most that)
  *                              or "set 39.0" (the guard's own power)
+ *   cat /dev/heater/off        seconds since it last heated (the SSR on),
+ *                              "none" not since boot: a cold rod after 300
+ *   echo start > /dev/heater/rod   a rod warm-up if the rod is cold (and none
+ *                              runs); cat: the seconds to go, or "off"
  *
  * The "tpo" kernel task (heater.cpp, every 100 ms) switches the SSR over a
  * 15 s window and drives the bargraph. The heater only heats with the
@@ -52,6 +56,45 @@ static int ssr_read(char *buf, int len)
 }
 static const device_t dev_heater_ssr = { "/dev/heater/ssr", 0, 0, ssr_read, 0 };
 
+// /dev/heater/off: seconds since the heater last heated, "none" if it hasn't
+// since boot; the resume writes it back after a power cut. warmer and the
+// guard give a cold rod (ROD_COLD_S, warmup.h) its short warm-up.
+static int off_read(char *buf, int len)
+{
+    uint32_t s;
+    if (!heater_off_s(&s)) return snprintf(buf, len, "none\n");
+    return snprintf(buf, len, "%lu\n", (unsigned long)s);
+}
+static int off_write(const char *buf, int len)
+{
+    char tmp[16];
+    int n = len < (int)sizeof(tmp) - 1 ? len : (int)sizeof(tmp) - 1;
+    memcpy(tmp, buf, n);
+    tmp[n] = '\0';
+    char *end;
+    long s = strtol(tmp, &end, 10);
+    if (end == tmp || s < 0) return -1;
+    heater_set_off_s((uint32_t)s);
+    return len;
+}
+static const device_t dev_heater_off = { "/dev/heater/off", 0, 0, off_read, off_write };
+
+// /dev/heater/rod: the rod warm-up (warmup.h), one for warmer and the guard,
+// so a warm-up begun by one carries on when the other takes over.
+static int rod_read(char *buf, int len)
+{
+    uint32_t left;
+    if (!heater_rod(false, &left)) return snprintf(buf, len, "off\n");
+    return snprintf(buf, len, "%lu\n", (unsigned long)left);
+}
+static int rod_write(const char *buf, int len)
+{
+    if (len < 5 || strncmp(buf, "start", 5) != 0) return -1;
+    heater_rod(true, 0);
+    return len;
+}
+static const device_t dev_heater_rod = { "/dev/heater/rod", 0, 0, rod_read, rod_write };
+
 // /dev/heater/limit: the guard's say.
 static int limit_read(char *buf, int len)
 {
@@ -76,5 +119,7 @@ void dev_heater_register(void)
     task_register("tpo", tpo_apply, TPO_INTERVAL_TIME); // applies /dev/heater's value
     fs_register(&dev_heater);
     fs_register(&dev_heater_ssr);
+    fs_register(&dev_heater_off);
+    fs_register(&dev_heater_rod);
     fs_register(&dev_heater_limit);
 }

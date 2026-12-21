@@ -34,7 +34,7 @@ follow /dev/heaterauto /dev/autopower /dev/percent /dev/heater &
 # MUTE: quiet for a minute; the LEDs and the big display's blinking; the
 # TFT (START: the APGAR clock; at power-up 2 s of the machine hours, below).
 cat /dev/skintemp > /dev/seg7big &
-select /dev/state idle=/dev/percent boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
+select /dev/state idle=/dev/percent rod=/dev/setpoint boost=/dev/setpoint coast=/dev/setpoint pid=/dev/setpoint safe=/dev/setpoint > /dev/seg7small &
 alarm /dev/alarm/heater /dev/alarm/check -w /dev/alarm/temphigh -1 /dev/alarm/sensor &
 ledwire &
 tftwire &

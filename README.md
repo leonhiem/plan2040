@@ -313,6 +313,8 @@ glitch never shows), and they're back within a second of the fix.
 | `/dev/current` | read | Heater current sense, raw ADC counts 0..4095 (GPIO26, 8 samples averaged). |
 | `/dev/heater` | read/write | Heater power 0-100 % (`25`, `50.5`; `on` = 100, `off` = 0; clamped). Time-proportional: the SSR (GPIO11) is on for that share of every 15 s window, switched by the `tpo` kernel task every 100 ms; the bargraph (GPIO16, PWM ~3 kHz) shows it. Reading gives what's applied. Heats only with the safety relay energized. |
 | `/dev/heater/ssr` | read | The SSR right now and how long it has been so, in ms: `on 1300`, `off 200`. What the heater-current check judges. |
+| `/dev/heater/off` | read/write | Seconds since the heater last heated (the SSR on), `none` if not since boot. 300 or more: the rod is cold, and heating in auto or safe starts with the rod warm-up (below). The resume saves it and writes it back after a power cut (+ the time off; a cut of 10 minutes or more: not written, cold). |
+| `/dev/heater/rod` | read/write | The rod warm-up, one for `warmer` and the guard: `echo start` begins one if the rod is cold and none is running; read: the seconds to go, or `off`. A warm-up begun by one carries on when the other takes over (e.g. the sensor found unplugged a few seconds after power-up). |
 | `/dev/relay` | read/write | The mechanical safety relay (GPIO17): `on` = energized, the heater may run; `off` = released. |
 | `/dev/alarm` | write | Buzzer (GPIO0) + alarm LED (GPIO1): `on` both, `muted` LED only, `off` neither. |
 | `/dev/seg7big`, `/dev/seg7small` | write | The two 3-digit displays: a number, up to 3 digits right-aligned, `.` lights the dot after the middle digit (`36.5`). More digits: the first three show. The letters `S` (as a 5), `E` and `n` count as digits: `ledwire` writes `SEn` while the skin sensor can't be read; so does `-` (the middle segment): `-2.5`. No digits (e.g. `echo off`): blank. |
@@ -330,12 +332,12 @@ The control, as devices that hold values and programs that run as jobs
 |---|---|---|
 | `/dev/setpoint` | read/write | Skin setpoint, 30.0-37.0 °C; UP/DOWN go by the stops .0 .2 .4 .5 .6 .8 (at most 0.2 °C a step, as IEC 60601-2-21 allows, with 36.5 reachable; `adjust`'s list of stops), default 35.0, at most 37.0 (the users). |
 | `/dev/setpoint/raised` | read | How many times the setpoint was raised by 2 °C or more (counted 5 s after the last press): `warmer` boosts again if the skin is more than 3 °C below it, and the guard watches that as a warm-up. |
-| `/dev/heaterauto` | read/write | `on` = auto (the PID), `off` = manual (`/dev/percent`). Starts `off`. Every switch to manual sets `/dev/percent` to 10 (the field warmer's customer request). |
+| `/dev/heaterauto` | read/write | `on` = auto (the PID), `off` = manual (`/dev/percent`). Starts `on` (auto), as the field warmer. Every switch to manual sets `/dev/percent` to 10 (the field warmer's customer request). |
 | `/dev/percent` | read/write | Manual heater power, 0-80 (the field warmer's maximum), default 10. |
 | `/dev/pid/kp`, `ti`, `td` | read/write | The PID's tuning (3.0 %/°C, 200 s, 5 s), read by `warmer` every second. |
 | `/dev/pid/min`, `max`, `outmax`, `band` | read/write | The PID's part around the feed-forward within `min`..`max` (-35..+50 %), the total at most `outmax` (100 %); the integral only moves while the skin is within `band` (1.0 °C) of the setpoint. |
 | `/dev/pid/integral`, `ff` | read | What `warmer` uses now: the integral and the feed-forward, 3.5 % per °C of (setpoint − room) (`feedforward.h`; 48 % at 37.3 °C in a 23.4 °C room; the room sensor down: the last room for 10 minutes, then 24 °C). |
-| `/dev/state` | read/write | The phase: `idle boost coast pid safe` (written by `warmer`). |
+| `/dev/state` | read/write | The phase: `idle rod boost coast pid safe` (written by `warmer`). |
 | `/dev/autopower` | read/write | The power auto mode asks for (from `select`; in safe, what the guard heats with). |
 | `/dev/alarm/heater`, `temphigh`, `templow`, `sensor`, `room`, `check` | read/write | The alarm conditions (written by the guard): `off`, `warn: <why>` (the LEDs and the TFT show it; `temphigh` also beeps every 5 s, `alarm -w`; `templow` never sounds: the boot script leaves it out of `alarm` (the users, see below); `sensor` beeps once as it starts, `alarm -1`) or `on: <why>` (the continuous buzzer too, except `templow`). `temphigh`/`templow`: the skin 1 °C off the setpoint warns, 2 °C alarms (below); `temphigh` only with the skin above 35.5 °C. `sensor`: `warn` in safe, `on` in none. `room`: the room sensor down in auto, `warn` (CHK only). `check` is manual mode's "check the baby". Reasons, e.g.: `on: no current while switched on (element, fuse or SSR?)`, `on: current while switched off (SSR stuck on?), relay held off`, `on: skin 24.0 C, more than 3 C below the setpoint for 20 s (sensor off the baby?)`. |
 | `/dev/guard` | read | The guard's verdict on the skin reading, with the reason: `ok`, `safe: <why>`, `none: <why>` (see "The guard" below). |
@@ -345,7 +347,7 @@ The control, as devices that hold values and programs that run as jobs
 
 | Program | What it does |
 |---|---|
-| `warmer` | the skin control, the field-tested `warmer.cpp`'s state machine, once a second: idle (manual) → boost (80 %) → coast (0 %, 45 s) → pid (feed-forward for the room + PID, at most 100 %); back to boost when the setpoint is raised by 2 °C or more and the skin is more than 3 °C below it; `safe` while the guard says so, then back to the PID from the power in use. Its output is the auto power: `warmer > /dev/autopower &` |
+| `warmer` | the skin control, the field-tested `warmer.cpp`'s state machine, once a second: idle (manual) → rod (80 %, 45 s, only with a cold rod: the heater off 5 minutes or more, `/dev/heater/off`) → boost (80 %, while the skin is more than 3 °C below the setpoint) → coast (0 %, 45 s) → pid (feed-forward for the room + PID, at most 100 %); a rod warm-up goes on to boost or, within 3 °C, straight to the PID; back to boost when the setpoint is raised by 2 °C or more and the skin is more than 3 °C below it; `safe` while the guard says so, then a new warm-up (rod if cold, boost if more than 3 °C below, else the PID fresh from the feed-forward). Its output is the auto power: `warmer > /dev/autopower &` |
 | `alarm <cond...>` | buzzer + alarm LED from the conditions; MUTE silences the buzzer for a minute |
 | `ledwire` | the front-panel LEDs from mode, phase and alarms |
 | `monitor` | one status line, for `watch`: the field warmer's columns (`state setp skin amb heat low high curr fail warn pid_i pid_pm`, plus `ff`), so logs compare with the April 2026 field logs |
@@ -447,7 +449,7 @@ part reads from another; changing one means changing its readers too:
 | `/dev/resume` | `not yet ...`, `restored: ...`, `defaults: ...` | the guard (waits while `not yet`) |
 | `/dev/alarm/<name>` | `off`, `warn: <why>`, `on: <why>` | `alarm`, `ledwire`, `tftwire`, `monitor` |
 | `/dev/heaterauto` | `on`, `off` | nearly everything |
-| `/dev/state` | `idle`, `boost`, `coast`, `pid`, `safe` | `select` (the small display), `ledwire` (WARM), `monitor` |
+| `/dev/state` | `idle`, `rod`, `boost`, `coast`, `pid`, `safe` | `select` (the small display), `ledwire` (WARM), `tftwire` (WARMING UP), `monitor` |
 | `/dev/guard/blind` | seconds, or `none` | the resume (saves it, writes it back) |
 
 Deliberately no cleverer plausibility checks (Leon: too many false
@@ -562,6 +564,18 @@ A text it refuses, it says why (`ntclut: ntc.pts: line 1: bridge <supply
 V> ...`), exit status 1. Send the board your own text (`ntc.pts`), not
 what `ntclut` printed: the per-degree table is comments, but it would use
 up the 1 KB a `/fram` file has. `tools/ntclut/example.pts` is an example.
+
+**The rod warm-up.** A heater that hasn't heated for 5 minutes or more
+(`/dev/heater/off`, across a power cut too) has a cold rod. When heating
+starts in auto (auto on, back from safe, a raise that boosts) the warmer
+first gives it 80 % for 45 s (`rod`: WARM lit, the TFT's WARMING UP, as
+the boost), then boosts or, with the skin within 3 °C, goes straight to the
+PID. When the guard starts heating by itself (safe in auto) it does the
+same: 80 % for 45 s, said once on the console (`guard: the heater rod is
+cold: 80 % for 45 s first`), then its safe power. It's one warm-up for both (`/dev/heater/rod`): when the guard takes over in the middle of warmer's, it carries on with the seconds left. Not in manual: the
+nurse's power is hers. Only the start of heating: a heater asked 0 % for
+a while (a warm room) doesn't get one in the middle. The numbers are in
+`warmup.h` (`ROD_COLD_S`, `ROD_S`).
 
 **The control follows the field warmer**: `../warmer/warmer.cpp`
 (LH20260427) is the only firmware tested for real (a real heater, NTC

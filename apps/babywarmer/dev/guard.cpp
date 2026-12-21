@@ -16,7 +16,9 @@
  *   safe: <why>  auto, the reading not usable: the guard heats by itself,
  *                SAFE_FRACTION of the feed-forward for the setpoint and
  *                the last room seen (feedforward.h), at most SAFE_CAP: a
- *                little under what holds the setpoint
+ *                little under what holds the setpoint. A cold rod (the
+ *                heater off ROD_COLD_S, warmup.h) first gets WARMUP_POWER
+ *                for ROD_S, as warmer's "rod" state in auto
  *   none: <why>  skin and room unreadable: manual at that power (else 10 %),
  *                UP/DOWN adjust it; back to auto when the sensors answer
  *
@@ -165,6 +167,9 @@ static uint32_t mute_seen;
 static int   nocurrent_s, stuck_s;
 static bool  nocurrent, stuck;
 
+static bool  self_heating;                 // safe in auto: the guard's own power
+static bool  rod_said;                     // ... a cold rod's warm-up said on the console
+
 // ---- files ------------------------------------------------------------
 
 // Writes an alarm file only when its text changes (cheap, and no churn).
@@ -187,12 +192,22 @@ static float safe_power(void)
     return p > SAFE_CAP ? SAFE_CAP : p;
 }
 
+// The rod warm-up (heater.cpp, one for warmer and the guard): begun here
+// for a cold rod, or carried on from warmer's "rod".
+static bool rod_warming(uint32_t *left_s = 0)
+{
+    return self_heating && heater_rod(false, left_s);
+}
+
 static void say_level(void)
 {
     float v;
     heater_guard_get(&v);
     if (level == G_OK)        printf("guard: ok: %s\n", why);
+    else if (level == G_SAFE && !last_auto)          // manual: the guard doesn't heat, the nurse's power
+        printf("guard: safe: %s (manual: the heater as set)\n", why);
     else if (level == G_SAFE) {
+        if (rod_warming()) v = safe_power();         // after the rod's warm-up (said by guard_task)
         if (have_room) printf("guard: safe: %s, heating %.0f %% from the room (%.1f C)\n", why, v, last_room);
         else           printf("guard: safe: %s, heating %.0f %%\n", why, v);
     }
@@ -231,13 +246,19 @@ static void set_level(int lv, int c, const char *fmt, ...)
 static void power(void)
 {
     float pct;
+    if (!(level == G_SAFE && last_auto) || check_off) self_heating = false;
     if (check_off) {
         heater_guard(HEATER_GUARD_SET, 0.0f);
     } else if (level == G_NONE && forced_manual) {
         if (!fs_get_float("/dev/percent", &pct)) pct = NONE_DEFAULT_PERCENT;
         heater_guard(HEATER_GUARD_SET, pct);
     } else if (level == G_SAFE && last_auto) {
-        heater_guard(HEATER_GUARD_SET, safe_power());
+        if (!self_heating) {                         // the guard starts heating: a cold rod first
+            heater_rod(true, 0);
+            rod_said = false;
+            self_heating = true;
+        }
+        heater_guard(HEATER_GUARD_SET, rod_warming() ? WARMUP_POWER : safe_power());
     } else {
         heater_guard(HEATER_GUARD_CAP, last_auto ? AUTO_CAP : 100.0f);
     }
@@ -531,6 +552,11 @@ static void guard_task(void)
     have_prev = r.skin_ok;
     manual_check(!r.autom);
     power();                                     // e.g. /dev/percent changed in none
+    uint32_t rod_left;
+    if (rod_warming(&rod_left) && !rod_said) {
+        printf("guard: the heater rod is cold: %.0f %% for %lu s first\n", WARMUP_POWER, (unsigned long)rod_left);
+        rod_said = true;
+    }
     track_blind(r);
     hardware_safety(r);
     publish_alarms(r);

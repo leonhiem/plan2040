@@ -50,6 +50,7 @@ static const char *field_state(bool auto_mode, const char *phase)
 {
     if (!auto_mode) return "man";
     if (strncmp(phase, "idle", 4) == 0)  return "idl";
+    if (strncmp(phase, "rod", 3) == 0)   return "rod";   // ours, the field warmer had none
     if (strncmp(phase, "boost", 5) == 0) return "p1A";
     if (strncmp(phase, "coast", 5) == 0) return "coa";
     if (strncmp(phase, "pid", 3) == 0)   return "pid";

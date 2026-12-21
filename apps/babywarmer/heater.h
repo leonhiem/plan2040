@@ -34,3 +34,12 @@ uint32_t heater_ms_since_asked(void);    // ... how long ago (dead control: nobo
 // The SSR right now (on/off) and how long it has been so, in ms: the
 // guard's current check judges only a settled state.
 bool  heater_ssr(uint32_t *ms_in_state);
+// Seconds since the heater last heated (the SSR on): false when it hasn't
+// since boot and nobody said otherwise. The resume sets it after a power cut
+// (/dev/heater/off). For the rod warm-up (warmup.h).
+bool  heater_off_s(uint32_t *s);
+void  heater_set_off_s(uint32_t s);
+// The rod warm-up, one for whoever heats (warmer's "rod", the guard in
+// safe): start true begins one if the rod is cold (heater_off_s, ROD_COLD_S)
+// and none is running. True while one runs; *left_s the seconds to go.
+bool  heater_rod(bool start, uint32_t *left_s);

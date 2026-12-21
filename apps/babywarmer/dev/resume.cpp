@@ -34,6 +34,12 @@
  * the last save), the settings go to the defaults but the blind heat
  * counts as if the power had just gone off: no new boost on a guess.
  *
+ * And the heater's off-time (/dev/heater/off: seconds since it last
+ * heated), appended as " heater <s>": after a short cut the rod is still
+ * warm, no rod warm-up (warmup.h). The time off unknown: as if the power
+ * had just gone off (no extra heat on a guess); off 10 minutes or more:
+ * not written back, the rod counts as cold.
+ *
  * framfs replaces a file safely: a cut during a save leaves the old one.
  */
 #include "kernel/fs.h"
@@ -91,7 +97,7 @@ static settings current(void)
 
 static void restore(void)
 {
-    char line[80];
+    char line[96];
     int n = framfs_read(FILE_NAME, line, sizeof(line) - 1);
     if (n < 0) { snprintf(why, sizeof(why), "defaults: /fram/resume: %s", errstr()); return; }
     line[n] = '\0';
@@ -107,9 +113,11 @@ static void restore(void)
     }
     s.autom = strcmp(mode, "auto") == 0;
     for (int i = (int)strlen(date) - 1; i >= 0 && date[i] == ' '; i--) date[i] = '\0';
-    long blind = -1;
+    long blind = -1, heater = -1;
     const char *b = strstr(line, " blind ");
     if (b) blind = strtol(b + 7, 0, 10);
+    const char *h = strstr(line, " heater ");
+    if (h) heater = strtol(h + 8, 0, 10);
 
     rtc_time t;
     const char *err;
@@ -121,6 +129,11 @@ static void restore(void)
     }
     if (!known) {
         snprintf(why, sizeof(why), "defaults: %s", err);
+        if (heater >= 0) {             // as if the power had just gone off: the rod as it was
+            char v[16];
+            snprintf(v, sizeof(v), "%ld", heater);
+            fs_put("/dev/heater/off", v);
+        }
         if (blind >= 0) {              // the time off unknown: as if the power had just gone off
             char v[16];
             snprintf(v, sizeof(v), "%ld", blind);
@@ -135,9 +148,14 @@ static void restore(void)
         return;
     }
 
-    // The setpoint first (its range clamps), then the mode (a switch to
-    // manual resets the %), then the %.
+    // The heater's off-time before the mode, so warmer's warm-up knows the
+    // rod; then the setpoint (its range clamps), the mode (a switch to
+    // manual resets the %), the %.
     char v[16];
+    if (heater >= 0) {
+        snprintf(v, sizeof(v), "%ld", heater + off);
+        fs_put("/dev/heater/off", v);
+    }
     snprintf(v, sizeof(v), "%.1f", s.setpoint);
     fs_put("/dev/setpoint", v);
     fs_put("/dev/heaterauto", s.autom ? "on" : "off");
@@ -160,12 +178,14 @@ static void save(const settings &s)
     rtc_time t;
     const char *err;
     if (!now(&t, &err)) return;        // no time: an old save, so a later boot takes the defaults
-    char date[24], line[80], blind[16] = "";
+    char date[24], line[96], blind[16] = "", heater[20] = "";
     rtc_format(date, sizeof(date), &t);
     char b[16];
     if (fs_get("/dev/guard/blind", b, sizeof(b)) > 0 && b[0] >= '0' && b[0] <= '9')
         snprintf(blind, sizeof(blind), " blind %ld", strtol(b, 0, 10));
-    int n = snprintf(line, sizeof(line), "%s %.1f %.0f %s%s\n", s.autom ? "auto" : "manual", s.setpoint, s.percent, date, blind);
+    if (fs_get("/dev/heater/off", b, sizeof(b)) > 0 && b[0] >= '0' && b[0] <= '9')
+        snprintf(heater, sizeof(heater), " heater %ld", strtol(b, 0, 10));
+    int n = snprintf(line, sizeof(line), "%s %.1f %.0f %s%s%s\n", s.autom ? "auto" : "manual", s.setpoint, s.percent, date, blind, heater);
     if (framfs_write(FILE_NAME, line, n, false) == n) { saved = s; since_save_s = 0; }
 }
 
