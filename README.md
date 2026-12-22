@@ -568,11 +568,11 @@ up the 1 KB a `/fram` file has. `tools/ntclut/example.pts` is an example.
 **The rod warm-up.** A heater that hasn't heated for 5 minutes or more
 (`/dev/heater/off`, across a power cut too) has a cold rod. When heating
 starts in auto (auto on, back from safe, a raise that boosts) the warmer
-first gives it 80 % for 45 s (`rod`: WARM lit, the TFT's WARMING UP, as
+first gives it 80 % for 60 s (`rod`: WARM lit, the TFT's WARMING UP, as
 the boost), then boosts or, with the skin within 3 °C, goes straight to the
 PID. When the guard starts heating by itself (safe in auto) it does the
-same: 80 % for 45 s, said once on the console (`guard: the heater rod is
-cold: 80 % for 45 s first`), then its safe power. It's one warm-up for both (`/dev/heater/rod`): when the guard takes over in the middle of warmer's, it carries on with the seconds left. Not in manual: the
+same: 80 % for 60 s, said once on the console (`guard: the heater rod is
+cold: 80 % for 60 s first`), then its safe power. It's one warm-up for both (`/dev/heater/rod`): when the guard takes over in the middle of warmer's, it carries on with the seconds left. Not in manual: the
 nurse's power is hers. Only the start of heating: a heater asked 0 % for
 a while (a warm room) doesn't get one in the middle. The numbers are in
 `warmup.h` (`ROD_COLD_S`, `ROD_S`).

@@ -11,7 +11,7 @@
  *   idle   manual mode (/dev/heaterauto off): asks 0. Auto on: a warm-up,
  *          rod or boost.
  *   rod    a cold heater rod (/dev/heater/off: not heated for ROD_COLD_S,
- *          warmup.h) first: 80 % for ROD_S (45 s), just to warm the rod
+ *          warmup.h) first: 80 % for ROD_S (60 s), just to warm the rod
  *          (/dev/heater/rod: the guard's safe carries on with the same one);
  *          then boost if the skin is more than 3 C below the setpoint, else
  *          the PID (integral 0). At every warm-up's start: auto on, back

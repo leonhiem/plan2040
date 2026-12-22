@@ -247,6 +247,12 @@ in auto (warmer's new `rod` state) and in safe (the guard's own power);
 not in manual; shown as the boost. "Off" is the SSR not switching on;
 the resume keeps the time across a power cut, as the blind heat.
 
+60 s instead of 45 (2026-12-23, Leon): a user found 45 s "such a little
+time". 90 s was tried on the PC first: with a really cold heater (6.5 min
+at 0 %) and the skin 1.2 °C under a 31.5 °C setpoint the model overshot
+1.2 °C (none 0.1, 45 s 0.1, 120 s 2.0). 60 s, the same everywhere for
+simplicity: 0.4 °C over, the setpoint in about 4.5 min (45 s: 7.5 min).
+
 ### Babywarmer: alarms
 
 **The deviation alarms:** IEC 60601-2-21's alarm at 1 °C off the setpoint
@@ -389,6 +395,24 @@ session with `>>`, scripts and `/fram/boot`). On the board:
 | Stack fix (pipe buffers static): no visible change expected, everything above should behave the same | ok: nothing changed |
 | Shell fix found on the PC: lines typed or pasted after `run`/`sleep`/`watch` ran immediately, mixed into the script (inherited from picoos). Now they wait until it's done. Paste e.g. `sleep 2000` + `echo after` in one go | ok: `after` came after the sleep |
 
+**2026-12-23, the rod warm-up 60 s** (`ROD_S`, `warmup.h`): on the PC 43
+tests ok; `bwsim` 169:36 rod, 170:36 the PID; the guard's `80 % for 60 s
+first`, and 58 s left when it takes over 3 s into warmer's. The cold-heater
+comparison (a one-off `bwsim` variant: 169:05 0 %, 175:30 setpoint 31.5,
+175:35 auto, the skin 30.3):
+
+| `ROD_S` | Peak skin | Over | Setpoint reached |
+|---|---|---|---|
+| 0 (none) | 31.6 °C | 0.1 °C | ~18 min |
+| 45 s | 31.6 °C | 0.1 °C | ~7.5 min |
+| 60 s | 31.9 °C | 0.4 °C | ~4.5 min |
+| 90 s | 32.7 °C | 1.2 °C | ~4 min |
+| 120 s | 33.5 °C | 2.0 °C | ~4 min |
+
+The model has no rod of its own (fitted to the whole field warmer), so a
+real cold rod may take more. The board checks of 2026-12-21 below now with
+60 s.
+
 **2026-12-21, the rod warm-up** (`build-babywarmer/plan2040.uf2`): a
 heater that hasn't heated for 5 minutes (`/dev/heater/off`, new; kept
 across a power cut by the resume, `heater <s>` in `/fram/resume`) first
@@ -415,9 +439,9 @@ power-up, unplugged from the start, tried on the PC: 0:06 safe, 80 % for
 
 | Test | Result |
 |---|---|
-| Off 5+ min, sensor on the baby/dummy more than 3 °C below: `rod` 45 s at 80 % (WARM, WARMING UP), then `boost` | pending |
-| Off 5+ min, skin within 3 °C: `rod` 45 s, then `pid`; how much overshoot? | pending |
-| Off 5+ min, skin sensor unplugged, auto: `guard: the heater rod is cold ...`, 80 % for 45 s, then the safe power | pending |
+| Off 5+ min, sensor on the baby/dummy more than 3 °C below: `rod` 60 s at 80 % (WARM, WARMING UP), then `boost` | pending |
+| Off 5+ min, skin within 3 °C: `rod` 60 s, then `pid`; how much overshoot? | pending |
+| Off 5+ min, skin sensor unplugged, auto: `guard: the heater rod is cold ...`, 80 % for 60 s, then the safe power | pending |
 | Power-up after 5+ min off, sensor unplugged from the start: `guard: the heater rod is cold: 80 % for 4x s first`, the bargraph at 80 % | first try failed (no rod); fixed: ok (off 9 min, resumed: `guard: the heater rod is cold: 80 % for 43 s first`) |
 | A short power cut (under 5 min) while heating: no rod warm-up after it (`cat /dev/heater/off`) | pending |
 

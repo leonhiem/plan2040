@@ -60,9 +60,9 @@
 // 160:00  the skin sensor unplugged (open: code 32767) -> safe, the big
 //         display blinks SEn (shown as 5En~); 163:00 plugged in again
 // 169:00  the rod warm-up (warmup.h): manual 0 %, /dev/heater/off set to
-//         400 s (as after 6+ min off, the rod cold), auto: rod 80 % for 45 s,
+//         400 s (as after 6+ min off, the rod cold), auto: rod 80 % for 60 s,
 //         then the PID (the skin within 3 C); 173:00 the same with the skin
-//         sensor unplugged: safe, the guard's 80 % for 45 s, then its safe
+//         sensor unplugged: safe, the guard's 80 % for 60 s, then its safe
 //         power; 176:00 plugged in: a new warm-up, the rod warm now;
 //         182:00 the rod again (past the 5 min after 176:05), the sensor unplugged 3 s into it (as at a
 //         power-up without it): the guard carries on with the same warm-up,

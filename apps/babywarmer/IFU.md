@@ -128,7 +128,7 @@ room, a neonatal unit or a ward, in a room of 18–30 °C.
 The warmer keeps the baby's skin at the setpoint:
 
 - **Heater warm-up:** when the heater has been off for 5 minutes or more,
-  it first runs at 80 % for 45 seconds to warm itself up (WARM lit), also
+  it first runs at 80 % for 60 seconds to warm itself up (WARM lit), also
   when the skin is already close to the setpoint, and also in the
   "sensor" fallback (section 8).
 - **Warm-up:** WARM lit, 80 % power until the skin is within 3 °C of the

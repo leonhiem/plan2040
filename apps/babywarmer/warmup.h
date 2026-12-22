@@ -21,4 +21,4 @@
 // state, before boost or the PID) or in safe (the guard's own power), it
 // first gets WARMUP_POWER for ROD_S: just to warm the rod itself.
 #define ROD_COLD_S     300
-#define ROD_S          45
+#define ROD_S          60
