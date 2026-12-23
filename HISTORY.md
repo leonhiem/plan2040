@@ -268,6 +268,26 @@ sensor off the baby well.
 **The guard** since 2026-11-24 (`apps/babywarmer/dev/guard.cpp`); "What
 the nurse sees" decided with Leon the same day.
 
+**No integrated heat check (2026-12-23, Leon).** Considered: integrate the
+heater power (with the relay on) over time, with a loss to the room, as an
+estimate of the heat in the bed and the baby; very high means the heater
+is stuck or the skin sensor reads too low (under the baby, a drifting
+NTC), which no check catches today. Dropped: too much complexity for what
+it adds, and a draught (a ceiling fan) makes the heater work harder, so
+false alarms, as with the "suspect" checks dropped on 2026-11-24. Leon:
+"I always want to be able to understand the system." A sensor reading
+too low but believably is left to watching the baby (IFU, warnings).
+
+**No second core (2026-12-23, Leon).** The idea of 2026-12-02: a small
+supervisor on core 1, unused, sharing only a heartbeat, dropping the relay
+itself on a stopped guard or a hard skin limit. Dropped: two cores need
+locking and atomic operations (deadlocks, races), the relay would have
+two owners, and core 1 would have to be stopped for any flash write. On
+one core a freeze stops everything and the hardware watchdog (~8 s)
+resets the chip, outputs off, the resume carrying on. Left open
+(TODO.md): the watchdog fed only when the guard runs; a thermal cut-out
+on the heater.
+
 ### Resources (November 2026)
 
 These were the README's "Resources" before the babywarmer app came back;

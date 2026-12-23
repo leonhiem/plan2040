@@ -973,20 +973,16 @@ Order, one commit each, tested on the PC and then the board:
     Also to ask on the hardware side: does the heater have its own thermal
     cut-out (a thermal fuse or bimetal thermostat), independent of the
     electronics?
-    3. **An overseer that doesn't rely on the watchdog alone (Leon,
-       2026-12-02).** The watchdog only catches a stopped main loop; a
-       loop that keeps running but does the wrong thing (the guard task
-       not called any more, a corrupted state, the heater left on) isn't
-       caught. Idea to discuss: core 1, unused today, runs a small
-       independent supervisor, sharing nothing with the scheduler but a
-       heartbeat. It checks once a second that the guard has run (a
-       counter it increments), and reads the hardware itself: the skin
-       ADC value, the relay and SSR pins. On a stopped guard (a few
-       seconds), or an absolute skin limit in auto (e.g. 39-40 C), it
-       drops the relay itself and sounds the buzzer, whatever core 0
-       does. Kept minimal (no fs, no jobs), so it can be read and trusted
-       on one screen. Plus the hardware question above: a thermal cut-out
-       on the heater is the last net if both cores fail.
+    3. **No core 1 (decided 2026-12-23, Leon).** The overseer on core 1
+       (idea of 2026-12-02) is dropped: two cores need locking and atomics,
+       races are hard to test, and the relay pin would have two owners. On
+       one core a frozen CPU stops everything, and the watchdog resets it.
+       Optional, OS code (the ideas chat): feed the watchdog only when the
+       guard has run in the last few seconds (the guard bumps a counter,
+       the main loop checks it before `watchdog_update()`,
+       `kernel/main.cpp`), for the unlikely case of a loop that runs but no
+       longer calls the guard. Still to ask on the hardware side: a thermal
+       cut-out on the heater, the last net if the electronics fail.
     4. **The RTC after a long time unused (Leon, 2026-12-02).** The PCF8563
        runs on a supercapacitor, which empties far sooner than a lithium
        cell: after about a month without power the RTC loses its time (VL
