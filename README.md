@@ -72,8 +72,8 @@ same GPIOs as cpu_rp2040.
 | 15 | `BOARD_I2C_SCL` | local bus, i2c1 SCL | I2C |
 | 16 | `PIN_SSR_BARGRPH` | heater bargraph (PWM slice 0 A) | out, PWM |
 | 17 | `PIN_HEATERSAFE` | mechanical safety relay | out, 1 = energised (the heater may run) |
-| 18 | | free | |
-| 19 | | free | |
+| 18 | | kept for the 9P UART to other boards (UART0 CTS); on the new PCB to the MAX3232 | |
+| 19 | | kept for the 9P UART to other boards (UART0 RTS); on the new PCB to the MAX3232 | |
 | 20 | `PIN_TFT_LED` | TFT backlight | out, 1 = on |
 | 21 | `PIN_TFT_RST` | TFT reset | out |
 | 22 | `PIN_TFT_SCK` | TFT spi0 SCK | out, SPI |
@@ -82,12 +82,20 @@ same GPIOs as cpu_rp2040.
 | 25 | `PIN_TFT_CS` | TFT chip select | out |
 | 26 | `PIN_CURRENT_ADC` | heater current sense (ADC0) | in, analog |
 | 27 | `BUTTON_PIN_LAMP` | LAMP button (was GPIO29 on the old PCB: wired over) | in, 0 = pressed |
-| 28 | | free: kept for the 9P UART to other boards (UART0 TX) | |
-| 29 | | free: kept for the 9P UART to other boards (UART0 RX) | |
+| 28 | | kept for the 9P UART to other boards (UART0 TX); on the new PCB to the MAX3232 | |
+| 29 | | kept for the 9P UART to other boards (UART0 RX); on the new PCB to the MAX3232 | |
 
 The TFT pins (20-25) are the same for both panels, the 4" ST7796 and
 the 1.8" ST7735. The ST7796 module's MISO and touch interrupt (PEN) are
 not connected; its touch chip select (CS2) is tied to 3.3 V (touch unused).
+GPIO 18, 19, 28 and 29 are cpu_rp2040's UART0 link (`/dev/eia0`, the
+same pins), not used by the babywarmer firmware (no `eia` in
+`configs/babywarmer.cmake`). The new PCB takes them to a MAX3232E (at
+3.3 V) and a 2x5 header in the PC motherboard COM-port layout (header pin
+n = DE-9 pin n), for a ribbon cable to a DE-9 with pins: 2 RXD, 3 TXD,
+5 GND, 7 RTS, 8 CTS; 1, 4, 6 and 9 not connected, 10 none. 115200 baud
+would suit it (a plain MAX3232 isn't made for 1 Mbaud).
+
 The NTCs (skin, room) aren't on GPIOs: they're on the ADS1115, on the
 header bus. Not in the firmware: the old PCB's own RP2040 (RUN held low).
 

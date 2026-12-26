@@ -95,8 +95,9 @@
 #define BUTTON_PIN_START  10   // was 28 on the babywarmer PCB: wired over
 #define BUTTON_PIN_LAMP   27   // was 29 on the babywarmer PCB: wired over
 
-// GPIO 18, 19: free. GPIO 28, 29: kept free for the 9P UART to other
-// boards (UART0 TX 28, RX 29).
+// GPIO 18, 19, 28, 29: kept free for the 9P UART to other boards, as on
+// cpu_rp2040 (UART0 CTS 18, RTS 19, TX 28, RX 29); the new PCB takes them
+// to a MAX3232E. Not used here (no eia in configs/babywarmer.cmake).
 
 // boards/babywarmer/board.cpp
 void board_init(void);       // plan2040: board_pins_init(), board_i2c_init(), buttons_init()
