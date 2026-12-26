@@ -96,6 +96,56 @@ n = DE-9 pin n), for a ribbon cable to a DE-9 with pins: 2 RXD, 3 TXD,
 5 GND, 7 RTS, 8 CTS; 1, 4, 6 and 9 not connected, 10 none. 115200 baud
 would suit it (a plain MAX3232 isn't made for 1 Mbaud).
 
+The UART on the new PCB (MAX3232E, SOIC/DIP-16 pin numbers: check the
+datasheet of the part used):
+
+```
+                 3V3                                       2x5 header
+                  |                                      (= DE-9 pin n)
+                [10k]       +----------------------+
+                  |         |       MAX3232E       |
+  GPIO28 (TX)  ---+------ 11| T1IN          T1OUT  |14 ---------- 3  TXD
+                 3V3        |                      |
+                  |         |                      |
+                [10k]       |                      |
+                  |         |                      |
+  GPIO19 (RTS) ---+------ 10| T2IN          T2OUT  |7  ---------- 7  RTS
+                            |                      |
+  GPIO29 (RX)  <--------- 12| R1OUT          R1IN  |13 <--------- 2  RXD
+                            |                      |
+  GPIO18 (CTS) <---------  9| R2OUT          R2IN  |8  <--------- 8  CTS
+                            |                      |
+  3V3 ------------+------ 16| VCC             GND  |15 ---+------ 5  GND
+                  |         |                      |      |
+              C5 ===        |                      |     GND
+                  |         |                      |
+                 GND        |                      |
+              +---------- 1 | C1+              V+  |2  ---||--- GND   C3
+           C1 ===           |                      |
+              +---------- 3 | C1-              V-  |6  ---||--- GND   C4
+              +---------- 4 | C2+                  |
+           C2 ===           |                      |
+              +---------- 5 | C2-                  |
+                            +----------------------+
+  C1..C5: 100 nF, close to the chip.  Header pins 1, 4, 6, 9, 10: not connected.
+```
+
+- VCC at **3.3 V**, so R1OUT and R2OUT (to GPIO29 and 18) never go
+  above 3.3 V. All five capacitors 100 nF (the datasheet's value at
+  3.3 V), close to the chip.
+- The 10k pull-ups hold TX and RTS high during reset and boot (against
+  the RP2040's ~50k pull-downs: about 2.75 V, a logic high for the
+  MAX3232): TX idle, RTS "not ready", so the other side waits. The UART
+  driver takes over once it starts. The receivers need none: the
+  MAX3232's own ~5k pull-downs on R1IN/R2IN keep RX idle and CTS "not
+  ready" with no cable.
+- The header carries RS-232 levels (about ±5 V), never to a 3.3 V UART
+  directly. The cable: a motherboard COM-port cable, 2x5 to a DE-9 with
+  pins (check: header pin 3 to DE-9 pin 3); to a PC's USB-RS-232
+  adapter or another board, a crossed (null-modem) cable with sockets on
+  both ends. A DE-9 on the case: its shield to the chassis, not to GND
+  (pin 5).
+
 The NTCs (skin, room) aren't on GPIOs: they're on the ADS1115, on the
 header bus. Not in the firmware: the old PCB's own RP2040 (RUN held low).
 
